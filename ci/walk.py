@@ -109,15 +109,25 @@ def onboarding_theme(enum,name):
 for enum,name in [("CARBON_LIME","aubergine"),("CHARCOAL_AMBER","mocha"),("CABERNET","charcoal")]:
     step(f"onboarding-home-{name}",lambda e=enum,n=name: onboarding_theme(e,n))
 step("tools-tab",lambda: tap("Tools",2) and has("Excel")); shot("03d-tools")
+def collapse_bar():
+    swipe_up(); swipe_up(); time.sleep(1); shot("03d2-bar-collapsed")
+    return has("Show bottom bar")
+step("bottom-bar-collapse",collapse_bar)
+step("bottom-bar-expand",lambda: tap("Show bottom bar",2) and has("Files")); shot("03d3-bar-expanded")
 step("files-tab",lambda: tap("Files",2)); shot("03e-files")
 step("me-appearance",lambda: tap("Me",2) and has("Appearance")); shot("03f-me-appearance")
 step("home-tab",lambda: tap("Home",2) and has("Recents")); shot("03g-home-final")
+def launcher_icon():
+    sh("adb","shell","input","keyevent","HOME"); time.sleep(2); shot("03h-launcher")
+    sh("adb","shell","am","start","-W","-n",f"{PKG}/app.scanner.MainActivity"); time.sleep(4)
+    return has("Smart Scan")
+step("launcher-icon",launcher_icon)
 # Motion proof video: theme wipe + tab transitions + appearance expand.
 def motion_video():
     proc=subprocess.Popen(["adb","shell","screenrecord","--time-limit","16","/sdcard/motion.mp4"])
     time.sleep(1)
     tap("Appearance",2); tap("Mocha",3); shot("02-home-mocha-white")
-    tap("Tools",2); tap("Files",2); tap("Home",2)
+    tap("Tools",2); swipe_up(); swipe_up(); time.sleep(1); tap("Show bottom bar",2); tap("Files",2); tap("Home",2); tap("All Tools",2); tap("Home",2)
     try: proc.wait(timeout=25)
     except Exception: proc.kill()
     out=os.path.join(os.environ.get("GITHUB_WORKSPACE",os.getcwd()),"motion.mp4")

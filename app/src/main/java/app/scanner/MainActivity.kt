@@ -119,6 +119,7 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.offset
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.key
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.unit.IntOffset
@@ -185,42 +186,45 @@ private fun shareFile(ctx: Context, f: File) {
  *  No particles, no grain. Reduced motion = static soft edge. */
 @Composable
 private fun EdgeGlow(primary: Color, secondary: Color, strength: Float, reduced: Boolean) {
-    val phase = if (reduced) 0.18f else {
-        val tr = rememberInfiniteTransition(label = "edgeGlowTravel")
-        val v by tr.animateFloat(0f, 1f,
-            infiniteRepeatable(tween(4200, easing = LinearEasing), RepeatMode.Restart),
-            label = "edgeGlowPhase")
-        v
-    }
-    val breath = if (reduced) 0.8f else {
-        val tr = rememberInfiniteTransition(label = "edgeGlowBreath")
-        val v by tr.animateFloat(0.62f, 1f,
-            infiniteRepeatable(tween(2100, easing = FastOutSlowInEasing), RepeatMode.Reverse),
-            label = "edgeGlowBreathAlpha")
-        v
+    // Siri-style edge light: luminous inset bloom travelling the perimeter.
+    // Finite (reels: never loop forever): ~2 travel cycles + breathing,
+    // then settles to a soft static edge. Reduced motion = static soft edge.
+    val phase = remember { Animatable(0.12f) }
+    val breath = remember { Animatable(if (reduced) 0.85f else 0.62f) }
+    LaunchedEffect(reduced) {
+        if (!reduced) {
+            launch {
+                phase.animateTo(2.12f, tween(5600, easing = LinearEasing))
+            }
+            repeat(3) {
+                breath.animateTo(1f, tween(1050, easing = FastOutSlowInEasing))
+                breath.animateTo(0.62f, tween(1050, easing = FastOutSlowInEasing))
+            }
+            breath.animateTo(0.8f, tween(600, easing = FastOutSlowInEasing))
+        }
     }
     Canvas(Modifier.fillMaxSize()) {
         val w = size.width; val h = size.height
-        // Layered soft inset strokes: wide+faint outside, narrow+bright core.
+        // Bloom falloff: many wide faint strokes -> narrow bright core.
         val layers = listOf(
-            26.dp.toPx() to 0.05f, 18.dp.toPx() to 0.08f, 12.dp.toPx() to 0.12f,
-            7.dp.toPx() to 0.18f, 3.5.dp.toPx() to 0.30f, 1.4.dp.toPx() to 0.55f)
+            44.dp.toPx() to 0.045f, 34.dp.toPx() to 0.07f, 25.dp.toPx() to 0.10f,
+            18.dp.toPx() to 0.15f, 12.dp.toPx() to 0.22f, 8.dp.toPx() to 0.32f,
+            4.5.dp.toPx() to 0.48f, 2.dp.toPx() to 0.72f)
         layers.forEachIndexed { i, (inset, a) ->
             val col = if (i % 2 == 0) primary else secondary
             drawRoundRect(
                 brush = Brush.sweepGradient(
-                    colors = listOf(col.copy(alpha = a * strength * breath),
-                        secondary.copy(alpha = a * 0.35f * strength),
-                        primary.copy(alpha = a * strength * breath),
-                        col.copy(alpha = a * 0.25f * strength),
-                        col.copy(alpha = a * strength * breath)),
+                    colors = listOf(col.copy(alpha = a * strength * breath.value),
+                        secondary.copy(alpha = a * 0.4f * strength),
+                        primary.copy(alpha = a * strength * breath.value),
+                        col.copy(alpha = a * 0.3f * strength),
+                        col.copy(alpha = a * strength * breath.value)),
                     center = Offset(w / 2f, h / 2f)),
                 topLeft = Offset(inset / 2f, inset / 2f),
                 size = Size(w - inset, h - inset),
-                cornerRadius = CornerRadius(28.dp.toPx(), 28.dp.toPx()),
-                style = Stroke(width = inset.coerceAtMost(10.dp.toPx())))
+                cornerRadius = CornerRadius(30.dp.toPx(), 30.dp.toPx()),
+                style = Stroke(width = inset.coerceAtMost(14.dp.toPx())))
         }
-        // Travelling luminous pools along the perimeter (opposite pair).
         fun perimeterPoint(t: Float): Offset {
             val per = 2f * (w + h); var d = ((t % 1f) + 1f) % 1f * per
             return when {
@@ -230,12 +234,12 @@ private fun EdgeGlow(primary: Color, secondary: Color, strength: Float, reduced:
                 else -> Offset(0f, h - (d - 2f * w - h))
             }
         }
-        listOf(phase to primary, phase + 0.5f to secondary).forEach { (t, col) ->
+        listOf(phase.value to primary, phase.value + 0.5f to secondary).forEach { (t, col) ->
             val c = perimeterPoint(t)
             drawRect(Brush.radialGradient(
-                colors = listOf(col.copy(alpha = 0.34f * strength * breath),
-                    col.copy(alpha = 0.12f * strength), Color.Transparent),
-                center = c, radius = w * 0.42f))
+                colors = listOf(col.copy(alpha = 0.46f * strength * breath.value),
+                    col.copy(alpha = 0.16f * strength), Color.Transparent),
+                center = c, radius = w * 0.46f))
         }
     }
 }
@@ -349,29 +353,22 @@ fun App() {
         // (accent 20% top-left, brand 22% bottom-right, deep 28% top-right)
         // + subtle film grain overlay 5% (fractal noise tile, NOT speckles).
         val grainTile = remember {
-            val n = 160
+            // Crunchy film grain (Sir 04:40): per-pixel fractal-ish noise,
+            // contrast-stretched, theme-tinted at draw time via overlay.
+            // Texture, never dots/particles: grain size = 1 device px.
+            val n = 256
             var seed = 0x51AB3L
             fun rnd(): Float { seed = seed * 6364136223846793005L + 1442695040888963407L
                 return ((seed ushr 33) and 0xFFFFFF) / 16777216f }
-            // Seamless value-noise octaves (fractalNoise-like), tileable.
-            val octaves = listOf(4 to 0.55f, 8 to 0.28f, 16 to 0.17f).map { (cells, amp) ->
-                Triple(cells, amp, FloatArray(cells * cells) { rnd() })
-            }
+            val raw = FloatArray(n * n) { rnd() }
             val px = IntArray(n * n)
             for (y in 0 until n) for (x in 0 until n) {
-                var v = 0f
-                for ((cells, amp, grid) in octaves) {
-                    val fx = x.toFloat() / n * cells; val fy = y.toFloat() / n * cells
-                    val x0 = fx.toInt() % cells; val y0 = fy.toInt() % cells
-                    val x1 = (x0 + 1) % cells; val y1 = (y0 + 1) % cells
-                    var tx = fx - fx.toInt(); var ty = fy - fy.toInt()
-                    tx = tx * tx * (3 - 2 * tx); ty = ty * ty * (3 - 2 * ty)
-                    val top = grid[y0 * cells + x0] * (1 - tx) + grid[y0 * cells + x1] * tx
-                    val bot = grid[y1 * cells + x0] * (1 - tx) + grid[y1 * cells + x1] * tx
-                    v += amp * (top * (1 - ty) + bot * ty)
-                }
-                val g = (v.coerceIn(0f, 1f) * 255).toInt()
-                px[y * n + x] = android.graphics.Color.rgb(g, g, g)
+                val i = y * n + x
+                val blur = (raw[i] * 2f + raw[y * n + (x + 1) % n] +
+                    raw[((y + 1) % n) * n + x]) / 4f
+                val v = ((blur - 0.5f) * 1.9f + 0.5f).coerceIn(0f, 1f)
+                val g = (v * 255).toInt()
+                px[i] = android.graphics.Color.rgb(g, g, g)
             }
             Bitmap.createBitmap(px, n, n, Bitmap.Config.ARGB_8888).asImageBitmap()
         }
@@ -406,15 +403,15 @@ fun App() {
         // Edge glow: strong on onboarding, subtle on home. Drawn over the
         // background, under content column below? No: luminous edge sits
         // above everything at the very perimeter, intercepts no touches.
-        EdgeGlow(primary = if (isMocha) palB else t.accent, secondary = palC, strength = if (!onboarded) 1f else 0.42f, reduced = reducedMotion)
+        EdgeGlow(primary = if (isMocha) palB else t.accent, secondary = palC, strength = if (!onboarded) 1.25f else if (status.endsWith("...")) 0.9f else 0.34f, reduced = reducedMotion)
         Canvas(Modifier.fillMaxSize()) {
-            val tile = 160.dp.toPx().toInt()
+            val tile = 128.dp.toPx().toInt()
             var ty = 0
             while (ty < size.height) {
                 var tx = 0
                 while (tx < size.width) {
                     drawImage(grainTile, dstOffset = PxOffset(tx, ty),
-                        dstSize = PxSize(tile, tile), alpha = 0.05f, blendMode = BlendMode.Overlay)
+                        dstSize = PxSize(tile, tile), alpha = if (isMocha) 0.05f else 0.08f, blendMode = BlendMode.Overlay)
                     tx += tile
                 }
                 ty += tile
@@ -425,7 +422,7 @@ fun App() {
             if (!onboarded) {
                 // Smooth onboarding: one screen, no permissions, skip = start.
                 Spacer(Modifier.height(48.dp))
-                Box(Modifier.size(112.dp).clip(CircleShape).background(when (themeId) { EditorThemeId.CARBON_LIME -> Color(0xFF3A0F34); EditorThemeId.CHARCOAL_AMBER -> Color(0xFF5B4632); EditorThemeId.CABERNET -> Color(0xFF171717) }).border(1.dp, t.accent.copy(alpha = 0.55f), CircleShape), Alignment.Center) { Image(painterResource(R.drawable.logo), "Scanner logo", modifier = Modifier.size(88.dp)) }
+                Image(painterResource(when (themeId) { EditorThemeId.CARBON_LIME -> R.drawable.logo_aubergine; EditorThemeId.CHARCOAL_AMBER -> R.drawable.logo_mocha; EditorThemeId.CABERNET -> R.drawable.logo_charcoal }), "Scanner logo", modifier = Modifier.size(104.dp))
                 Spacer(Modifier.height(24.dp))
                 Text("Scanner", color = t.ink, fontSize = 42.sp, fontWeight = FontWeight.Bold, fontFamily = headlineFont)
                 Spacer(Modifier.height(8.dp))
@@ -837,12 +834,22 @@ fun App() {
                     tabEnter.animateTo(1f, tween(260, easing = FastOutSlowInEasing))
                 }
             }
+            val contentScroll = rememberScrollState()
+            var barVisible by remember { mutableStateOf(true) }
+            LaunchedEffect(contentScroll) {
+                var last = 0
+                snapshotFlow { contentScroll.value }.collect { v ->
+                    if (v - last > 24 && v > 80) barVisible = false
+                    else if (last - v > 24 || v < 40) barVisible = true
+                    last = v
+                }
+            }
             Box(Modifier.weight(1f).fillMaxWidth()
                 .graphicsLayer { alpha = tabEnter.value; translationX = (1f - tabEnter.value) * 36f }) {
-                Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+                Column(Modifier.fillMaxSize().verticalScroll(contentScroll)) {
                     Spacer(Modifier.height(12.dp))
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.size(44.dp).clip(CircleShape).background(when (themeId) { EditorThemeId.CARBON_LIME -> Color(0xFF3A0F34); EditorThemeId.CHARCOAL_AMBER -> Color(0xFF5B4632); EditorThemeId.CABERNET -> Color(0xFF171717) }).border(1.dp, t.accent.copy(alpha = 0.45f), CircleShape), Alignment.Center) { Image(painterResource(R.drawable.logo), "Scanner logo", modifier = Modifier.size(34.dp)) }
+                        Image(painterResource(when (themeId) { EditorThemeId.CARBON_LIME -> R.drawable.logo_aubergine; EditorThemeId.CHARCOAL_AMBER -> R.drawable.logo_mocha; EditorThemeId.CABERNET -> R.drawable.logo_charcoal }), "Scanner logo", modifier = Modifier.size(40.dp))
                         Spacer(Modifier.width(10.dp))
                         Text("Scanner", color = t.ink, fontSize = 26.sp, fontWeight = FontWeight.Bold, fontFamily = headlineFont,
                             modifier = Modifier.weight(1f))
@@ -904,9 +911,9 @@ fun App() {
                                 Quick("ID Photo", 6) { openTool("ID Photo") }
                                 Quick("All Tools", 7) { tab = "Tools" }
                             }
-                            Spacer(Modifier.height(20.dp))
+                            Spacer(Modifier.height(24.dp))
                             Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp))
-                                .background(t.surface).border(1.dp, t.hairline, RoundedCornerShape(20.dp))
+                                .background(t.surface).border(1.dp, t.hairline.copy(alpha = 0.6f), RoundedCornerShape(20.dp))
                                 .padding(16.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text("Recents", color = t.ink, fontSize = 20.sp, fontWeight = FontWeight.Bold,
@@ -925,7 +932,7 @@ fun App() {
                                     }
                                 }
                                 Spacer(Modifier.height(12.dp))
-                                Text("Nothing scanned yet", color = t.inkSoft, fontSize = 15.sp,
+                                Text("Nothing scanned yet. Your first scan will live here.", color = t.inkSoft, fontSize = 15.sp,
                                     modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
                                 Spacer(Modifier.height(16.dp))
                                 Row(Modifier.fillMaxWidth(), Arrangement.Center) {
@@ -934,7 +941,7 @@ fun App() {
                                     val scanDocPressed by scanDocInteraction.collectIsPressedAsState()
                                     OutlinedButton(onClick = { tool = "Scan"; camera.launch(null) },
                                         interactionSource = scanDocInteraction,
-                                        shape = RoundedCornerShape(20.dp), modifier = Modifier.height(48.dp).pressScale(scanDocInteraction)
+                                        shape = RoundedCornerShape(20.dp), modifier = Modifier.height(56.dp).pressScale(scanDocInteraction)
                                             .border(2.dp, Color.White, RoundedCornerShape(20.dp)),
                                         border = androidx.compose.foundation.BorderStroke(1.5.dp, if (isMocha) t.accent else Color.White),
                                         colors = ButtonDefaults.outlinedButtonColors(
@@ -964,14 +971,14 @@ fun App() {
                             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                 val camInteraction = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
                                 Button(onClick = { tool = "Scan"; camera.launch(null) },
-                                    Modifier.weight(1f).height(52.dp).pressScale(camInteraction), interactionSource = camInteraction,
+                                    Modifier.weight(1f).height(56.dp).pressScale(camInteraction), interactionSource = camInteraction,
                                     shape = RoundedCornerShape(20.dp),
                                     colors = ButtonDefaults.buttonColors(containerColor = t.accent, contentColor = t.onAccent)) {
                                     Text("Camera Scan", fontWeight = FontWeight.Bold)
                                 }
                                 val impInteraction = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
                                 OutlinedButton(onClick = { tool = "Import"; pickImage.launch("image/*") },
-                                    Modifier.weight(1f).height(52.dp).pressScale(impInteraction),
+                                    Modifier.weight(1f).height(56.dp).pressScale(impInteraction),
                                     interactionSource = impInteraction, shape = RoundedCornerShape(20.dp),
                                     colors = ButtonDefaults.outlinedButtonColors(contentColor = t.accent)) {
                                     Text("Import Image")
@@ -1006,6 +1013,24 @@ fun App() {
                     Spacer(Modifier.height(24.dp))
                 }
             }
+            // Collapsible bottom bar (Sir 04:40): hides on scroll down,
+            // returns on scroll up; collapsed = slim handle, tap to expand.
+            // No outline/ring around the centre camera button.
+            AnimatedVisibility(!barVisible,
+                enter = if (reducedMotion) fadeIn(tween(0)) else fadeIn(tween(200)) + slideInVertically(tween(220, easing = FastOutSlowInEasing)) { it },
+                exit = fadeOut(tween(if (reducedMotion) 0 else 140))) {
+                Box(Modifier.fillMaxWidth().navigationBarsPadding().padding(vertical = 6.dp), Alignment.Center) {
+                    Box(Modifier.width(56.dp).height(24.dp).clip(RoundedCornerShape(999.dp))
+                        .background(t.surface).border(1.dp, t.hairline.copy(alpha = 0.6f), RoundedCornerShape(999.dp))
+                        .semantics { contentDescription = "Show bottom bar" }
+                        .clickable { barVisible = true }, Alignment.Center) {
+                        Box(Modifier.width(28.dp).height(4.dp).clip(RoundedCornerShape(999.dp)).background(t.inkSoft))
+                    }
+                }
+            }
+            AnimatedVisibility(barVisible,
+                enter = if (reducedMotion) fadeIn(tween(0)) else fadeIn(tween(200)) + slideInVertically(tween(240, easing = FastOutSlowInEasing)) { it },
+                exit = if (reducedMotion) fadeOut(tween(0)) else fadeOut(tween(160)) + slideOutVertically(tween(220, easing = FastOutSlowInEasing)) { it }) {
             // Bottom nav: Home / Files / Tools / Me. navigationBarsPadding
             // keeps it cleanly above the system gesture/button bar (Sir device
             // shot 04:37: black system bar overlapped app nav).
@@ -1018,14 +1043,9 @@ fun App() {
                         val fabPressed by fabInteraction.collectIsPressedAsState()
                         val fabSquash by animateFloatAsState(if (fabPressed && !reducedMotion) 0.88f else 1f,
                             if (reducedMotion) tween(0) else spring(dampingRatio = 0.45f, stiffness = 600f), label = "fabSquash")
-                        val ringScale by animateFloatAsState(if (fabPressed && !reducedMotion) 1.18f else 1f,
-                            if (reducedMotion) tween(0) else tween(260, easing = FastOutSlowInEasing), label = "fabRing")
                         Box(Modifier.size(64.dp), Alignment.Center) {
-                            Box(Modifier.size(64.dp).graphicsLayer { scaleX = ringScale; scaleY = ringScale; alpha = if (fabPressed) 0.55f else 0f }
-                                .border(2.dp, t.accent, CircleShape))
                             Box(Modifier.size(64.dp).graphicsLayer { scaleX = 2f - fabSquash; scaleY = fabSquash }
                                 .clip(CircleShape).background(t.accent)
-                                .border(4.dp, t.desk, CircleShape)
                                 .semantics { contentDescription = "Camera Scan" }
                                 .clickable(interactionSource = fabInteraction, indication = null) { tool = "Scan"; camera.launch(null) }, Alignment.Center) {
                                 Icon(Icons.Outlined.PhotoCamera, "Camera Scan", tint = t.onAccent, modifier = Modifier.size(28.dp))
@@ -1054,6 +1074,7 @@ fun App() {
                     }
                     }
                 }
+            }
             }
         }
         }
