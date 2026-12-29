@@ -24,7 +24,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 fun FiltersWindow(
     state: EditorUiState, mode: EnhanceMode, adj: Adjustments,
     onMode: (EnhanceMode) -> Unit, onAdj: (Adjustments) -> Unit,
-    onScope: (ApplyScope) -> Unit, preview: @Composable (EnhanceMode) -> Unit,
+    onScope: (ApplyScope) -> Unit, onAddPage: () -> Unit, onRetry: () -> Unit, preview: @Composable (EnhanceMode) -> Unit,
 ) {
     val t = theme()
     var scope by remember { mutableStateOf(false) }
@@ -73,18 +73,18 @@ fun FiltersWindow(
                     }
                 }
             }
-            ValueSlider("Brightness", adj.brightness, -1f..1f, { v -> "${(v * 100).toInt()}" }) {
+            ValueSlider("Brightness", adj.brightness, -1f ..1f, { v -> FeatureLogic.adjustmentLabel(v) }) {
                 onAdj(adj.copy(brightness = it))
             }
-            ValueSlider("Contrast", adj.contrast, -1f..1f, { v -> "${(v * 100).toInt()}" }) {
+            ValueSlider("Contrast", adj.contrast, -1f ..1f, { v -> FeatureLogic.adjustmentLabel(v) }) {
                 onAdj(adj.copy(contrast = it))
             }
-            ValueSlider("Detail", adj.detail, -1f..1f, { v -> "${(v * 100).toInt()}" }) {
+            ValueSlider("Detail", adj.detail, -1f ..1f, { v -> FeatureLogic.adjustmentLabel(v) }) {
                 onAdj(adj.copy(detail = it))
             }
             ToolButton(PhosphorIcon.STACK, "Apply to pages") { scope = true }
         }
         ScopeSheet(scope, { scope = false }) { scope = false; onScope(it) }
-        StatePanel(state, "No page yet", "Add page", {}, {})
+        StatePanel(state, "No page yet", "Add page", onAddPage, onRetry)
     }
 }

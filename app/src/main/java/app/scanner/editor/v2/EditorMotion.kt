@@ -58,10 +58,18 @@ object Motion {
     const val THEME_MS = 260
 }
 
-fun motionMs(base: Int): Int = base
+@Composable
+fun motionMs(base: Int): Int = if (LocalReducedMotion.current) 0 else base
 
-fun <T> motionTween(baseMs: Int) =
-    tween<T>(durationMillis = motionMs(baseMs), easing = FastOutSlowInEasing)
+/** Non-composable variant for transitionSpec lambdas, which run outside
+ *  composition: caller hoists LocalReducedMotion.current in composable
+ *  scope and passes it in. Calling the @Composable overload there is a
+ *  compile error (P0, APK-37 verdict row 30). */
+fun <T> motionTween(baseMs: Int, reduced: Boolean) =
+    tween<T>(durationMillis = if (reduced) 0 else baseMs, easing = FastOutSlowInEasing)
+
+@Composable
+fun <T> motionTween(baseMs: Int) = motionTween<T>(baseMs, LocalReducedMotion.current)
 
 @Composable
 fun animatedColor(target: Color, label: String): Color {
@@ -146,10 +154,10 @@ fun OdometerNumber(value: Int, suffix: String, content: @Composable (String) -> 
             if (reduced) fadeIn(tween(0)) togetherWith fadeOut(tween(0))
             else {
                 val up = targetState > initialState
-                (slideInVertically(motionTween(Motion.STANDARD_MS)) { if (up) it else -it } +
-                    fadeIn(motionTween(Motion.STANDARD_MS))) togetherWith
-                    (slideOutVertically(motionTween(Motion.MICRO_MS)) { if (up) -it else it } +
-                        fadeOut(motionTween(Motion.MICRO_MS)))
+                (slideInVertically(motionTween(Motion.STANDARD_MS, reduced)) { if (up) it else -it } +
+                    fadeIn(motionTween(Motion.STANDARD_MS, reduced))) togetherWith
+                    (slideOutVertically(motionTween(Motion.MICRO_MS, reduced)) { if (up) -it else it } +
+                        fadeOut(motionTween(Motion.MICRO_MS, reduced)))
             }
         },
         label = "odometer",

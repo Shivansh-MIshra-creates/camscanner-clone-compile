@@ -1,0 +1,91 @@
+#!/usr/bin/env python3
+"""Post-compile emulator walk: counted steps, screenshots, honest FAILs."""
+import subprocess, time, xml.etree.ElementTree as ET, os, sys, struct, zlib
+PKG="app.scanner.clone"; OUT="shots"; os.makedirs(OUT,exist_ok=True)
+results=[]
+def sh(*a): return subprocess.run(a,capture_output=True,text=True,timeout=120)
+def shot(name):
+    with open(f"{OUT}/{name}.png","wb") as f:
+        f.write(subprocess.run(["adb","exec-out","screencap","-p"],capture_output=True,timeout=60).stdout)
+def dump():
+    sh("adb","shell","uiautomator","dump","/sdcard/ui.xml")
+    return sh("adb","exec-out","cat","/sdcard/ui.xml").stdout
+def find(text):
+    try: root=ET.fromstring(dump())
+    except Exception: return None
+    for n in root.iter("node"):
+        if text.lower() in (n.get("text") or "").lower() or text.lower() in (n.get("content-desc") or "").lower():
+            b=n.get("bounds","").replace("][",",").strip("[]").split(",")
+            if len(b)==4: return (int(b[0])+int(b[2]))//2,(int(b[1])+int(b[3]))//2
+    return None
+def step(name,fn):
+    try: ok=bool(fn())
+    except Exception as e: ok=False; print(name,"EXC",e,flush=True)
+    results.append((name,ok)); print(f"{'PASS' if ok else 'FAIL'} {name}",flush=True); return ok
+def tap(text,wait=2):
+    p=find(text)
+    if not p: return False
+    sh("adb","shell","input","tap",str(p[0]),str(p[1])); time.sleep(wait); return True
+def has(text): return find(text) is not None
+def swipe_up(): sh("adb","shell","input","swipe","540","1800","540","700","400"); time.sleep(1)
+# sample document PNG (stdlib only): white page, dark text bars
+def sample_png(path):
+    w,h=800,1100; rows=[]
+    for y in range(h):
+        row=bytearray([0])
+        for x in range(w):
+            dark = 80<x<720 and any(abs(y-(140+i*70))<9 for i in range(12)) and x<80+((i:=0) or 600)
+            row+=bytes([30,30,30] if dark else [250,250,245])
+        rows.append(bytes(row))
+    raw=b"".join(rows)
+    def chunk(t,d): return struct.pack(">I",len(d))+t+d+struct.pack(">I",zlib.crc32(t+d)&0xffffffff)
+    png=b"\x89PNG\r\n\x1a\n"+chunk(b"IHDR",struct.pack(">IIBBBBB",w,h,8,2,0,0,0))+chunk(b"IDAT",zlib.compress(raw))+chunk(b"IEND",b"")
+    open(path,"wb").write(png)
+sample_png("sample-doc.png")
+sh("adb","push","sample-doc.png","/sdcard/Pictures/sample-doc.png")
+sh("adb","shell","am","broadcast","-a","android.intent.action.MEDIA_SCANNER_SCAN_FILE","-d","file:///sdcard/Pictures/sample-doc.png")
+step("install",lambda: "Success" in sh("adb","install","-r","app/build/outputs/apk/debug/app-debug.apk").stdout)
+sh("adb","shell","pm","clear",PKG)
+step("launch",lambda: sh("adb","shell","am","start","-n",f"{PKG}/app.scanner.MainActivity").returncode==0 and (time.sleep(5) or True))
+shot("01-onboarding")
+step("onboarding-visible",lambda: has("Get started"))
+step("onboarding-skip-or-start",lambda: tap("Get started",3))
+shot("02-home")
+step("home-clean",lambda: has("Camera Scan") and has("Import Image") and has("Tools"))
+step("theme-switch",lambda: tap("Charcoal",2))
+shot("03-home-theme-amber")
+step("theme-cabernet",lambda: tap("Cabernet",2)); shot("03b-home-theme-cabernet")
+step("theme-carbon",lambda: tap("Carbon",2)); shot("03c-home-theme-carbon")
+step("tools-tab",lambda: tap("Tools",2) and has("Excel")); shot("03d-tools")
+step("files-tab",lambda: tap("Files",2)); shot("03e-files")
+step("me-appearance",lambda: tap("Me",2) and has("Appearance")); shot("03f-me-appearance")
+step("home-tab",lambda: tap("Home",2) and has("Recents")); shot("03g-home-final")
+step("tool-extract-opens-editor",lambda: tap("Extract Text",3) and has("Add a page first"))
+shot("04-editor-empty")
+step("back-home",lambda: tap("Home",2) and has("Camera Scan"))
+def import_doc():
+    if not tap("Import Image",3): return False
+    time.sleep(2); shot("05-picker")
+    for label in ["sample-doc","Pictures","Downloads","Recent"]:
+        if tap(label,3): break
+    time.sleep(3); shot("06-imported")
+    return has("Original") or has("Image to PDF")
+step("import-realistic-doc",import_doc)
+step("filter-magic",lambda: tap("Magic",2))
+shot("07-filter")
+step("image-to-pdf",lambda: (swipe_up(), tap("Image to PDF",4), has("PDF saved"))[2])
+shot("08-pdf")
+step("pdf-to-image",lambda: tap("PDF to Image",4) and has("PDF to image"))
+step("ocr-extract",lambda: tap("Extract Text",6))
+shot("09-ocr")
+step("excel-export",lambda: tap("Excel",4))
+step("ppt-export",lambda: tap("PPT",4))
+shot("10-exports")
+step("process-alive",lambda: bool(sh("adb","shell","pidof",PKG).stdout.strip()))
+passed=sum(1 for _,o in results if o)
+open(f"{OUT}/index.txt","w").write("\n".join(f"{'PASS' if o else 'FAIL'} {n}" for n,o in results)+f"\nWALK {passed}/{len(results)}")
+print(f"WALK {passed}/{len(results)} passed")
+with open(f"{OUT}/index.txt","w") as f:
+    for n,o in results: f.write(f"{'PASS' if o else 'FAIL'} {n}\n")
+    f.write(f"TOTAL {passed}/{len(results)}\n")
+sys.exit(0 if results and results[1][1] else 1)

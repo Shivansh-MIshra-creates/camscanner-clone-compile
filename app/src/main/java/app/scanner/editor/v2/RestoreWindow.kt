@@ -14,6 +14,7 @@ import androidx.compose.ui.*
 fun RestoreWindow(
     state: EditorUiState, showAfter: Boolean, onShowAfter: (Boolean) -> Unit,
     onApply: (FeatureLogic.RestorePreset, Float, Float, Float) -> Unit,
+    onAddPhoto: () -> Unit, onRetry: () -> Unit,
     beforeContent: @Composable () -> Unit, afterContent: @Composable () -> Unit,
 ) {
     val t = theme()
@@ -33,13 +34,13 @@ fun RestoreWindow(
             PanelTitle("Restore")
             Segmented(listOf("Before", "After"), if (showAfter) 1 else 0) { onShowAfter(it == 1) }
             Segmented(FeatureLogic.restorePresets.map { it.label }, presetIndex) { presetIndex = it }
-            ValueSlider("Clean grain", denoise, 0f..1f, { v -> "${(v * 100).toInt()}%" }) {
+            ValueSlider("Clean grain", denoise, 0f ..1f, { v -> "${(v * 100).toInt()}%" }, resetValue = preset.denoise) {
                 denoise = FeatureLogic.clampRestore(it)
             }
-            ValueSlider("Sharpen", sharpen, 0f..1f, { v -> "${(v * 100).toInt()}%" }) {
+            ValueSlider("Sharpen", sharpen, 0f ..1f, { v -> "${(v * 100).toInt()}%" }, resetValue = preset.sharpen) {
                 sharpen = FeatureLogic.clampRestore(it)
             }
-            ValueSlider("Fix fading", fadeFix, 0f..1f, { v -> "${(v * 100).toInt()}%" }) {
+            ValueSlider("Fix fading", fadeFix, 0f ..1f, { v -> "${(v * 100).toInt()}%" }, resetValue = preset.fadeFix) {
                 fadeFix = FeatureLogic.clampRestore(it)
             }
             if (changed) Text("Adjusted from ${preset.label}", style = captionStyle(), color = t.inkSoft)
@@ -48,6 +49,6 @@ fun RestoreWindow(
                 modifier = Modifier.fillMaxWidth(),
             ) { onApply(preset, denoise, sharpen, fadeFix) }
         }
-        StatePanel(state, "Nothing to restore", "Add photo", {}, {})
+        StatePanel(state, "Nothing to restore", "Add photo", onAddPhoto, onRetry)
     }
 }

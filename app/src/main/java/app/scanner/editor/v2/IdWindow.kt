@@ -14,7 +14,9 @@ import androidx.compose.ui.*
  *  dimensions are exact and tabular (gate 19), never rounded marketing copy. */
 @Composable
 fun IdWindow(
-    state: EditorUiState, headFraction: Float, onExport: (FeatureLogic.IdSize, Int) -> Unit,
+    state: EditorUiState, headFraction: Float,
+    onExport: (FeatureLogic.IdSize, Int, FeatureLogic.IdBackground) -> Unit,
+    onCapturePortrait: () -> Unit, onRetry: () -> Unit,
     photoContent: @Composable () -> Unit,
 ) {
     val t = theme()
@@ -37,7 +39,7 @@ fun IdWindow(
                 "${size.widthMm.toInt()} × ${size.heightMm.toInt()} mm, $pxW × $pxH px",
                 style = numericStyle(), color = t.ink,
             )
-            androidx.compose.animation.AnimatedVisibility(
+            AnimatedVisibility(
                 visible = !headOk,
                 enter = fadeIn(motionTween(Motion.STANDARD_MS)),
                 exit = fadeOut(motionTween(Motion.MICRO_MS)),
@@ -50,8 +52,8 @@ fun IdWindow(
             PrimaryButton(
                 "Export ID photo", PhosphorIcon.ID_CARD, enabled = headOk,
                 modifier = Modifier.fillMaxWidth(),
-            ) { onExport(size, dpi) }
+            ) { onExport(size, dpi, FeatureLogic.IdBackground.entries[background]) }
         }
-        StatePanel(state, "No portrait yet", "Capture portrait", {}, {})
+        StatePanel(state, "No portrait yet", "Capture portrait", onCapturePortrait, onRetry)
     }
 }

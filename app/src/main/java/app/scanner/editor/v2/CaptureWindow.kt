@@ -21,7 +21,7 @@ fun CaptureWindow(
     quadArea: Float, steadiness: Float, glare: Float, batchCount: Int,
     flashOn: Boolean, autoCapture: Boolean,
     onMode: (FeatureLogic.CaptureMode) -> Unit, onFlash: (Boolean) -> Unit,
-    onAuto: (Boolean) -> Unit, onShutter: () -> Unit, onImport: () -> Unit,
+    onAuto: (Boolean) -> Unit, onShutter: () -> Unit, onImport: () -> Unit, onRetry: () -> Unit,
     previewContent: @Composable () -> Unit,
 ) {
     val t = theme()
@@ -30,12 +30,12 @@ fun CaptureWindow(
     Column(Modifier.fillMaxSize().background(t.desk)) {
         Box(Modifier.weight(1f).fillMaxWidth().padding(t.gutter)) {
             previewContent()
-            androidx.compose.animation.AnimatedVisibility(
+            AnimatedVisibility(
                 visible = true, enter = fadeIn(motionTween(Motion.STANDARD_MS)),
                 exit = fadeOut(motionTween(Motion.MICRO_MS)),
                 modifier = Modifier.align(Alignment.TopStart),
             ) {
-                OverlayLabel(hint, Modifier.align(Alignment.TopStart), numeric = false)
+                OverlayLabel(hint, numeric = false)
             }
             if (batchCount > 0) Box(Modifier.align(Alignment.BottomStart)) {
                 OdometerNumber(batchCount, if (batchCount == 1) " page" else " pages") { label ->
@@ -59,7 +59,7 @@ fun CaptureWindow(
                 }
                 // One primary action, thumb zone (gate 8): shutter.
                 Box(
-                    Modifier.size(t.shutter).clip(CircleShape).background(t.accent)
+                    Modifier.size(t.shutter).clip(CircleShape).background(if (ready) t.accent else t.inkSoft)
                         .border(t.hairlineWidth, t.hairline, CircleShape)
                         .clickable { onShutter() },
                     contentAlignment = Alignment.Center,
@@ -72,6 +72,6 @@ fun CaptureWindow(
             }
             ToggleRow("Capture automatically when steady", autoCapture, onAuto)
         }
-        StatePanel(state, "No camera preview", "Import instead", onImport) {}
+        StatePanel(state, "No camera preview", "Import instead", onImport, onRetry)
     }
 }

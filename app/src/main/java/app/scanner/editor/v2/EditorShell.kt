@@ -45,7 +45,7 @@ fun EditorShell(
                 ToolButton(PhosphorIcon.ARROW_LEFT, "Back") { onBack() }
                 Column(Modifier.weight(1f)) {
                     Text(title, style = titleStyle(), color = t.ink, maxLines = 1)
-                    androidx.compose.animation.AnimatedVisibility(
+                    AnimatedVisibility(
                         visible = dirty,
                         enter = fadeIn(motionTween(Motion.STANDARD_MS)),
                         exit = fadeOut(motionTween(Motion.MICRO_MS)),
@@ -60,15 +60,15 @@ fun EditorShell(
                     transitionSpec = {
                         val forward = targetState.ordinal > initialState.ordinal
                         if (reduced) {
-                            fadeIn(motionTween(Motion.MICRO_MS)) togetherWith
-                                fadeOut(motionTween(Motion.MICRO_MS))
+                            fadeIn(motionTween(Motion.MICRO_MS, reduced)) togetherWith
+                                fadeOut(motionTween(Motion.MICRO_MS, reduced))
                         } else {
-                            (slideInHorizontally(motionTween(Motion.WINDOW_MS)) {
+                            (slideInHorizontally(motionTween(Motion.WINDOW_MS, reduced)) {
                                 if (forward) it / 3 else -it / 3
-                            } + fadeIn(motionTween(Motion.WINDOW_MS))) togetherWith
-                                (slideOutHorizontally(motionTween(Motion.WINDOW_MS)) {
+                            } + fadeIn(motionTween(Motion.WINDOW_MS, reduced))) togetherWith
+                                (slideOutHorizontally(motionTween(Motion.WINDOW_MS, reduced)) {
                                     if (forward) -it / 3 else it / 3
-                                } + fadeOut(motionTween(Motion.MICRO_MS)))
+                                } + fadeOut(motionTween(Motion.MICRO_MS, reduced)))
                         }
                     },
                     label = "editorWindow",

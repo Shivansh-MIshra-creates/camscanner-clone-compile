@@ -13,10 +13,26 @@ import kotlin.math.min
 
 object Core {
  fun dir(ctx: Context) = File(ctx.filesDir, "docs").apply { mkdirs() }
+ fun safeName(name: String): String {
+   val base = File(name).name.replace(Regex("[^A-Za-z0-9._-]"), "_").trim('.')
+   return base.ifBlank { "file" }.take(80)
+ }
+ fun safeFile(ctx: Context, name: String): File {
+   val f = File(dir(ctx), safeName(name))
+   require(f.canonicalPath.startsWith(dir(ctx).canonicalPath + File.separator)) { "Bad file name" }
+   return f
+ }
  fun stamp() = java.text.SimpleDateFormat("yyyyMMdd-HHmmss", java.util.Locale.US).format(java.util.Date())
  fun load(ctx: Context, uri: Uri): Bitmap {
-   val input = ctx.contentResolver.openInputStream(uri) ?: throw IOException("Cannot open file")
-   val bmp = input.use { BitmapFactory.decodeStream(it) } ?: throw IOException("Not a readable image")
+   val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+   (ctx.contentResolver.openInputStream(uri) ?: throw IOException("Cannot open file")).use {
+     BitmapFactory.decodeStream(it, null, bounds) }
+   if (bounds.outWidth <= 0 || bounds.outHeight <= 0) throw IOException("Not a readable image")
+   var sample = 1
+   while (bounds.outWidth / sample > 4800 || bounds.outHeight / sample > 4800) sample *= 2
+   val opts = BitmapFactory.Options().apply { inSampleSize = sample }
+   val bmp = (ctx.contentResolver.openInputStream(uri) ?: throw IOException("Cannot open file"))
+     .use { BitmapFactory.decodeStream(it, null, opts) } ?: throw IOException("Not a readable image")
    return scaleDown(bmp, 2400)
  }
  fun scaleDown(b: Bitmap, maxDim: Int): Bitmap {
@@ -75,10 +91,10 @@ object Core {
    return out
  }
  fun saveJpg(ctx: Context, b: Bitmap, name: String = "Scan-${stamp()}.jpg"): File {
-   val f = File(dir(ctx), name); FileOutputStream(f).use { b.compress(Bitmap.CompressFormat.JPEG, 92, it) }; return f
+   val f = safeFile(ctx, name); FileOutputStream(f).use { b.compress(Bitmap.CompressFormat.JPEG, 92, it) }; return f
  }
  fun savePng(ctx: Context, b: Bitmap, name: String): File {
-   val f = File(dir(ctx), name); FileOutputStream(f).use { b.compress(Bitmap.CompressFormat.PNG, 100, it) }; return f
+   val f = safeFile(ctx, name); FileOutputStream(f).use { b.compress(Bitmap.CompressFormat.PNG, 100, it) }; return f
  }
  fun imagesToPdf(ctx: Context, pages: List<Bitmap>, name: String = "Scan-${stamp()}.pdf"): File {
    require(pages.isNotEmpty()) { "No pages" }
@@ -90,12 +106,12 @@ object Core {
      page.canvas.drawBitmap(b, null, Rect(0, 0, pw, ph), Paint(Paint.FILTER_BITMAP_FLAG))
      doc.finishPage(page)
    }
-   val f = File(dir(ctx), name); FileOutputStream(f).use { doc.writeTo(it) }; doc.close(); return f
+   val f = safeFile(ctx, name); FileOutputStream(f).use { doc.writeTo(it) }; doc.close(); return f
  }
  fun pdfToImages(ctx: Context, pdf: File, dpi: Int = 180): List<File> {
    val fd = ParcelFileDescriptor.open(pdf, ParcelFileDescriptor.MODE_READ_ONLY)
    PdfRenderer(fd).use { r ->
-     require(r.pageCount > 0) { "Empty PDF" }
+     require(r.pageCount in 1..200) { "PDF must have 1-200 pages" }
      return (0 until r.pageCount).map { i ->
        r.openPage(i).use { page ->
          val w = max(100, page.width * dpi / 72); val h = max(100, page.height * dpi / 72)
@@ -108,7 +124,7 @@ object Core {
  }
  fun pdfPageBitmaps(pdf: File, dpi: Int = 150): List<Bitmap> {
    val fd = ParcelFileDescriptor.open(pdf, ParcelFileDescriptor.MODE_READ_ONLY)
-   PdfRenderer(fd).use { r -> return (0 until r.pageCount).map { i -> r.openPage(i).use { page ->
+   PdfRenderer(fd).use { r -> require(r.pageCount in 1..200) { "PDF must have 1-200 pages" }; return (0 until r.pageCount).map { i -> r.openPage(i).use { page ->
      val bmp = Bitmap.createBitmap(max(100, page.width * dpi / 72), max(100, page.height * dpi / 72), Bitmap.Config.ARGB_8888)
      bmp.eraseColor(Color.WHITE); page.render(bmp, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY); bmp } } }
  }
@@ -138,7 +154,7 @@ object Core {
  }
  private fun esc(s: String) = s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;")
  fun writeXlsx(ctx: Context, rows: List<List<String>>, name: String = "Table-${stamp()}.xlsx"): File {
-   val f = File(dir(ctx), name)
+   val f = safeFile(ctx, name)
    ZipOutputStream(FileOutputStream(f)).use { z ->
      fun entry(n: String, body: String) { z.putNextEntry(ZipEntry(n)); z.write(body.toByteArray()); z.closeEntry() }
      entry("[Content_Types].xml", """<?xml version="1.0"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>""")
@@ -147,13 +163,13 @@ object Core {
      entry("xl/_rels/workbook.xml.rels", """<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/></Relationships>""")
      val sb = StringBuilder("""<?xml version="1.0"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>""")
      rows.forEachIndexed { ri, row -> sb.append("<row r=\"${ri + 1}\">")
-       row.forEachIndexed { ci, cell -> val col = ('A' + ci).toString(); sb.append("<c r=\"$col${ri + 1}\" t=\"inlineStr\"><is><t>${esc(cell)}</t></is></c>") }
+       row.forEachIndexed { ci, cell -> var n = ci; var col = ""; do { col = ('A' + n % 26).toString() + col; n = n / 26 - 1 } while (n >= 0); sb.append("<c r=\"$col${ri + 1}\" t=\"inlineStr\"><is><t>${esc(cell)}</t></is></c>") }
        sb.append("</row>") }
      sb.append("</sheetData></worksheet>"); entry("xl/worksheets/sheet1.xml", sb.toString())
    }; return f
  }
  fun writePptx(ctx: Context, title: String, lines: List<String>, image: Bitmap?, name: String = "Slides-${stamp()}.pptx"): File {
-   val f = File(dir(ctx), name)
+   val f = safeFile(ctx, name)
    val imgBytes = image?.let { val o = ByteArrayOutputStream(); scaleDown(it, 1280).compress(Bitmap.CompressFormat.JPEG, 85, o); o.toByteArray() }
    ZipOutputStream(FileOutputStream(f)).use { z ->
      fun entry(n: String, body: ByteArray) { z.putNextEntry(ZipEntry(n)); z.write(body); z.closeEntry() }
@@ -175,8 +191,12 @@ object Core {
    }; return f
  }
  fun copyUriToFile(ctx: Context, uri: Uri, name: String): File {
-   val f = File(dir(ctx), name)
-   ctx.contentResolver.openInputStream(uri)?.use { i -> FileOutputStream(f).use { i.copyTo(it) } } ?: throw IOException("Cannot open file")
+   val f = safeFile(ctx, name)
+   val input = ctx.contentResolver.openInputStream(uri) ?: throw IOException("Cannot open file")
+   input.use { i -> FileOutputStream(f).use { o ->
+     val buf = ByteArray(64 * 1024); var total = 0L
+     while (true) { val n = i.read(buf); if (n < 0) break; total += n
+       require(total <= 50L * 1024 * 1024) { "File over 50 MB limit" }; o.write(buf, 0, n) } } }
    return f
  }
 }

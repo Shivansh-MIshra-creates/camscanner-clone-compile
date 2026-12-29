@@ -16,11 +16,17 @@ class FeatureLogicTest {
     }
     @Test fun cropAndFilters() {
         assertTrue(FeatureLogic.cropValid(CropQuad.WHOLE))
+        assertFalse(FeatureLogic.cropValid(CropQuad(
+            NormalizedPoint(-0.5f, -0.5f), NormalizedPoint(1.5f, -0.5f),
+            NormalizedPoint(1.5f, 1.5f), NormalizedPoint(-0.5f, 1.5f))))
         assertEquals(1f, FeatureLogic.clampAdjustment(2f))
         assertEquals("50", FeatureLogic.adjustmentLabel(0.5f))
+        assertEquals("100", FeatureLogic.adjustmentLabel(0.999f))
     }
     @Test fun signWatermarkAnnotate() {
         assertEquals(12, FeatureLogic.tileCentres(3, 4).size)
+        assertEquals(WatermarkPosition.BOTTOM_RIGHT,
+            FeatureLogic.watermarkPosition(NormalizedPoint(0.9f, 0.9f)))
         assertFalse(FeatureLogic.strokeKept(listOf(NormalizedPoint(0.5f, 0.5f))))
     }
     @Test fun eraseRestore() {
@@ -34,6 +40,8 @@ class FeatureLogicTest {
     @Test fun formula() {
         assertTrue(FeatureLogic.formulaReady("(a+b)^2"))
         assertFalse(FeatureLogic.formulaReady("(a+b"))
+        assertFalse(FeatureLogic.formulaReady("(a+b]"))
+        assertTrue(FeatureLogic.formulaReady("[x + {y - z}]"))
     }
     @Test fun whiteboardSlides() {
         assertEquals("16:9", FeatureLogic.slideAspectLabel(1920f, 1080f))

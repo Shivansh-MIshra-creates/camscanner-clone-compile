@@ -14,7 +14,7 @@ import androidx.compose.ui.*
 @Composable
 fun WhiteboardWindow(
     state: EditorUiState, glare: Float, boardCount: Int,
-    onSave: (Float) -> Unit, onAddBoard: () -> Unit,
+    onSave: (enhance: Float, cleanBackground: Boolean) -> Unit, onAddBoard: () -> Unit, onRetry: () -> Unit,
     boardContent: @Composable () -> Unit,
 ) {
     val t = theme()
@@ -31,7 +31,7 @@ fun WhiteboardWindow(
         }
         Panel {
             PanelTitle("Whiteboard")
-            androidx.compose.animation.AnimatedVisibility(
+            AnimatedVisibility(
                 visible = FeatureLogic.glareWarning(glare),
                 enter = fadeIn(motionTween(Motion.STANDARD_MS)),
                 exit = fadeOut(motionTween(Motion.MICRO_MS)),
@@ -41,15 +41,15 @@ fun WhiteboardWindow(
                     style = bodyStyle(), color = t.danger,
                 )
             }
-            ValueSlider("Enhance writing", enhance, 0f..1f, { v -> "${(v * 100).toInt()}%" }) {
+            ValueSlider("Enhance writing", enhance, 0f ..1f, { v -> "${(v * 100).toInt()}%" }, resetValue = 0.5f) {
                 enhance = FeatureLogic.clampRestore(it)
             }
             ToggleRow("Clean board background", cleanBackground) { cleanBackground = it }
             Row(horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
                 ToolButton(PhosphorIcon.PLUS, "Add board") { onAddBoard() }
-                PrimaryButton("Save board", PhosphorIcon.CHALKBOARD) { onSave(enhance) }
+                PrimaryButton("Save board", PhosphorIcon.CHALKBOARD) { onSave(enhance, cleanBackground) }
             }
         }
-        StatePanel(state, "No board captured", "Capture board", {}, {})
+        StatePanel(state, "No board captured", "Capture board", onAddBoard, onRetry)
     }
 }

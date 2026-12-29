@@ -16,17 +16,21 @@ import androidx.compose.ui.input.pointer.pointerInput
 @Composable
 fun WatermarkWindow(
     state: EditorUiState, spec: WatermarkSpec, onSpec: (WatermarkSpec?) -> Unit,
+    onPickImage: () -> Unit, onRetry: () -> Unit,
     pageContent: @Composable () -> Unit,
 ) {
     val t = theme()
-    var centre by remember { mutableStateOf(NormalizedPoint(0.5f, 0.5f)) }
+    val currentSpec by rememberUpdatedState(spec)
     var dragging by remember { mutableStateOf(false) }
     val shownOpacity = animatedFloat(spec.opacity, "watermarkOpacity", Motion.STANDARD_MS)
     Column(Modifier.fillMaxSize().background(t.desk)) {
         Box(Modifier.weight(1f).fillMaxWidth().padding(t.gutter)) {
             pageContent()
             Box(
-                Modifier.align(Alignment.Center).dragLift(dragging).clip(RoundedCornerShape(t.radiusSmall))
+                Modifier.align(BiasAlignment(
+                    spec.centre.x.coerceIn(0f, 1f) * 2f - 1f,
+                    spec.centre.y.coerceIn(0f, 1f) * 2f - 1f,
+                )).dragLift(dragging).clip(RoundedCornerShape(t.radiusSmall))
                     .background(t.highlightFill).border(t.hairlineWidth, t.accent, RoundedCornerShape(t.radiusSmall))
                     .pointerInput(Unit) {
                         detectDragGestures(
@@ -34,10 +38,14 @@ fun WatermarkWindow(
                             onDragEnd = { dragging = false },
                             onDragCancel = { dragging = false },
                         ) { _, d ->
-                            centre = NormalizedPoint(
-                                (centre.x + d.x / 600f).coerceIn(0f, 1f),
-                                (centre.y + d.y / 800f).coerceIn(0f, 1f),
+                            val moved = NormalizedPoint(
+                                (currentSpec.centre.x + d.x / 600f).coerceIn(0f, 1f),
+                                (currentSpec.centre.y + d.y / 800f).coerceIn(0f, 1f),
                             )
+                            onSpec(currentSpec.copy(
+                                centre = moved,
+                                position = FeatureLogic.watermarkPosition(moved),
+                            ))
                         }
                     },
                 contentAlignment = Alignment.Center,
@@ -51,7 +59,11 @@ fun WatermarkWindow(
         }
         Panel {
             PanelTitle("Watermark")
-            Segmented(listOf("Text", "Image"), if (spec.imageUri == null) 0 else 1) {}
+            // Image: host picker runs, then host sets spec.imageUri via onSpec
+            // (selection follows the spec). Text: clears the image, keeps text.
+            Segmented(listOf("Text", "Image"), if (spec.imageUri == null) 0 else 1) {
+                if (it == 1) onPickImage() else onSpec(spec.copy(imageUri = null))
+            }
             ExpandingSection(visible = spec.imageUri == null) {
                 OutlinedTextField(
                     spec.text ?: "", { onSpec(spec.copy(text = it)) },
@@ -64,15 +76,17 @@ fun WatermarkWindow(
                     ),
                 )
             }
-            ValueSlider("Opacity", spec.opacity, 0.05f .. 0.9f, { v -> "${(v * 100).toInt()}%" }) {
+            ValueSlider("Opacity", spec.opacity, 0.05f ..0.9f, { v -> "${(v * 100).toInt()}%" }, resetValue = 0.25f) {
                 onSpec(spec.copy(opacity = it))
             }
             ToggleRow("Repeat across page", spec.tiled) { onSpec(spec.copy(tiled = it)) }
             ToggleRow("Dense repeat for shared copies", spec.antiTheft) {
-                onSpec(spec.copy(antiTheft = it))
+                // Dense = maximum 6x8 grid; off restores the 3x4 repeat grid.
+                onSpec(if (it) spec.copy(antiTheft = true, tiled = true, tileCols = 6, tileRows = 8)
+                       else spec.copy(antiTheft = false, tileCols = 3, tileRows = 4))
             }
             ToolButton(PhosphorIcon.TRASH, "Remove watermark") { onSpec(null) }
         }
-        StatePanel(state, "No watermark set", "Add watermark", { onSpec(spec) }, {})
+        StatePanel(state, "No watermark set", "Add watermark", { onSpec(spec) }, onRetry)
     }
 }

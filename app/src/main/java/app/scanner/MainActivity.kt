@@ -1,116 +1,519 @@
-
 package app.scanner
-import android.graphics.*
-import android.graphics.pdf.PdfDocument
-import android.graphics.pdf.PdfRenderer
+
+import android.content.Context
+import android.content.Intent
+import android.graphics.Bitmap
 import android.net.Uri
 import android.os.Bundle
-import android.os.ParcelFileDescriptor
-import android.provider.MediaStore
+import android.os.Handler
+import android.os.Looper
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.*
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
-import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.grid.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Slider
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.*
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import app.scanner.editor.v2.*
+import androidx.core.content.FileProvider
+import app.scanner.editor.v2.EditorTheme
+import app.scanner.editor.v2.EditorThemeId
+import app.scanner.editor.v2.theme
+import com.google.mlkit.vision.barcode.BarcodeScanning
+import com.google.mlkit.vision.common.InputImage
+import com.google.mlkit.vision.text.TextRecognition
+import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 import java.io.File
-import java.io.FileOutputStream
+
 class MainActivity : ComponentActivity() {
- override fun onCreate(b: Bundle?) { super.onCreate(b); setContent { App() } }
+    override fun onCreate(b: Bundle?) { super.onCreate(b); setContent { App() } }
 }
-fun savePdf(ctx: android.content.Context, bmp: Bitmap): File {
- val doc = PdfDocument(); val page = doc.startPage(PdfDocument.PageInfo.Builder(595, 842, 1).create())
- val dst = android.graphics.RectF(24f, 24f, 571f, 818f); page.canvas.drawBitmap(bmp, null, dst, android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG))
- doc.finishPage(page); val f = File(ctx.getExternalFilesDir(null), "scan.pdf")
- FileOutputStream(f).use { doc.writeTo(it) }; doc.close(); return f
+
+private val mainHandler = Handler(Looper.getMainLooper())
+private fun bg(work: () -> String, done: (String) -> Unit) {
+    Thread {
+        val msg = try { work() } catch (e: Exception) { "Failed: ${e.message ?: e.javaClass.simpleName}" }
+        mainHandler.post { done(msg) }
+    }.start()
 }
-fun pdfToImage(ctx: android.content.Context, pdf: File): File {
- val fd = ParcelFileDescriptor.open(pdf, ParcelFileDescriptor.MODE_READ_ONLY)
- val r = PdfRenderer(fd); val p = r.openPage(0)
- val bmp = Bitmap.createBitmap(p.width * 2, p.height * 2, Bitmap.Config.ARGB_8888)
- bmp.eraseColor(android.graphics.Color.WHITE); p.render(bmp, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
- p.close(); r.close(); fd.close()
- val f = File(ctx.getExternalFilesDir(null), "pdf-page.png")
- FileOutputStream(f).use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }; return f
+
+private fun shareFile(ctx: Context, f: File) {
+    val uri = FileProvider.getUriForFile(ctx, ctx.packageName + ".files", f)
+    val type = when (f.extension.lowercase()) {
+        "pdf" -> "application/pdf"; "jpg", "jpeg" -> "image/jpeg"; "png" -> "image/png"
+        "xlsx" -> "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+        "pptx" -> "application/vnd.openxmlformats-officedocument.presentationml.presentation"
+        else -> "*/*"
+    }
+    val intent = Intent(Intent.ACTION_SEND).apply {
+        this.type = type; putExtra(Intent.EXTRA_STREAM, uri)
+        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    }
+    ctx.startActivity(Intent.createChooser(intent, "Share ${f.name}"))
 }
-@Composable fun App() {
- val ctx = LocalContext.current
- var themeId by remember { mutableStateOf(EditorThemeId.CARBON_LIME) }
- var screen by remember { mutableStateOf("home") }
- var window by remember { mutableStateOf(EditorWindow.CROP) }
- var bmp by remember { mutableStateOf<Bitmap?>(null) }
- var status by remember { mutableStateOf("Ready") }
- var bright by remember { mutableFloatStateOf(0f) }
- var crop by remember { mutableFloatStateOf(0.9f) }
- val pick = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
-  if (uri != null) { bmp = MediaStore.Images.Media.getBitmap(ctx.contentResolver, uri); status = "Imported ${bmp!!.width}x${bmp!!.height}"; screen = "editor" } }
- val camera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicturePreview()) { b ->
-  if (b != null) { bmp = b; status = "Camera captured"; screen = "editor" } }
- if (screen == "editor") {
-  EditorShell("Document 1", false, window, themeId, { window = it }, { themeId = it }, { screen = "home" }, { screen = "home" }) { w ->
-   EditorTheme(themeId) { val t = theme()
-    Column(Modifier.fillMaxSize().background(t.desk).padding(16.dp).verticalScroll(rememberScrollState())) {
-     Text(w.label, color = t.ink, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold)
-     Text(status, color = t.accent)
-     bmp?.let { b ->
-      val m = androidx.compose.ui.graphics.ColorMatrix(floatArrayOf(1f,0f,0f,0f,bright, 0f,1f,0f,0f,bright, 0f,0f,1f,0f,bright, 0f,0f,0f,1f,0f))
-      Image(b.asImageBitmap(), null, Modifier.fillMaxWidth().height(360.dp).clip(RoundedCornerShape(12.dp))
-       .pointerInput(Unit) { detectDragGestures { _, d -> crop = (crop + d.x / 2000f).coerceIn(0.5f, 1f) } },
-       contentScale = ContentScale.Crop, colorFilter = ColorFilter.colorMatrix(m))
-      Text("Crop ${(crop*100).toInt()}%  Brightness ${bright.toInt()}", color = t.inkSoft)
-      Slider(crop, { crop = it }, valueRange = 0.5f..1f)
-      Slider(bright, { bright = it }, valueRange = -80f..80f)
-      Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-       Button(onClick = {
-        val cw = (b.width * crop).toInt(); val ch = (b.height * crop).toInt()
-        val cropped = Bitmap.createBitmap(b, (b.width-cw)/2, (b.height-ch)/2, cw, ch)
-        val f = savePdf(ctx, cropped); status = "PDF saved ${f.length()} bytes"
-       }) { Text("Image to PDF") }
-       Button(onClick = {
-        val pdf = File(ctx.getExternalFilesDir(null), "scan.pdf")
-        if (pdf.exists()) { val f = pdfToImage(ctx, pdf); status = "PDF to image ${f.length()} bytes" }
-        else status = "Create PDF first"
-       }) { Text("PDF to Image") }
-      }
-     } ?: Text("Import or capture a document first.", color = t.inkSoft)
-    } } }
-  return
- }
- EditorTheme(themeId) { val t = theme()
-  Column(Modifier.fillMaxSize().background(t.desk).padding(16.dp)) {
-   Text("Scanner", color = t.ink, fontSize = 32.sp, fontWeight = FontWeight.ExtraBold)
-   Text(status, color = t.inkSoft)
-   Spacer(Modifier.height(12.dp))
-   Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-    EditorThemeId.entries.forEach { id ->
-     Box(Modifier.clip(RoundedCornerShape(12.dp)).background(if (id==themeId) t.accent else t.panel)
-      .clickable { themeId = id }.padding(horizontal = 12.dp, vertical = 8.dp)) {
-      Text(id.label, color = if (id==themeId) t.onAccent else t.ink, fontSize = 12.sp) } } }
-   Spacer(Modifier.height(12.dp))
-   Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-    Button(onClick = { camera.launch(null) }) { Text("Camera Scan") }
-    Button(onClick = { pick.launch("image/*") }) { Text("Import Image") }
-   }
-   Spacer(Modifier.height(12.dp))
-   val tools = listOf("Scan","ID Cards","Extract Text","ID Photo","Formula","Translate","Book","Slides","Whiteboard","Import","Merge PDF","Split PDF","Excel","PPT","Long Image","QR Code","Sign","Watermark","Erase","Restore","Print","Lock","Stamp","Widgets")
-   LazyVerticalGrid(GridCells.Fixed(3), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-    items(tools) { name ->
-     Box(Modifier.height(72.dp).clip(RoundedCornerShape(12.dp)).background(t.panel)
-      .clickable { status = name; screen = "editor" }.padding(12.dp)) {
-      Text(name, color = t.ink, fontWeight = FontWeight.Bold, fontSize = 14.sp) } } } } }
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun App() {
+    val ctx = LocalContext.current
+    val prefs = remember { ctx.getSharedPreferences("scanner", Context.MODE_PRIVATE) }
+    var themeId by remember {
+        mutableStateOf(runCatching { EditorThemeId.valueOf(prefs.getString("theme", "") ?: "") }
+            .getOrDefault(EditorThemeId.CARBON_LIME))
+    }
+    var onboarded by remember { mutableStateOf(prefs.getBoolean("onboarded", false)) }
+    var screen by remember { mutableStateOf("home") }
+    var tool by remember { mutableStateOf("Scan") }
+    var bmp by remember { mutableStateOf<Bitmap?>(null) }
+    var status by remember { mutableStateOf("Ready — scan or import a document.") }
+    var ocrText by remember { mutableStateOf("") }
+    var lastFile by remember { mutableStateOf<File?>(null) }
+    var lastPdf by remember { mutableStateOf<File?>(null) }
+    var docsTick by remember { mutableIntStateOf(0) }
+    var filter by remember { mutableStateOf("Original") }
+    var bright by remember { mutableFloatStateOf(0f) }
+    var cropInset by remember { mutableFloatStateOf(0f) }
+    var watermark by remember { mutableStateOf("") }
+    var drawing by remember { mutableStateOf(false) }
+    var strokes by remember { mutableStateOf<List<List<Pair<Float, Float>>>>(emptyList()) }
+    var previewSize by remember { mutableStateOf(IntSize.Zero) }
+
+    fun finishOnboarding() {
+        prefs.edit().putBoolean("onboarded", true).apply(); onboarded = true
+    }
+    fun edited(): Bitmap? = bmp?.let {
+        var b = it
+        if (cropInset > 0.01f) b = Core.cropInset(b, cropInset)
+        Core.filter(b, filter, bright, 0f)
+    }
+
+    val pickImage = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
+        if (uri != null) bg({ val b = Core.load(ctx, uri); mainHandler.post { bmp = b; screen = "editor" }; "Imported ${b.width}x${b.height}" }) { status = it }
+    }
+    val pickPdf = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
+        if (uri != null) bg({
+            val f = Core.copyUriToFile(ctx, uri, "Import-${Core.stamp()}.pdf")
+            mainHandler.post { lastPdf = f; lastFile = f; docsTick++ }
+            "PDF imported: ${f.name} (${f.length()} bytes). Use PDF to Image / Split / Merge."
+        }) { status = it }
+    }
+    val camera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicturePreview()) { b ->
+        if (b != null) { bmp = Core.scaleDown(b, 2400); status = "Captured ${bmp!!.width}x${bmp!!.height}"; screen = "editor" }
+    }
+
+    EditorTheme(themeId) {
+        val t = theme()
+        Column(Modifier.fillMaxSize().background(t.desk).statusBarsPadding().padding(horizontal = 16.dp)) {
+            if (!onboarded) {
+                // Smooth onboarding: one screen, no permissions, skip = start.
+                Spacer(Modifier.height(48.dp))
+                Box(Modifier.size(72.dp).clip(CircleShape).background(t.accent), Alignment.Center) {
+                    Text("S", color = t.onAccent, fontSize = 36.sp, fontWeight = FontWeight.ExtraBold)
+                }
+                Spacer(Modifier.height(24.dp))
+                Text("Scanner", color = t.ink, fontSize = 32.sp, fontWeight = FontWeight.ExtraBold)
+                Spacer(Modifier.height(8.dp))
+                Text("Scan documents, clean them up, and turn them into PDFs — all on this phone. No account, nothing uploaded.",
+                    color = t.inkSoft, fontSize = 16.sp)
+                Spacer(Modifier.height(24.dp))
+                Text("Scan  ·  Crop  ·  PDF", color = t.accent, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                Spacer(Modifier.weight(1f))
+                Button(onClick = { finishOnboarding() }, Modifier.fillMaxWidth().height(56.dp),
+                    shape = RoundedCornerShape(14.dp), colors = ButtonDefaults.buttonColors(containerColor = t.accent, contentColor = t.onAccent)) {
+                    Text("Get started", fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                }
+                TextButton(onClick = { finishOnboarding() }, Modifier.fillMaxWidth()) {
+                    Text("Skip", color = t.inkSoft)
+                }
+                return@Column
+            }
+
+            if (screen == "editor") {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    TextButton(onClick = { screen = "home" }) { Text("< Home", color = t.accent) }
+                    Text(tool, color = t.ink, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.weight(1f))
+                    Box(Modifier.clip(RoundedCornerShape(999.dp)).background(t.accent)
+                        .clickable { screen = "home" }.padding(horizontal = 18.dp, vertical = 9.dp)) {
+                        Text("Done", color = t.onAccent, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                    }
+                }
+                Text(status, color = t.inkSoft, fontSize = 13.sp)
+                Spacer(Modifier.height(10.dp))
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    val b = bmp
+                    if (b == null) {
+                        Text("Add a page first — camera or import. Your file stays on this phone.", color = t.inkSoft)
+                        Spacer(Modifier.height(12.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Button(onClick = { camera.launch(null) }, shape = RoundedCornerShape(14.dp)) { Text("Camera Scan") }
+                            OutlinedButton(onClick = { pickImage.launch("image/*") }, shape = RoundedCornerShape(14.dp)) { Text("Import Image") }
+                        }
+                    } else {
+                        Box(Modifier.fillMaxWidth().height(340.dp).clip(RoundedCornerShape(12.dp))
+                            .background(t.panel).onSizeChanged { previewSize = it }
+                            .pointerInput(drawing) {
+                                if (drawing) detectDragGestures(
+                                    onDragStart = { o -> strokes = strokes + listOf(listOf(o.x / size.width to o.y / size.height)) },
+                                    onDrag = { change, _ ->
+                                        val p = change.position.x / size.width to change.position.y / size.height
+                                        if (strokes.isNotEmpty()) strokes = strokes.dropLast(1) + listOf(strokes.last() + p)
+                                    })
+                            }) {
+                            Image(edited()!!.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
+                            if (drawing) Text("Draw to sign / annotate, then Apply drawing",
+                                color = t.accent, fontSize = 12.sp, modifier = Modifier.padding(10.dp))
+                        }
+                        Spacer(Modifier.height(10.dp))
+                        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            listOf("Original", "Lighten", "Magic", "B/W", "Grayscale").forEach { f ->
+                                Box(Modifier.clip(RoundedCornerShape(20.dp))
+                                    .background(if (f == filter) t.accent else t.panel)
+                                    .clickable { filter = f }.padding(horizontal = 14.dp, vertical = 8.dp)) {
+                                    Text(f, color = if (f == filter) t.onAccent else t.ink, fontSize = 13.sp)
+                                }
+                            }
+                        }
+                        Text("Crop edges ${(cropInset * 100).toInt()}%", color = t.inkSoft, fontSize = 12.sp)
+                        Slider(cropInset, { cropInset = it }, valueRange = 0f ..0.3f)
+                        Text("Brightness ${(bright * 100).toInt()}", color = t.inkSoft, fontSize = 12.sp)
+                        Slider(bright, { bright = it }, valueRange = -0.5f ..0.5f)
+                        OutlinedTextField(watermark, { watermark = it }, label = { Text("Watermark text (optional)") },
+                            modifier = Modifier.fillMaxWidth(), singleLine = true)
+                        Spacer(Modifier.height(12.dp))
+                        @Composable fun act(label: String, run: () -> Unit) {
+                            OutlinedButton(onClick = run, shape = RoundedCornerShape(12.dp), modifier = Modifier.height(44.dp)) { Text(label, fontSize = 13.sp) }
+                        }
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            act("Rotate") { bmp = Core.rotate(b, 90f); status = "Rotated" }
+                            act(if (drawing) "Apply drawing" else "Sign / Annotate") {
+                                if (drawing) { bmp = Core.drawStrokes(b, strokes); strokes = emptyList(); drawing = false; status = "Drawing applied" }
+                                else drawing = true
+                            }
+                            act("Save JPG") { bg({ val f = Core.saveJpg(ctx, edited()!!); mainHandler.post { lastFile = f; docsTick++ }; "Saved ${f.name} (${f.length()} bytes)" }) { status = it } }
+                            act("Image to PDF") { bg({ val f = Core.imagesToPdf(ctx, listOf(edited()!!)); mainHandler.post { lastFile = f; lastPdf = f; docsTick++ }; "PDF saved ${f.name} (${f.length()} bytes)" }) { status = it } }
+                            act("PDF to Image") {
+                                val pdf = lastPdf
+                                if (pdf == null) status = "Import a PDF or make one first (Home > Import PDF)."
+                                else bg({ val fs = Core.pdfToImages(ctx, pdf); mainHandler.post { lastFile = fs.firstOrNull(); docsTick++ }; "PDF to image: ${fs.size} page(s) saved" }) { status = it }
+                            }
+                            act("Extract Text") {
+                                status = "Reading text..."
+                                TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
+                                    .process(InputImage.fromBitmap(edited()!!, 0))
+                                    .addOnSuccessListener { r -> ocrText = r.text; status = if (r.text.isBlank()) "No text found on this page." else "Text extracted (${r.text.length} chars)" }
+                                    .addOnFailureListener { e -> status = "OCR failed: ${e.message}" }
+                            }
+                            act("Excel") {
+                                val rows = ocrText.lines().filter { it.isNotBlank() }.map { it.split(Regex("\\s{2,}|\\t")).map { c -> c.trim() } }
+                                if (rows.isEmpty()) status = "Extract Text first, then Excel."
+                                else bg({ val f = Core.writeXlsx(ctx, rows); mainHandler.post { lastFile = f; docsTick++ }; "Excel saved ${f.name}" }) { status = it }
+                            }
+                            act("PPT") {
+                                bg({ val f = Core.writePptx(ctx, "Scan", ocrText.lines().filter { it.isNotBlank() }, edited()); mainHandler.post { lastFile = f; docsTick++ }; "Slides saved ${f.name}" }) { status = it }
+                            }
+                            act("Long Image") { bg({ val f = Core.longImage(ctx, listOf(edited()!!)); mainHandler.post { lastFile = f; docsTick++ }; "Long image saved ${f.name}" }) { status = it } }
+                            act("ID Photo") { bg({ val f = Core.idPhoto(ctx, edited()!!, 35f, 45f); mainHandler.post { lastFile = f; docsTick++ }; "ID photo + 4x6 sheet saved (${f.name})" }) { status = it } }
+                            act("Watermark") {
+                                if (watermark.isBlank()) status = "Type watermark text above first."
+                                else { bmp = Core.watermark(b, watermark); status = "Watermark applied" }
+                            }
+                            act("QR / Barcode") {
+                                status = "Scanning code..."
+                                BarcodeScanning.getClient().process(InputImage.fromBitmap(b, 0))
+                                    .addOnSuccessListener { codes -> status = codes.firstOrNull()?.rawValue?.let { "Code: $it" } ?: "No QR/barcode found on this page." }
+                                    .addOnFailureListener { e -> status = "Code scan failed: ${e.message}" }
+                            }
+                            act("Split PDF") {
+                                val pdf = lastPdf
+                                if (pdf == null) status = "Import a PDF first (Home > Import PDF)."
+                                else bg({ val fs = Core.splitPdf(ctx, pdf); mainHandler.post { docsTick++ }; "Split into ${fs.size} PDF(s)" }) { status = it }
+                            }
+                            act("Share last file") {
+                                val f = lastFile
+                                if (f == null) status = "Save something first, then share."
+                                else runCatching { shareFile(ctx, f) }.onFailure { status = "Share failed: ${it.message}" }
+                            }
+                        }
+                        if (ocrText.isNotBlank()) {
+                            Spacer(Modifier.height(12.dp))
+                            Text("Extracted text", color = t.ink, fontWeight = FontWeight.Bold)
+                            Text(ocrText, color = t.inkSoft, fontSize = 13.sp,
+                                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(t.panel).padding(12.dp))
+                        }
+                        Spacer(Modifier.height(24.dp))
+                    }
+                }
+                return@Column
+            }
+
+            // Clean home like original hierarchy: title + small appearance box,
+            // search, 4-col quick actions, Recents, bottom nav + scan FAB.
+            var tab by remember { mutableStateOf("Home") }
+            var query by remember { mutableStateOf("") }
+            val allTools = listOf("Scan", "ID Cards", "Extract Text", "ID Photo", "Import PDF", "Merge PDF",
+                "Split PDF", "Excel", "PPT", "Long Image", "QR Code", "Sign", "Watermark", "Print / Share",
+                "Book", "Slides", "Whiteboard", "Formula", "Translate", "Erase", "Restore", "Lock PDF", "Stamp", "Widgets")
+            fun openTool(name: String) {
+                tool = name
+                when (name) {
+                    "Scan", "ID Cards", "Book", "Whiteboard" -> camera.launch(null)
+                    "Import PDF" -> pickPdf.launch("application/pdf")
+                    "Merge PDF" -> {
+                        val pdf = lastPdf
+                        if (pdf == null) status = "Import a PDF first, then Merge combines it with your last scan PDF."
+                        else bg({
+                            val scan = Core.dir(ctx).listFiles { f -> f.extension == "pdf" && f != pdf }
+                                ?.maxByOrNull { it.lastModified() }
+                                ?: throw IllegalStateException("No second PDF yet — save a scan as PDF first.")
+                            val f = Core.mergePdfs(ctx, listOf(pdf, scan))
+                            mainHandler.post { lastFile = f; lastPdf = f; docsTick++ }
+                            "Merged PDF saved ${f.name}"
+                        }) { status = it }
+                    }
+                    "Lock PDF" -> status = "PDF password lock is not in this build yet."
+                    "Translate" -> { screen = "editor"; status = "Extract Text reads the page; translation engine is not in this build yet." }
+                    "Formula" -> { screen = "editor"; status = "Capture the formula page; recognition is not in this build yet." }
+                    "Erase", "Restore" -> { screen = "editor"; status = "Use filters/brightness to clean the page; smart erase/restore is not in this build yet." }
+                    "Widgets" -> status = "Home-screen widgets are not in this build yet."
+                    "Print / Share" -> {
+                        val f = lastFile
+                        if (f == null) status = "Save a document first, then Print / Share."
+                        else runCatching { shareFile(ctx, f) }.onFailure { status = "Share failed: ${it.message}" }
+                    }
+                    else -> screen = "editor"
+                }
+            }
+            @Composable fun AppearanceBox() {
+                // Small appearance box: 3 swatch dots in ONE compact rounded box.
+                Row(Modifier.clip(RoundedCornerShape(14.dp)).background(t.panel)
+                    .border(1.dp, t.hairline, RoundedCornerShape(14.dp)).padding(6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    val dots = listOf(EditorThemeId.CARBON_LIME to Color(0xFFC6F135),
+                        EditorThemeId.CHARCOAL_AMBER to Color(0xFFFFB020),
+                        EditorThemeId.CABERNET to Color(0xFFC8A97E))
+                    dots.forEach { (id, c) ->
+                        Box(Modifier.size(22.dp).clip(CircleShape).background(c)
+                            .border(if (id == themeId) 2.dp else 0.dp, t.ink, CircleShape)
+                            .semantics { contentDescription = id.label }
+                            .clickable { themeId = id; prefs.edit().putString("theme", id.name).apply() })
+                    }
+                }
+            }
+            @Composable fun Quick(label: String, glyph: String, onClick: () -> Unit) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally,
+                    modifier = Modifier.width(80.dp).clickable { onClick() }.padding(vertical = 4.dp)) {
+                    Box(Modifier.size(56.dp).clip(RoundedCornerShape(18.dp)).background(t.panel)
+                        .border(1.dp, t.hairline, RoundedCornerShape(18.dp)), Alignment.Center) {
+                        Text(glyph, color = t.accent, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold)
+                    }
+                    Spacer(Modifier.height(6.dp))
+                    Text(label, color = t.ink, fontSize = 12.sp, textAlign = TextAlign.Center, maxLines = 2)
+                }
+            }
+            Box(Modifier.weight(1f).fillMaxWidth()) {
+                Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+                    Spacer(Modifier.height(12.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("Scanner", color = t.ink, fontSize = 28.sp, fontWeight = FontWeight.ExtraBold,
+                            modifier = Modifier.weight(1f))
+                        AppearanceBox()
+                    }
+                    Spacer(Modifier.height(12.dp))
+                    OutlinedTextField(query, { query = it }, placeholder = { Text("Search tools") },
+                        singleLine = true, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth())
+                    if (status.isNotBlank()) {
+                        Spacer(Modifier.height(8.dp))
+                        Text(status, color = t.inkSoft, fontSize = 12.sp)
+                    }
+                    when (tab) {
+                        "Home" -> {
+                            Spacer(Modifier.height(16.dp))
+                            Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
+                                Quick("Smart Scan", "S") { tool = "Scan"; camera.launch(null) }
+                                Quick("PDF Tools", "P") { tab = "Tools" }
+                                Quick("Import Images", "I") { tool = "Import"; pickImage.launch("image/*") }
+                                Quick("Import Files", "F") { pickPdf.launch("application/pdf") }
+                            }
+                            Spacer(Modifier.height(8.dp))
+                            Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
+                                Quick("ID Cards", "ID") { openTool("ID Cards") }
+                                Quick("Extract Text", "T") { openTool("Extract Text") }
+                                Quick("ID Photo", "Ph") { openTool("ID Photo") }
+                                Quick("All Tools", "All") { tab = "Tools" }
+                            }
+                            Spacer(Modifier.height(20.dp))
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text("Recents", color = t.ink, fontSize = 20.sp, fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.weight(1f))
+                                TextButton(onClick = { tab = "Files" }) { Text("View All >", color = t.inkSoft, fontSize = 13.sp) }
+                            }
+                            val docs = remember(docsTick) {
+                                Core.dir(ctx).listFiles()?.sortedByDescending { it.lastModified() }?.take(5) ?: emptyList()
+                            }
+                            if (docs.isEmpty()) {
+                                Spacer(Modifier.height(32.dp))
+                                Text("No recent file", color = t.inkSoft, fontSize = 15.sp,
+                                    modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
+                                Spacer(Modifier.height(16.dp))
+                                Row(Modifier.fillMaxWidth(), Arrangement.Center) {
+                                    OutlinedButton(onClick = { tool = "Scan"; camera.launch(null) },
+                                        shape = RoundedCornerShape(10.dp), modifier = Modifier.height(48.dp)) {
+                                        Text("Scan new docs", color = t.accent, fontWeight = FontWeight.Bold)
+                                    }
+                                }
+                            } else docs.forEach { f ->
+                                Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    Text("${f.name}  (${f.length() / 1024} KB)", color = t.ink, fontSize = 14.sp,
+                                        modifier = Modifier.weight(1f).clickable {
+                                            runCatching { shareFile(ctx, f) }.onFailure { status = "Share failed: ${it.message}" }
+                                        })
+                                    TextButton(onClick = { f.delete(); docsTick++; status = "Deleted ${f.name}" }) {
+                                        Text("Delete", color = t.danger, fontSize = 12.sp)
+                                    }
+                                }
+                            }
+                        }
+                        "Tools" -> {
+                            Spacer(Modifier.height(16.dp))
+                            Text("Tools", color = t.ink, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                            Spacer(Modifier.height(8.dp))
+                            val shown = allTools.filter { query.isBlank() || it.contains(query, true) }
+                            shown.chunked(4).forEach { row ->
+                                Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
+                                    row.forEach { name -> Quick(name, name.take(2)) { openTool(name) } }
+                                    repeat(4 - row.size) { Spacer(Modifier.width(80.dp)) }
+                                }
+                                Spacer(Modifier.height(8.dp))
+                            }
+                            // Keep primary actions reachable for walk + users.
+                            Spacer(Modifier.height(8.dp))
+                            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                Button(onClick = { tool = "Scan"; camera.launch(null) }, Modifier.weight(1f).height(52.dp),
+                                    shape = RoundedCornerShape(14.dp),
+                                    colors = ButtonDefaults.buttonColors(containerColor = t.accent, contentColor = t.onAccent)) {
+                                    Text("Camera Scan", fontWeight = FontWeight.Bold)
+                                }
+                                OutlinedButton(onClick = { tool = "Import"; pickImage.launch("image/*") },
+                                    Modifier.weight(1f).height(52.dp), shape = RoundedCornerShape(14.dp)) {
+                                    Text("Import Image")
+                                }
+                            }
+                        }
+                        "Files" -> {
+                            Spacer(Modifier.height(16.dp))
+                            Text("Files", color = t.ink, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                            val docs = remember(docsTick) {
+                                Core.dir(ctx).listFiles()?.sortedByDescending { it.lastModified() } ?: emptyList()
+                            }
+                            if (docs.isEmpty()) Text("No files yet — scan or import a document.", color = t.inkSoft,
+                                modifier = Modifier.padding(top = 24.dp))
+                            docs.forEach { f ->
+                                Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    Text("${f.name}  (${f.length() / 1024} KB)", color = t.ink, fontSize = 14.sp,
+                                        modifier = Modifier.weight(1f).clickable {
+                                            runCatching { shareFile(ctx, f) }.onFailure { status = "Share failed: ${it.message}" }
+                                        })
+                                    TextButton(onClick = { f.delete(); docsTick++; status = "Deleted ${f.name}" }) {
+                                        Text("Delete", color = t.danger, fontSize = 12.sp)
+                                    }
+                                }
+                            }
+                        }
+                        else -> {
+                            Spacer(Modifier.height(16.dp))
+                            Text("Me", color = t.ink, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                            Spacer(Modifier.height(16.dp))
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Column(Modifier.weight(1f)) {
+                                    Text("Appearance", color = t.ink, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                                    Text(themeId.label, color = t.inkSoft, fontSize = 13.sp)
+                                }
+                                AppearanceBox()
+                            }
+                            Spacer(Modifier.height(20.dp))
+                            Text("No account. Files stay on this phone.", color = t.inkSoft, fontSize = 14.sp)
+                        }
+                    }
+                    Spacer(Modifier.height(96.dp))
+                }
+            }
+            // Bottom nav: Home / Files / Tools / Me
+            Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), Arrangement.SpaceAround, Alignment.CenterVertically) {
+                listOf("Home", "Files", "Scan", "Tools", "Me").forEach { name ->
+                    if (name == "Scan") {
+                        Box(Modifier.size(64.dp).clip(CircleShape).background(t.accent)
+                            .border(4.dp, t.desk, CircleShape)
+                            .semantics { contentDescription = "Camera Scan" }
+                            .clickable { tool = "Scan"; camera.launch(null) }, Alignment.Center) {
+                            Text("Scan", color = t.onAccent, fontWeight = FontWeight.ExtraBold, fontSize = 13.sp)
+                        }
+                    } else
+                    Column(horizontalAlignment = Alignment.CenterHorizontally,
+                        modifier = Modifier.width(72.dp).clip(RoundedCornerShape(12.dp))
+                            .clickable { tab = name }.padding(vertical = 6.dp)) {
+                        Text(name.take(1), color = if (tab == name) t.accent else t.inkSoft,
+                            fontWeight = FontWeight.ExtraBold, fontSize = 16.sp)
+                        Text(name, color = if (tab == name) t.accent else t.inkSoft, fontSize = 12.sp,
+                            fontWeight = if (tab == name) FontWeight.Bold else FontWeight.Normal)
+                    }
+                }
+            }
+        }
+    }
 }

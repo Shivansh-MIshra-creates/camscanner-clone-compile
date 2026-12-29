@@ -16,6 +16,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 @Composable
 fun FormulaWindow(
     state: EditorUiState, initial: String, onExport: (String) -> Unit, onCopy: (String) -> Unit,
+    onCaptureFormula: () -> Unit, onRetry: () -> Unit,
     captureContent: @Composable () -> Unit,
 ) {
     val t = theme()
@@ -35,16 +36,16 @@ fun FormulaWindow(
                     focusedTextColor = t.ink, unfocusedTextColor = t.ink,
                 ),
             )
-            androidx.compose.animation.AnimatedVisibility(
+            AnimatedVisibility(
                 visible = text.isNotBlank() && !ready,
                 enter = fadeIn(motionTween(Motion.STANDARD_MS)),
                 exit = fadeOut(motionTween(Motion.MICRO_MS)),
             ) { Text("Brackets are not balanced yet.", style = bodyStyle(), color = t.danger) }
             Row(horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
-                ToolButton(PhosphorIcon.COPY, "Copy") { if (ready) onCopy(normalized) }
+                ToolButton(PhosphorIcon.COPY, "Copy", enabled = ready) { if (ready) onCopy(normalized) }
                 PrimaryButton("Export", PhosphorIcon.FUNCTION, enabled = ready) { onExport(normalized) }
             }
         }
-        StatePanel(state, "No formula captured", "Capture formula", {}, {})
+        StatePanel(state, "No formula captured", "Capture formula", onCaptureFormula, onRetry)
     }
 }

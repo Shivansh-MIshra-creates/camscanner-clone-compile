@@ -1,5 +1,4 @@
 package app.scanner.editor.v2
-import androidx.compose.ui.unit.dp
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
@@ -24,6 +23,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
 
 /** Shared primitives with motion: segmented selection moves (fill crossfade +
  *  check scale-in + press scale), slider value feedback while dragging, state
@@ -67,7 +67,7 @@ fun Segmented(options: List<String>, selected: Int, scrollable: Boolean = false,
 @Composable
 fun ValueSlider(
     label: String, value: Float, range: ClosedFloatingPointRange<Float>,
-    format: (Float) -> String, onChange: (Float) -> Unit,
+    format: (Float) -> String, resetValue: Float = 0f, onChange: (Float) -> Unit,
 ) {
     val t = theme()
     val source = remember { MutableInteractionSource() }
@@ -87,7 +87,7 @@ fun ValueSlider(
                     modifier = Modifier.graphicsLayer { scaleX = valueScale; scaleY = valueScale },
                 )
                 IconButton(
-                    onClick = { onChange(0f) },
+                    onClick = { onChange(resetValue.coerceIn(range)) }, // reset to the caller's default, never out of range
                     modifier = Modifier.size(t.target).semantics { contentDescription = "Reset $label" },
                 ) { Phosphor(PhosphorIcon.ARROW_COUNTER, "Reset $label", t.inkSoft) }
             }
@@ -129,10 +129,10 @@ fun StatePanel(
     AnimatedContent(
         targetState = state,
         transitionSpec = {
-            if (reduced) fadeIn(motionTween(0)) togetherWith fadeOut(motionTween(0))
-            else (fadeIn(motionTween(Motion.STANDARD_MS)) +
-                slideInVertically(motionTween(Motion.STANDARD_MS)) { it / 4 }) togetherWith
-                fadeOut(motionTween(Motion.MICRO_MS))
+            if (reduced) fadeIn(motionTween(0, reduced)) togetherWith fadeOut(motionTween(0, reduced))
+            else (fadeIn(motionTween(Motion.STANDARD_MS, reduced)) +
+                slideInVertically(motionTween(Motion.STANDARD_MS, reduced)) { it / 4 }) togetherWith
+                fadeOut(motionTween(Motion.MICRO_MS, reduced))
         },
         label = "statePanel",
     ) { s ->
@@ -173,7 +173,7 @@ fun SheetEntrance(content: @Composable () -> Unit) {
     var entered by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { entered = true }
     val reduced = LocalReducedMotion.current
-    androidx.compose.animation.AnimatedVisibility(
+    AnimatedVisibility(
         visible = entered,
         enter = if (reduced) fadeIn(motionTween(0))
         else fadeIn(motionTween(Motion.STANDARD_MS)) +
@@ -225,7 +225,7 @@ fun Panel(content: @Composable ColumnScope.() -> Unit) {
 @Composable
 fun ExpandingSection(visible: Boolean, content: @Composable () -> Unit) {
     val reduced = LocalReducedMotion.current
-    androidx.compose.animation.AnimatedVisibility(
+    AnimatedVisibility(
         visible = visible,
         enter = if (reduced) fadeIn(motionTween(0))
         else expandVertically(motionTween(Motion.STANDARD_MS)) + fadeIn(motionTween(Motion.STANDARD_MS)),

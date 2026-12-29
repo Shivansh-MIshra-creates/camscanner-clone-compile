@@ -42,6 +42,14 @@ object FeatureLogic {
             }
         }
     }
+    /** Coarse bucket for a dragged watermark centre (outer quartiles). */
+    fun watermarkPosition(centre: NormalizedPoint): WatermarkPosition = when {
+        centre.x < 0.25f && centre.y < 0.25f -> WatermarkPosition.TOP_LEFT
+        centre.x > 0.75f && centre.y < 0.25f -> WatermarkPosition.TOP_RIGHT
+        centre.x < 0.25f && centre.y > 0.75f -> WatermarkPosition.BOTTOM_LEFT
+        centre.x > 0.75f && centre.y > 0.75f -> WatermarkPosition.BOTTOM_RIGHT
+        else -> WatermarkPosition.CENTRE
+    }
     fun strokeLength(points: List<NormalizedPoint>): Float =
         points.zipWithNext { a, b -> hypot(b.x - a.x, b.y - a.y) }.sum()
     fun strokeKept(points: List<NormalizedPoint>): Boolean = points.size >= 2 && strokeLength(points) > 0.002f
@@ -70,23 +78,30 @@ object FeatureLogic {
         IdSize("Visa", 51f, 51f),
         IdSize("Stamp", 25f, 35f),
     )
+    enum class IdBackground { WHITE, LIGHT_BLUE, KEEP_ORIGINAL }
     fun idPixels(size: IdSize, dpi: Int): Pair<Int, Int> =
         (size.widthMm / 25.4f * dpi).roundToInt() to (size.heightMm / 25.4f * dpi).roundToInt()
     fun idAspect(size: IdSize): Float = size.widthMm / size.heightMm
     /** Head height must sit in the usual 70–80% of frame height band. */
-    fun headInBand(headFraction: Float): Boolean = headFraction in 0.70f .. 0.80f
+    fun headInBand(headFraction: Float): Boolean = headFraction in 0.70f ..0.80f
 
     // ---- Formula ----
-    /** Normalize a typed formula: trim, collapse spaces, map symbols. */
+    /** Normalize a typed formula: trim, collapse spaces, map ×/÷ to */. */
     fun normalizeFormula(raw: String): String =
         raw.trim().replace(Regex("\\s+"), " ").replace('×', '*').replace('÷', '/')
+    /** Type-matching bracket stack: "(a+b]" is unbalanced, "[x+{y}]" is not. */
     fun formulaBalanced(s: String): Boolean {
-        var depth = 0
+        if (s.isBlank()) return false
+        val closing = mapOf('(' to ')', '[' to ']', '{' to '}')
+        val stack = mutableListOf<Char>()
         for (ch in s) {
-            if (ch == '(' || ch == '[' || ch == '{') depth++
-            if (ch == ')' || ch == ']' || ch == '}') { depth--; if (depth < 0) return false }
+            when {
+                ch in closing -> stack.add(closing.getValue(ch))
+                ch == ')' || ch == ']' || ch == '}' ->
+                    if (stack.isEmpty() || stack.removeAt(stack.lastIndex) != ch) return false
+            }
         }
-        return depth == 0 && s.isNotBlank()
+        return stack.isEmpty()
     }
     fun formulaReady(raw: String): Boolean = formulaBalanced(normalizeFormula(raw))
 

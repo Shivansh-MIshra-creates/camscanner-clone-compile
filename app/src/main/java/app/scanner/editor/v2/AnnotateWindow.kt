@@ -16,6 +16,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.*
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.toArgb
 import kotlinx.coroutines.delay
 
 /** Annotate: tool segmented, 48dp swatches ring+check, width segmented,
@@ -23,7 +24,10 @@ import kotlinx.coroutines.delay
  *  crossfade, undo/redo feedback label, press scale. */
 @Composable
 fun AnnotateWindow(
-    state: EditorUiState, onUndo: () -> Unit, onRedo: () -> Unit,
+    state: EditorUiState, canUndo: Boolean, canRedo: Boolean,
+    onUndo: () -> Unit, onRedo: () -> Unit,
+    onToolSelection: (AnnotateSelection) -> Unit,
+    onAdd: (AnnotateSelection) -> Unit, onRetry: () -> Unit,
     pageContent: @Composable () -> Unit,
 ) {
     val t = theme()
@@ -35,6 +39,13 @@ fun AnnotateWindow(
         if (feedback != null) { delay(1400); feedback = null }
     }
     val colours = t.annotationColours
+    val widthsDp = listOf(3f, 6f, 12f) // Fine / Medium / Bold
+    fun selection(toolIdx: Int = tool, colourIdx: Int = colour, widthIdx: Int = width) =
+        AnnotateSelection(
+            AnnotateTool.entries[toolIdx],
+            colours[colourIdx].toArgb().toLong() and 0xFFFFFFFFL,
+            widthsDp[widthIdx],
+        )
     Column(Modifier.fillMaxSize().background(t.desk)) {
         Box(Modifier.weight(1f).fillMaxWidth().padding(t.gutter)) { pageContent() }
         Panel {
@@ -44,8 +55,8 @@ fun AnnotateWindow(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Segmented(listOf("Text", "Brush", "Erase"), tool) { tool = it }
-                androidx.compose.animation.AnimatedVisibility(
+                Segmented(listOf("Text", "Brush", "Erase"), tool) { tool = it; onToolSelection(selection(toolIdx = it)) }
+                AnimatedVisibility(
                     visible = feedback != null,
                     enter = fadeIn(motionTween(Motion.STANDARD_MS)) +
                         slideInVertically(motionTween(Motion.STANDARD_MS)) { it / 2 },
@@ -69,10 +80,10 @@ fun AnnotateWindow(
                                 ring, CircleShape,
                             )
                             .pressScale(source)
-                            .clickable(interactionSource = source, indication = ripple()) { colour = i },
+                            .clickable(interactionSource = source, indication = ripple()) { colour = i; onToolSelection(selection(colourIdx = i)) },
                         contentAlignment = Alignment.Center,
                     ) {
-                        androidx.compose.animation.AnimatedVisibility(
+                        AnimatedVisibility(
                             visible = i == colour,
                             enter = fadeIn(motionTween(Motion.MICRO_MS)) +
                                 scaleIn(motionTween(Motion.MICRO_MS), initialScale = 0.6f),
@@ -82,16 +93,20 @@ fun AnnotateWindow(
                     }
                 }
             }
-            Segmented(listOf("Fine", "Medium", "Bold"), width) { width = it }
+            Segmented(listOf("Fine", "Medium", "Bold"), width) { width = it; onToolSelection(selection(widthIdx = it)) }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                ToolButton(PhosphorIcon.ARROW_COUNTER, "Undo") { onUndo(); feedback = "Undone" }
-                ToolButton(PhosphorIcon.ARROW_CLOCKWISE, "Redo") { onRedo(); feedback = "Redone" }
+                ToolButton(PhosphorIcon.ARROW_COUNTER, "Undo", enabled = canUndo) { onUndo(); feedback = "Undone" }
+                ToolButton(PhosphorIcon.ARROW_CLOCKWISE, "Redo", enabled = canRedo) { onRedo(); feedback = "Redone" }
                 ToolButton(
-                    if (tool == 0) PhosphorIcon.TEXT_T else PhosphorIcon.PAINT_BRUSH,
-                    if (tool == 0) "Add text" else "Brush",
-                ) {}
+                    when (tool) {
+                        0 -> PhosphorIcon.TEXT_T
+                        1 -> PhosphorIcon.PAINT_BRUSH
+                        else -> PhosphorIcon.ERASER
+                    },
+                    when (tool) { 0 -> "Add text"; 1 -> "Brush"; else -> "Erase" },
+                ) { onAdd(selection()) }
             }
         }
-        StatePanel(state, "No annotations yet", "Add text", {}, {})
+        StatePanel(state, "No annotations yet", "Add text", { onAdd(selection()) }, onRetry)
     }
 }

@@ -12,7 +12,7 @@ import androidx.compose.ui.*
 @Composable
 fun SlidesWindow(
     state: EditorUiState, slideWidth: Float, slideHeight: Float, slideCount: Int,
-    onExportDeck: (Float) -> Unit, onAddSlide: () -> Unit,
+    onExportDeck: (keystone: Float, cropToSlide: Boolean) -> Unit, onAddSlide: () -> Unit, onRetry: () -> Unit,
     slideContent: @Composable () -> Unit,
 ) {
     val t = theme()
@@ -22,8 +22,10 @@ fun SlidesWindow(
     Column(Modifier.fillMaxSize().background(t.desk)) {
         Box(Modifier.weight(1f).fillMaxWidth().padding(t.gutter)) {
             slideContent()
-            Crossfade(targetState = aspect, animationSpec = motionTween(Motion.STANDARD_MS), label = "slideAspect") { a ->
-                OverlayLabel(a, Modifier.align(Alignment.TopStart))
+            Box(Modifier.align(Alignment.TopStart)) {
+                Crossfade(targetState = aspect, animationSpec = motionTween(Motion.STANDARD_MS), label = "slideAspect") { a ->
+                    OverlayLabel(a)
+                }
             }
             Box(Modifier.align(Alignment.BottomStart)) {
                 OdometerNumber(slideCount, if (slideCount == 1) " slide" else " slides") { label ->
@@ -33,17 +35,17 @@ fun SlidesWindow(
         }
         Panel {
             PanelTitle("Slides")
-            ValueSlider("Straighten edges", keystone, 0f..1f, { v -> "${(v * 100).toInt()}%" }) {
+            ValueSlider("Straighten edges", keystone, 0f ..1f, { v -> "${(v * 100).toInt()}%" }, resetValue = 0.5f) {
                 keystone = FeatureLogic.clampRestore(it)
             }
             ToggleRow("Crop to slide edge", cropToSlide) { cropToSlide = it }
             Row(horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
                 ToolButton(PhosphorIcon.PLUS, "Add slide") { onAddSlide() }
                 PrimaryButton("Export deck", PhosphorIcon.PRESENTATION_CHART, enabled = slideCount > 0) {
-                    onExportDeck(keystone)
+                    onExportDeck(keystone, cropToSlide)
                 }
             }
         }
-        StatePanel(state, "No slides captured", "Capture slide", {}, {})
+        StatePanel(state, "No slides captured", "Capture slide", onAddSlide, onRetry)
     }
 }

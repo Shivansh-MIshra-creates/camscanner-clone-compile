@@ -16,6 +16,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -28,22 +29,25 @@ import androidx.compose.animation.expandHorizontally
 /** Sign: draw pad on page-white, rendered template tray (host image slot),
  *  drag placement, undo. Motion: placement drag lift, template list placement
  *  animation on delete, undo/clear feedback label, toggle label, press scale. */
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun SignWindow(
     state: EditorUiState, templates: List<SignatureAsset>, placement: Placement,
-    onPlacement: (Placement) -> Unit, onSave: (List<List<NormalizedPoint>>) -> Unit,
-    onDelete: (SignatureAsset) -> Unit,
+    onPlacement: (Placement) -> Unit,
+    onSave: (strokes: List<List<NormalizedPoint>>, applyToAllPages: Boolean) -> Unit,
+    onDelete: (SignatureAsset) -> Unit, onSelectTemplate: (SignatureAsset) -> Unit,
+    onRetry: () -> Unit,
     templateImage: @Composable (SignatureAsset) -> Unit,
     pageContent: @Composable () -> Unit,
 ) {
     val t = theme()
+    val reduced = LocalReducedMotion.current
     var strokes by remember { mutableStateOf<List<List<NormalizedPoint>>>(emptyList()) }
     var all by remember { mutableStateOf(false) }
     var dragging by remember { mutableStateOf(false) }
     var feedback by remember { mutableStateOf<String?>(null) }
     var collapsingId by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
+    val currentPlacement by rememberUpdatedState(placement)
     LaunchedEffect(feedback) {
         if (feedback != null) { delay(1400); feedback = null }
     }
@@ -51,7 +55,13 @@ fun SignWindow(
         Box(Modifier.weight(1f).fillMaxWidth().padding(t.gutter)) {
             pageContent()
             Box(
-                Modifier.align(Alignment.Center)
+                // Rendered at placement.centre (bias -1..1 maps 0..1), rotated
+                // by placement.rotationDeg: the drag box is the placement.
+                Modifier.align(BiasAlignment(
+                    placement.centre.x.coerceIn(0f, 1f) * 2f - 1f,
+                    placement.centre.y.coerceIn(0f, 1f) * 2f - 1f,
+                ))
+                    .graphicsLayer { rotationZ = placement.rotationDeg }
                     .size(width = t.signPlacementWidth, height = t.signPlacementHeight)
                     .dragLift(dragging).clip(RoundedCornerShape(t.radiusSmall))
                     .background(t.highlightFill).border(t.hairlineWidth, t.accent, RoundedCornerShape(t.radiusSmall))
@@ -62,10 +72,10 @@ fun SignWindow(
                             onDragCancel = { dragging = false },
                         ) { _, d ->
                             onPlacement(
-                                placement.copy(
+                                currentPlacement.copy(
                                     centre = NormalizedPoint(
-                                        (placement.centre.x + d.x / 600f).coerceIn(0f, 1f),
-                                        (placement.centre.y + d.y / 800f).coerceIn(0f, 1f),
+                                        (currentPlacement.centre.x + d.x / 600f).coerceIn(0f, 1f),
+                                        (currentPlacement.centre.y + d.y / 800f).coerceIn(0f, 1f),
                                     )
                                 )
                             )
@@ -81,7 +91,7 @@ fun SignWindow(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 PanelTitle("Sign")
-                androidx.compose.animation.AnimatedVisibility(
+                AnimatedVisibility(
                     visible = feedback != null,
                     enter = fadeIn(motionTween(Motion.STANDARD_MS)) +
                         slideInVertically(motionTween(Motion.STANDARD_MS)) { it / 2 },
@@ -119,21 +129,21 @@ fun SignWindow(
                 }
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                ToolButton(PhosphorIcon.ARROW_COUNTER, "Undo stroke") {
+                ToolButton(PhosphorIcon.ARROW_COUNTER, "Undo stroke", enabled = strokes.isNotEmpty()) {
                     if (strokes.isNotEmpty()) { strokes = strokes.dropLast(1); feedback = "Stroke removed" }
                 }
-                ToolButton(PhosphorIcon.ERASER, "Clear") {
+                ToolButton(PhosphorIcon.ERASER, "Clear", enabled = strokes.isNotEmpty()) {
                     if (strokes.isNotEmpty()) { strokes = emptyList(); feedback = "Cleared" }
                 }
-                ToolButton(PhosphorIcon.CHECK, "Save signature") {
-                    if (strokes.isNotEmpty()) { onSave(strokes); feedback = "Saved" }
+                ToolButton(PhosphorIcon.CHECK, "Save signature", enabled = strokes.isNotEmpty()) {
+                    if (strokes.isNotEmpty()) { onSave(strokes, all); feedback = "Saved" }
                 }
             }
             AnimatedContent(
                 targetState = templates.isEmpty(),
                 transitionSpec = {
-                    fadeIn(motionTween(Motion.STANDARD_MS)) togetherWith
-                        fadeOut(motionTween(Motion.MICRO_MS))
+                    fadeIn(motionTween(Motion.STANDARD_MS, reduced)) togetherWith
+                        fadeOut(motionTween(Motion.MICRO_MS, reduced))
                 },
                 label = "templateTray",
             ) { empty ->
@@ -142,20 +152,21 @@ fun SignWindow(
                 } else {
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(t.space3)) {
                         items(templates, key = { it.id }) { a ->
-                          androidx.compose.animation.AnimatedVisibility(
+                          AnimatedVisibility(
                             visible = collapsingId != a.id,
                             enter = expandHorizontally(motionTween(Motion.STANDARD_MS)) +
                                 fadeIn(motionTween(Motion.STANDARD_MS)),
                             exit = shrinkHorizontally(motionTween(Motion.STANDARD_MS)) +
                                 fadeOut(motionTween(Motion.MICRO_MS)),
                           ) {
-                            Column(Modifier.width(t.templateWidth).animateItemPlacement(motionTween(Motion.STANDARD_MS)),
+                            Column(Modifier.width(t.templateWidth).animateItem(placementSpec = motionTween(Motion.STANDARD_MS)),
                                 horizontalAlignment = Alignment.CenterHorizontally,
                                 verticalArrangement = Arrangement.spacedBy(t.space2)) {
                                 Box(
                                     Modifier.size(width = t.templateWidth, height = t.templateHeight)
                                         .clip(RoundedCornerShape(t.radiusSmall)).background(t.page)
                                         .border(t.hairlineWidth, t.hairline, RoundedCornerShape(t.radiusSmall))
+                                        .clickable { onSelectTemplate(a) }
                                 ) { templateImage(a) }
                                 ToolButton(PhosphorIcon.TRASH, "Delete signature") {
                                     collapsingId = a.id
@@ -172,6 +183,6 @@ fun SignWindow(
             }
             ToggleRow("Apply to all pages", all) { all = it }
         }
-        StatePanel(state, "No signatures yet", "Draw signature", {}, {})
+        StatePanel(state, "No signatures yet", "Draw signature", { feedback = "Draw in the pad above" }, onRetry)
     }
 }

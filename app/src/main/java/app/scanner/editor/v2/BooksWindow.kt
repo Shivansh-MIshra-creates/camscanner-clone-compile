@@ -17,7 +17,8 @@ import androidx.compose.ui.*
  *  images are host slots; pairing logic is FeatureLogic.spreads. */
 @Composable
 fun BooksWindow(
-    state: EditorUiState, pageCount: Int, onSaveSpread: (Float) -> Unit, onAddSpread: () -> Unit,
+    state: EditorUiState, pageCount: Int, onSaveSpread: (gutter: Float, coverAlone: Boolean) -> Unit,
+    onAddSpread: () -> Unit, onRetry: () -> Unit,
     spreadContent: @Composable (List<Int>) -> Unit,
 ) {
     val t = theme()
@@ -34,11 +35,11 @@ fun BooksWindow(
                     targetState = index,
                     transitionSpec = {
                         val forward = targetState > initialState
-                        if (reduced) fadeIn(motionTween(Motion.MICRO_MS)) togetherWith fadeOut(motionTween(Motion.MICRO_MS))
-                        else (slideInHorizontally(motionTween(Motion.WINDOW_MS)) { if (forward) it / 3 else -it / 3 } +
-                            fadeIn(motionTween(Motion.WINDOW_MS))) togetherWith
-                            (slideOutHorizontally(motionTween(Motion.WINDOW_MS)) { if (forward) -it / 3 else it / 3 } +
-                                fadeOut(motionTween(Motion.MICRO_MS)))
+                        if (reduced) fadeIn(motionTween(Motion.MICRO_MS, reduced)) togetherWith fadeOut(motionTween(Motion.MICRO_MS, reduced))
+                        else (slideInHorizontally(motionTween(Motion.WINDOW_MS, reduced)) { if (forward) it / 3 else -it / 3 } +
+                            fadeIn(motionTween(Motion.WINDOW_MS, reduced))) togetherWith
+                            (slideOutHorizontally(motionTween(Motion.WINDOW_MS, reduced)) { if (forward) -it / 3 else it / 3 } +
+                                fadeOut(motionTween(Motion.MICRO_MS, reduced)))
                     },
                     label = "bookSpread",
                 ) { i -> spreadContent(spreads[i]) }
@@ -51,19 +52,22 @@ fun BooksWindow(
         Panel {
             PanelTitle("Book")
             ToggleRow("Cover on its own page", coverAlone) { coverAlone = it; spreadIndex = 0 }
-            ValueSlider("Flatten centre fold", gutter, 0f..1f, { v -> "${(v * 100).toInt()}%" }) {
+            ValueSlider("Flatten centre fold", gutter, 0f ..1f, { v -> "${(v * 100).toInt()}%" }, resetValue = 0.5f) {
                 gutter = FeatureLogic.clampRestore(it)
             }
             Row(horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
-                ToolButton(PhosphorIcon.ARROW_LEFT, "Previous spread") {
+                ToolButton(PhosphorIcon.ARROW_LEFT, "Previous spread", enabled = index > 0) {
                     if (index > 0) spreadIndex = index - 1
+                }
+                ToolButton(PhosphorIcon.ARROW_RIGHT, "Next spread", enabled = index < spreads.lastIndex) {
+                    if (index < spreads.lastIndex) spreadIndex = index + 1
                 }
                 ToolButton(PhosphorIcon.PLUS, "Add spread") { onAddSpread() }
                 PrimaryButton("Save book", PhosphorIcon.BOOK_OPEN, enabled = pageCount > 0) {
-                    onSaveSpread(gutter)
+                    onSaveSpread(gutter, coverAlone)
                 }
             }
         }
-        StatePanel(state, "No book pages yet", "Capture spread", {}, {})
+        StatePanel(state, "No book pages yet", "Capture spread", onAddSpread, onRetry)
     }
 }

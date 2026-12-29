@@ -33,12 +33,14 @@ import androidx.compose.ui.zIndex
  *  reorder with live swap + placement animation, delete with undo row (no
  *  confirm), actions in sheet. Motion: reorder placement, selection ring,
  *  count crossfade, undo row slide, sheet entrance, press scale. */
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PageStripWindow(
     state: EditorUiState, pages: List<PageRef>, current: Int,
     onSelect: (Int) -> Unit, onAdd: () -> Unit, onRemove: (PageRef) -> Unit,
     onUndoRemove: () -> Unit, onReorder: (List<String>) -> Unit,
+    onRotatePage: (PageRef) -> Unit, onRetakePage: (PageRef) -> Unit,
+    onDuplicatePage: (PageRef) -> Unit, onRetry: () -> Unit,
     thumbnail: @Composable (PageRef) -> Unit,
 ) {
     val t = theme()
@@ -71,7 +73,7 @@ fun PageStripWindow(
                 val ring = animatedColor(if (i == current) t.accent else t.hairline, "pageRing")
                 val numberColor = animatedColor(if (i == current) t.ink else t.inkSoft, "pageNumber")
                 val lift = animatedFloat(if (draggingId == p.id) 1.06f else 1f, "pageLift")
-                androidx.compose.animation.AnimatedVisibility(
+                AnimatedVisibility(
                     visible = collapsingId != p.id,
                     enter = expandHorizontally(motionTween(Motion.STANDARD_MS)) +
                         fadeIn(motionTween(Motion.STANDARD_MS)),
@@ -79,7 +81,7 @@ fun PageStripWindow(
                         fadeOut(motionTween(Motion.MICRO_MS)),
                 ) {
                 Column(
-                    Modifier.animateItemPlacement(motionTween(Motion.STANDARD_MS))
+                    Modifier.animateItem(placementSpec = motionTween(Motion.STANDARD_MS))
                         .zIndex(if (draggingId == p.id) 1f else 0f),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(t.space2),
@@ -133,7 +135,7 @@ fun PageStripWindow(
             item(key = "add-page") {
                 val source = remember { MutableInteractionSource() }
                 Column(
-                    Modifier.animateItemPlacement(motionTween(Motion.STANDARD_MS)),
+                    Modifier.animateItem(placementSpec = motionTween(Motion.STANDARD_MS)),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     Box(
@@ -147,7 +149,7 @@ fun PageStripWindow(
                 }
             }
         }
-        androidx.compose.animation.AnimatedVisibility(
+        AnimatedVisibility(
             visible = removed != null,
             enter = expandVertically(motionTween(Motion.STANDARD_MS)) +
                 fadeIn(motionTween(Motion.STANDARD_MS)),
@@ -173,9 +175,9 @@ fun PageStripWindow(
             shape = RoundedCornerShape(topStart = t.radius, topEnd = t.radius)) {
             SheetEntrance {
                 Column(Modifier.padding(t.space4), verticalArrangement = Arrangement.spacedBy(t.space2)) {
-                    ToolButton(PhosphorIcon.ROTATE_RIGHT, "Rotate page") { menu = null }
-                    ToolButton(PhosphorIcon.CAMERA, "Retake page") { menu = null }
-                    ToolButton(PhosphorIcon.COPY, "Duplicate page") { menu = null }
+                    ToolButton(PhosphorIcon.ROTATE_RIGHT, "Rotate page") { menu = null; onRotatePage(p) }
+                    ToolButton(PhosphorIcon.CAMERA, "Retake page") { menu = null; onRetakePage(p) }
+                    ToolButton(PhosphorIcon.COPY, "Duplicate page") { menu = null; onDuplicatePage(p) }
                     ToolButton(PhosphorIcon.TRASH, "Delete page") {
                         // Delete collapse (scored variant): thumb shrinks
                         // away, siblings slide into the gap, then removal
@@ -190,5 +192,5 @@ fun PageStripWindow(
             }
         }
     }
-    StatePanel(state, "No pages yet", "Add page", onAdd, {})
+    StatePanel(state, "No pages yet", "Add page", onAdd, onRetry)
 }

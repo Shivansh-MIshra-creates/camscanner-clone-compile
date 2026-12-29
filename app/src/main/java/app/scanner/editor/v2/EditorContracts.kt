@@ -25,7 +25,11 @@ data class CropQuad(
         }
         return kotlin.math.abs(s) / 2f
     }
-    fun isValid(): Boolean = area() >= 0.02f
+    /** Valid: every corner inside normalized 0..1 page and area >= 2%.
+     *  Out-of-bounds quads are invalid however large their shoelace area. */
+    fun isValid(): Boolean =
+        listOf(tl, tr, br, bl).all { it.x in 0f ..1f && it.y in 0f ..1f } &&
+            area() >= 0.02f
     companion object {
         val WHOLE = CropQuad(
             NormalizedPoint(0f, 0f), NormalizedPoint(1f, 0f),
@@ -56,6 +60,24 @@ data class WatermarkSpec(
     val opacity: Float = 0.25f, val tiled: Boolean = false,
     val position: WatermarkPosition = WatermarkPosition.CENTRE,
     val antiTheft: Boolean = false,
+    /** Dragged centre in normalized page space; [position] is its coarse
+     *  bucket (FeatureLogic.watermarkPosition), kept in sync by the window. */
+    val centre: NormalizedPoint = NormalizedPoint(0.5f, 0.5f),
+    /** Repeat grid when [tiled]; antiTheft uses the 6x8 maximum. Host
+     *  renders FeatureLogic.tileCentres(tileCols, tileRows). */
+    val tileCols: Int = 3, val tileRows: Int = 4,
+) {
+    init {
+        require(tileCols in 1..6 && tileRows in 1..8) { "tile grid out of range" }
+    }
+}
+
+enum class AnnotateTool { TEXT, BRUSH, ERASE }
+/** Host-facing annotate selection: every tool/colour/width change and the
+ *  Add action carry this, so the host drawing surface needs no window state.
+ *  Widths: Fine 3dp, Medium 6dp, Bold 12dp. */
+data class AnnotateSelection(
+    val tool: AnnotateTool, val colorArgb: Long, val widthDp: Float,
 )
 
 sealed interface Annotation {
