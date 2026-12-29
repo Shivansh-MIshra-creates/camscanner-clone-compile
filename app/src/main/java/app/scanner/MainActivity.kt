@@ -52,3 +52,4 @@ class MainActivity : ComponentActivity() {
       .clickable { screen = "editor" }.padding(12.dp)) {
       Text(name, color = t.ink, fontWeight = FontWeight.Bold, fontSize = 14.sp) } } } } }
 }
+// Real core: image import -> crop/filter -> PDF; PDF -> image. Wired in v0.2 iteration.
