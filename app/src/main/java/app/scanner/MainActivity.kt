@@ -75,6 +75,8 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
@@ -167,6 +169,7 @@ fun App() {
 
     EditorTheme(themeId) {
         val t = theme()
+        val headlineFont = FontFamily(Font(R.font.oswald_bold, FontWeight.Bold))
         Box(Modifier.fillMaxSize().background(t.desk)) {
         if (!onboarded) {
             Box(Modifier.fillMaxSize().border(3.dp, Brush.linearGradient(
@@ -179,7 +182,7 @@ fun App() {
                 Spacer(Modifier.height(48.dp))
                 Box(Modifier.size(112.dp).clip(CircleShape).background(t.accent.copy(alpha = 0.18f)), Alignment.Center) { Image(painterResource(R.drawable.logo), "Scanner logo", modifier = Modifier.size(88.dp)) }
                 Spacer(Modifier.height(24.dp))
-                Text("Scanner", color = t.ink, fontSize = 42.sp, fontWeight = FontWeight.ExtraBold)
+                Text("Scanner", color = t.ink, fontSize = 42.sp, fontWeight = FontWeight.Bold, fontFamily = headlineFont)
                 Spacer(Modifier.height(8.dp))
                 Text("Scan a page, tidy it up, save it as a PDF. It all stays on your phone. No account, nothing sent anywhere.",
                     color = t.inkSoft, fontSize = 16.sp)
@@ -432,8 +435,8 @@ fun App() {
                     modifier = Modifier.width(80.dp).clip(RoundedCornerShape(20.dp))
                         .clickable(interactionSource = interaction, indication = null) { onClick() }
                         .padding(vertical = 4.dp)) {
-                    Box(Modifier.size(52.dp).graphicsLayer { scaleX = 2f - squash; scaleY = squash }.clip(CircleShape).background(toolColor(label).copy(alpha = 0.22f)), Alignment.Center) {
-                        Icon(toolIcon(label), label, tint = toolColor(label), modifier = Modifier.size(22.dp))
+                    Box(Modifier.size(52.dp).graphicsLayer { scaleX = 2f - squash; scaleY = squash }.clip(CircleShape).background(toolColor(label).copy(alpha = 0.30f)), Alignment.Center) {
+                        Icon(toolIcon(label), label, tint = Color.White, modifier = Modifier.size(22.dp))
                     }
                     Spacer(Modifier.height(6.dp))
                     Text(label, color = t.ink, fontSize = 11.sp, textAlign = TextAlign.Center, maxLines = 1)
@@ -445,7 +448,7 @@ fun App() {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Box(Modifier.size(44.dp).clip(CircleShape).background(t.accent.copy(alpha = 0.18f)), Alignment.Center) { Image(painterResource(R.drawable.logo), "Scanner logo", modifier = Modifier.size(34.dp)) }
                         Spacer(Modifier.width(10.dp))
-                        Text("Scanner", color = t.ink, fontSize = 26.sp, fontWeight = FontWeight.ExtraBold,
+                        Text("Scanner", color = t.ink, fontSize = 26.sp, fontWeight = FontWeight.Bold, fontFamily = headlineFont,
                             modifier = Modifier.weight(1f))
                         AppearanceBox()
                     }
