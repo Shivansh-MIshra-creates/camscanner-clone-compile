@@ -170,7 +170,8 @@ fun App() {
         Box(Modifier.fillMaxSize().background(t.desk)) {
         if (!onboarded) {
             Box(Modifier.fillMaxSize().border(3.dp, Brush.linearGradient(
-                listOf(t.accent.copy(alpha = 0.55f), Color.Transparent, t.accent.copy(alpha = 0.35f)), androidx.compose.ui.graphics.RectangleShape))
+                listOf(t.accent.copy(alpha = 0.55f), Color.Transparent, t.accent.copy(alpha = 0.35f))),
+                androidx.compose.ui.graphics.RectangleShape))
         }
         Column(Modifier.fillMaxSize().statusBarsPadding().padding(horizontal = 16.dp)) {
             if (!onboarded) {
