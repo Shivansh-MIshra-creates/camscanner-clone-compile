@@ -434,7 +434,7 @@ fun App() {
                         Icon(toolIcon(label), label, tint = toolColor(label), modifier = Modifier.size(22.dp))
                     }
                     Spacer(Modifier.height(6.dp))
-                    Text(label, color = t.ink, fontSize = 11.sp, maxLines = 1, textAlign = TextAlign.Center, maxLines = 2)
+                    Text(label, color = t.ink, fontSize = 11.sp, textAlign = TextAlign.Center, maxLines = 1)
                 }
             }
             Box(Modifier.weight(1f).fillMaxWidth()) {
