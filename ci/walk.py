@@ -69,8 +69,15 @@ try:
     _im.save(_sample); print("sample text PNG via PIL")
 except Exception as e:
     print("PIL sample fallback",e); sample_png(_sample)
-sh("adb","push",os.path.join(os.environ.get("GITHUB_WORKSPACE",os.getcwd()),"sample-doc.png"),"/sdcard/Pictures/sample-doc.png")
-sh("adb","shell","am","broadcast","-a","android.intent.action.MEDIA_SCANNER_SCAN_FILE","-d","file:///sdcard/Pictures/sample-doc.png")
+_src=os.path.join(os.environ.get("GITHUB_WORKSPACE",os.getcwd()),"sample-doc.png")
+for _dst in ["/sdcard/Pictures/sample-doc.png","/sdcard/DCIM/Camera/sample-doc.png","/sdcard/Download/sample-doc.png"]:
+    sh("adb","shell","mkdir","-p",_dst.rsplit("/",1)[0]); print("push",_dst,sh("adb","push",_src,_dst).stdout.strip())
+    for _cmd in [["adb","shell","cmd","media","scan",_dst],
+                 ["adb","shell","am","broadcast","-a","android.intent.action.MEDIA_SCANNER_SCAN_FILE","-d",f"file://{_dst}"],
+                 ["adb","shell","content","call","--uri","content://media","--method","scan_volume","--arg","external_primary"]]:
+        print("scan",_cmd[-1],sh(*_cmd).stdout.strip()[:200])
+time.sleep(6)
+print("media query:",sh("adb","shell","content","query","--uri","content://media/external/images/media","--projection","_display_name").stdout[:500])
 step("install",lambda: "Success" in sh("adb","install","-r","app/build/outputs/apk/debug/app-debug.apk").stdout)
 sh("adb","shell","pm","clear",PKG)
 def launch():
