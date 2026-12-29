@@ -142,7 +142,7 @@ def camera_window():
     return ok and has("Smart Scan")
 step("camera-window",camera_window)
 def launcher_icon():
-    sh("adb","shell","input","keyevent","HOME"); time.sleep(2); shot("03h-launcher")
+    sh("adb","shell","input","keyevent","HOME"); time.sleep(2); swipe_up(); time.sleep(2); shot("03h-launcher")
     sh("adb","shell","am","start","-W","-n",f"{PKG}/app.scanner.MainActivity"); time.sleep(4)
     return has("Smart Scan")
 step("launcher-icon",launcher_icon)
