@@ -127,7 +127,7 @@ fun App() {
     var screen by remember { mutableStateOf("home") }
     var tool by remember { mutableStateOf("Scan") }
     var bmp by remember { mutableStateOf<Bitmap?>(null) }
-    var status by remember { mutableStateOf("Ready — scan or import a document.") }
+    var status by remember { mutableStateOf("Scan a page, or bring one in from your files.") }
     var ocrText by remember { mutableStateOf("") }
     var lastFile by remember { mutableStateOf<File?>(null) }
     var lastPdf by remember { mutableStateOf<File?>(null) }
@@ -166,15 +166,19 @@ fun App() {
     EditorTheme(themeId) {
         val t = theme()
         Box(Modifier.fillMaxSize().background(t.desk)) {
+        if (!onboarded) {
+            Box(Modifier.fillMaxSize().border(3.dp, Brush.linearGradient(
+                listOf(t.accent.copy(alpha = 0.55f), Color.Transparent, t.accent.copy(alpha = 0.35f)))))
+        }
         Column(Modifier.fillMaxSize().statusBarsPadding().padding(horizontal = 16.dp)) {
             if (!onboarded) {
                 // Smooth onboarding: one screen, no permissions, skip = start.
                 Spacer(Modifier.height(48.dp))
                 Box(Modifier.size(112.dp).clip(CircleShape).background(t.accent.copy(alpha = 0.18f)), Alignment.Center) { Image(painterResource(R.drawable.logo), "Scanner logo", modifier = Modifier.size(88.dp)) }
                 Spacer(Modifier.height(24.dp))
-                Text("Scanner", color = t.ink, fontSize = 32.sp, fontWeight = FontWeight.ExtraBold)
+                Text("Scanner", color = t.ink, fontSize = 42.sp, fontWeight = FontWeight.ExtraBold)
                 Spacer(Modifier.height(8.dp))
-                Text("Scan documents, clean them up, and turn them into PDFs — all on this phone. No account, nothing uploaded.",
+                Text("Scan a page, tidy it up, save it as a PDF. It all stays on your phone. No account, nothing sent anywhere.",
                     color = t.inkSoft, fontSize = 16.sp)
                 Spacer(Modifier.height(24.dp))
                 Text("Scan  ·  Crop  ·  PDF", color = t.accent, fontSize = 14.sp, fontWeight = FontWeight.Bold)
@@ -203,7 +207,7 @@ fun App() {
                 Column(Modifier.verticalScroll(rememberScrollState())) {
                     val b = bmp
                     if (b == null) {
-                        Text("Add a page first — camera or import. Your file stays on this phone.", color = t.inkSoft)
+                        Text("Add a page first, with the camera or from your files. It stays on your phone.", color = t.inkSoft)
                         Spacer(Modifier.height(12.dp))
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             Button(onClick = { camera.launch(null) }, shape = RoundedCornerShape(20.dp), colors = ButtonDefaults.buttonColors(containerColor = t.accent, contentColor = t.onAccent)) { Text("Camera Scan") }
@@ -326,7 +330,7 @@ fun App() {
                         else bg({
                             val scan = Core.dir(ctx).listFiles { f -> f.extension == "pdf" && f != pdf }
                                 ?.maxByOrNull { it.lastModified() }
-                                ?: throw IllegalStateException("No second PDF yet — save a scan as PDF first.")
+                                ?: throw IllegalStateException("Save a scan as a PDF first, then you can add another.")
                             val f = Core.mergePdfs(ctx, listOf(pdf, scan))
                             mainHandler.post { lastFile = f; lastPdf = f; docsTick++ }
                             "Merged PDF saved ${f.name}"
@@ -431,7 +435,7 @@ fun App() {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Box(Modifier.size(44.dp).clip(CircleShape).background(t.accent.copy(alpha = 0.18f)), Alignment.Center) { Image(painterResource(R.drawable.logo), "Scanner logo", modifier = Modifier.size(34.dp)) }
                         Spacer(Modifier.width(10.dp))
-                        Text("Scanner", color = t.ink, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold,
+                        Text("Scanner", color = t.ink, fontSize = 26.sp, fontWeight = FontWeight.ExtraBold,
                             modifier = Modifier.weight(1f))
                         AppearanceBox()
                     }
@@ -460,7 +464,7 @@ fun App() {
                             }
                             Spacer(Modifier.height(20.dp))
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text("Recents", color = t.ink, fontSize = 20.sp, fontWeight = FontWeight.Bold,
+                                Text("Recents", color = t.ink, fontSize = 26.sp, fontWeight = FontWeight.Bold,
                                     modifier = Modifier.weight(1f))
                                 TextButton(onClick = { tab = "Files" }) { Text("View All >", color = t.inkSoft, fontSize = 13.sp) }
                             }
@@ -469,7 +473,7 @@ fun App() {
                             }
                             if (docs.isEmpty()) {
                                 Spacer(Modifier.height(32.dp))
-                                Text("No recent file", color = t.inkSoft, fontSize = 15.sp,
+                                Text("Nothing scanned yet", color = t.inkSoft, fontSize = 15.sp,
                                     modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
                                 Spacer(Modifier.height(16.dp))
                                 Row(Modifier.fillMaxWidth(), Arrangement.Center) {
@@ -522,7 +526,7 @@ fun App() {
                             val docs = remember(docsTick) {
                                 Core.dir(ctx).listFiles()?.sortedByDescending { it.lastModified() } ?: emptyList()
                             }
-                            if (docs.isEmpty()) Text("No files yet — scan or import a document.", color = t.inkSoft,
+                            if (docs.isEmpty()) Text("Nothing here yet. Scan a page or add a file.", color = t.inkSoft,
                                 modifier = Modifier.padding(top = 24.dp))
                             docs.forEach { f ->
                                 Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -548,7 +552,7 @@ fun App() {
                                 AppearanceBox()
                             }
                             Spacer(Modifier.height(20.dp))
-                            Text("No account. Files stay on this phone.", color = t.inkSoft, fontSize = 14.sp)
+                            Text("No account needed. Your files stay on this phone.", color = t.inkSoft, fontSize = 14.sp)
                         }
                     }
                     Spacer(Modifier.height(24.dp))
