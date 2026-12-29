@@ -24,6 +24,16 @@ def step(name,fn):
     results.append((name,ok)); print(f"{'PASS' if ok else 'FAIL'} {name}",flush=True); return ok
 def tap(text,wait=2):
     p=find(text)
+    if text in ("Tools","Files","Me","Home"):
+        # bottom-most match = bottom nav, not search placeholder
+        try:
+            root=ET.fromstring(dump()); cand=[]
+            for n in root.iter("node"):
+                if text.lower()==(n.get("text") or "").lower() or text.lower()==(n.get("content-desc") or "").lower():
+                    b=n.get("bounds","").replace("][",",").strip("[]").split(",")
+                    if len(b)==4: cand.append(((int(b[0])+int(b[2]))//2,(int(b[1])+int(b[3]))//2))
+            if cand: p=max(cand,key=lambda c:c[1])
+        except Exception: pass
     if not p: return False
     sh("adb","shell","input","tap",str(p[0]),str(p[1])); time.sleep(wait); return True
 def has(text): return find(text) is not None

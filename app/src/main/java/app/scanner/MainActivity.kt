@@ -167,7 +167,7 @@ fun App() {
         Box(Modifier.fillMaxSize().background(t.desk)) {
             Canvas(Modifier.fillMaxSize()) {
                 // Signature grain + soft glow, subtle (Sir 23:23): deterministic dots.
-                drawCircle(t.accent.copy(alpha = 0.07f), radius = size.width * 0.75f,
+                drawCircle(t.accent.copy(alpha = 0.035f), radius = size.width * 0.55f,
                     center = Offset(size.width * 0.85f, size.height * 0.05f))
                 var seed = 42
                 repeat(900) {
@@ -434,7 +434,7 @@ fun App() {
                         Icon(toolIcon(label), label, tint = toolColor(label), modifier = Modifier.size(22.dp))
                     }
                     Spacer(Modifier.height(6.dp))
-                    Text(label, color = t.ink, fontSize = 12.sp, textAlign = TextAlign.Center, maxLines = 2)
+                    Text(label, color = t.ink, fontSize = 11.sp, maxLines = 1, textAlign = TextAlign.Center, maxLines = 2)
                 }
             }
             Box(Modifier.weight(1f).fillMaxWidth()) {
