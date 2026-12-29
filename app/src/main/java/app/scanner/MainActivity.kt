@@ -501,7 +501,7 @@ fun App() {
         }
         Column(Modifier.fillMaxSize().statusBarsPadding().padding(horizontal = 16.dp)
             .graphicsLayer { alpha = screenEnter.value; translationY = (1f - screenEnter.value) * 28f }) {
-            if (!onboarded && onboardStep == 1) {
+            if (!onboarded && onboardStep == 2) {
                 // Permissions step (Sir 04:43): every permission the app
                 // needs, asked once here, each wired to a real feature.
                 Spacer(Modifier.height(48.dp))
@@ -583,32 +583,196 @@ fun App() {
                 return@Column
             }
             if (!onboarded) {
-                Spacer(Modifier.height(48.dp))
-                Image(painterResource(when (themeId) { EditorThemeId.CARBON_LIME -> R.drawable.logo_aubergine; EditorThemeId.CHARCOAL_AMBER -> R.drawable.logo_mocha; EditorThemeId.CABERNET -> R.drawable.logo_charcoal }), "Scanner logo", modifier = Modifier.size(104.dp))
-                Spacer(Modifier.height(24.dp))
-                Text("Scanner", color = t.ink, fontSize = 42.sp, fontWeight = FontWeight.Bold, fontFamily = headlineFont)
-                Spacer(Modifier.height(8.dp))
-                Text("Scan a page, tidy it up, save it as a PDF. It all stays on your phone. No account, nothing sent anywhere.",
-                    color = t.inkSoft, fontSize = 16.sp)
-                Spacer(Modifier.height(24.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf("Scan", "Crop", "PDF", "OCR").forEach { chip ->
-                        Box(Modifier.clip(RoundedCornerShape(999.dp)).background(t.panel)
-                            .border(1.dp, t.hairline, RoundedCornerShape(999.dp))
-                            .padding(horizontal = 14.dp, vertical = 7.dp)) {
-                            Text(chip, color = t.ink, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                // Staged 3D onboarding (Sir 04:44): sequenced, never one-go.
+                // 1 edge glow ignites (EdgeGlow) 2 brackets draw corner by
+                // corner, document rises w/ perspective, scan line sweeps
+                // 3 heading letters cascade 4 subheading/chips after.
+                // Feature page: crop snap / filter wipe / export checkmark
+                // cards w/ parallax tilt. Progress dots stretch. Skip/Next
+                // never blocked. Reduced motion = static final state.
+                val stage = remember { Animatable(if (reducedMotion) 1f else 0f) }
+                LaunchedEffect(onboardStep) {
+                    if (!reducedMotion) {
+                        stage.snapTo(0f)
+                        stage.animateTo(1f, tween(1900, easing = LinearEasing))
+                    } else stage.snapTo(1f)
+                }
+                fun seg(from: Float, to: Float): Float =
+                    ((stage.value - from) / (to - from)).coerceIn(0f, 1f)
+                Spacer(Modifier.height(32.dp))
+                if (onboardStep == 0) {
+                    // --- Logo build: brackets + document + scan sweep ---
+                    Box(Modifier.fillMaxWidth().height(220.dp), Alignment.Center) {
+                        val docP = seg(0.18f, 0.45f)
+                        val scanP = seg(0.42f, 0.78f)
+                        Box(Modifier.size(190.dp)
+                            .graphicsLayer {
+                                rotationX = (1f - docP) * 38f
+                                rotationY = (1f - docP) * -22f
+                                cameraDistance = 14f * density
+                                translationY = (1f - docP) * 46f
+                                alpha = docP
+                                val sc = 0.82f + docP * 0.18f
+                                scaleX = sc; scaleY = sc
+                            }) {
+                            Canvas(Modifier.fillMaxSize()) {
+                                val w = size.width; val h = size.height
+                                // soft shadow under document
+                                drawRoundRect(Color.Black.copy(alpha = 0.35f * docP),
+                                    topLeft = Offset(w * 0.30f, h * 0.86f),
+                                    size = Size(w * 0.42f, h * 0.05f),
+                                    cornerRadius = CornerRadius(20f, 20f))
+                                // document page
+                                val dx = w * 0.31f; val dy = h * 0.16f
+                                val dw = w * 0.38f; val dh = h * 0.68f
+                                drawRoundRect(if (isMocha) Color.White else Color(0xFFDDE3E8),
+                                    topLeft = Offset(dx, dy), size = Size(dw, dh),
+                                    cornerRadius = CornerRadius(10f, 10f))
+                                // page lines reveal under scan line
+                                for (i in 0 until 6) {
+                                    val ly = dy + dh * (0.16f + i * 0.13f)
+                                    val revealed = ((scanP * dh + dy) > ly)
+                                    if (revealed) drawRoundRect(
+                                        t.inkSoft.copy(alpha = 0.75f),
+                                        topLeft = Offset(dx + dw * 0.14f, ly),
+                                        size = Size(dw * (if (i % 2 == 0) 0.72f else 0.52f), 5f),
+                                        cornerRadius = CornerRadius(3f, 3f))
+                                }
+                                // scan line + glow trail
+                                val sy = dy + scanP * dh
+                                if (scanP in 0.01f..0.99f) {
+                                    drawRect(Brush.verticalGradient(
+                                        listOf(Color.Transparent, t.accent.copy(alpha = 0.35f)),
+                                        startY = sy - h * 0.16f, endY = sy),
+                                        topLeft = Offset(dx - w * 0.06f, sy - h * 0.16f),
+                                        size = Size(dw + w * 0.12f, h * 0.16f))
+                                    drawRoundRect(t.accent,
+                                        topLeft = Offset(dx - w * 0.06f, sy - 2f),
+                                        size = Size(dw + w * 0.12f, 4f),
+                                        cornerRadius = CornerRadius(2f, 2f))
+                                }
+                                // brackets draw corner by corner
+                                val arm = w * 0.17f; val inset = w * 0.10f
+                                val corners = listOf(
+                                    Offset(inset, inset) to (1f to 1f),
+                                    Offset(w - inset, inset) to (-1f to 1f),
+                                    Offset(w - inset, h - inset) to (-1f to -1f),
+                                    Offset(inset, h - inset) to (1f to -1f))
+                                corners.forEachIndexed { ci, (c, dir) ->
+                                    val cp = seg(0.05f + ci * 0.09f, 0.20f + ci * 0.09f)
+                                    if (cp > 0f) {
+                                        val strokeW = 9f
+                                        drawLine(t.accent, c,
+                                            Offset(c.x + dir.first * arm * cp, c.y),
+                                            strokeWidth = strokeW,
+                                            cap = androidx.compose.ui.graphics.StrokeCap.Round)
+                                        drawLine(t.accent, c,
+                                            Offset(c.x, c.y + dir.second * arm * cp),
+                                            strokeWidth = strokeW,
+                                            cap = androidx.compose.ui.graphics.StrokeCap.Round)
+                                    }
+                                }
+                            }
                         }
+                    }
+                    Spacer(Modifier.height(16.dp))
+                    // Heading letters cascade with 3D flip
+                    Row {
+                        "Scanner".forEachIndexed { i, ch ->
+                            val lp = seg(0.55f + i * 0.035f, 0.78f + i * 0.035f)
+                            Text(ch.toString(), color = t.ink, fontSize = 42.sp,
+                                fontWeight = FontWeight.Bold, fontFamily = headlineFont,
+                                modifier = Modifier.graphicsLayer {
+                                    alpha = lp
+                                    translationY = (1f - lp) * 34f
+                                    rotationX = (1f - lp) * -70f
+                                    cameraDistance = 12f * density
+                                })
+                        }
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    val subP = seg(0.80f, 0.97f)
+                    Text("Scan a page, tidy it up, save it as a PDF. It all stays on your phone. No account, nothing sent anywhere.",
+                        color = t.inkSoft, fontSize = 16.sp,
+                        modifier = Modifier.graphicsLayer {
+                            alpha = subP; translationY = (1f - subP) * 18f })
+                    Spacer(Modifier.height(24.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf("Scan", "Crop", "PDF", "OCR").forEachIndexed { i, chip ->
+                            val cp = seg(0.84f + i * 0.04f, 1f)
+                            Box(Modifier.graphicsLayer {
+                                    alpha = cp
+                                    val sc = 0.7f + cp * 0.3f; scaleX = sc; scaleY = sc }
+                                .clip(RoundedCornerShape(999.dp)).background(t.panel)
+                                .border(1.dp, t.hairline.copy(alpha = 0.6f), RoundedCornerShape(999.dp))
+                                .padding(horizontal = 14.dp, vertical = 7.dp)) {
+                                Text(chip, color = t.ink, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                            }
+                        }
+                    }
+                } else {
+                    // --- Feature page: 3 scanning-themed cards, parallax tilt ---
+                    Text("Made for paper", color = t.ink, fontSize = 42.sp,
+                        fontWeight = FontWeight.Bold, fontFamily = headlineFont)
+                    Spacer(Modifier.height(8.dp))
+                    Text("Crop it clean, fix the light, send it anywhere.",
+                        color = t.inkSoft, fontSize = 16.sp)
+                    Spacer(Modifier.height(24.dp))
+                    val cards = listOf(
+                        Triple(Icons.Outlined.Crop, "Crop corners snap",
+                            "Edges find the page and settle into place."),
+                        Triple(Icons.Outlined.AutoFixHigh, "Filters wipe clean",
+                            "Magic, B/W and lighten in one tap."),
+                        Triple(Icons.Outlined.PictureAsPdf, "Export anywhere",
+                            "PDF, Excel, slides or a long image."))
+                    cards.forEachIndexed { i, (icon, title, sub) ->
+                        val cp = seg(0.08f + i * 0.16f, 0.42f + i * 0.16f)
+                        Row(Modifier.fillMaxWidth()
+                            .graphicsLayer {
+                                alpha = cp
+                                translationX = (1f - cp) * (if (i % 2 == 0) 60f else -60f)
+                                rotationY = (1f - cp) * (if (i % 2 == 0) 16f else -16f)
+                                cameraDistance = 14f * density
+                            }
+                            .clip(RoundedCornerShape(20.dp)).background(t.surface)
+                            .border(1.dp, t.hairline.copy(alpha = 0.6f), RoundedCornerShape(20.dp))
+                            .padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Box(Modifier.size(52.dp).clip(CircleShape).background(t.panel),
+                                Alignment.Center) {
+                                if (i == 2 && cp > 0.7f) CheckmarkDraw(t.accent, "Done", 26.dp)
+                                else Icon(icon, title, tint = t.accent, modifier = Modifier.size(26.dp))
+                            }
+                            Spacer(Modifier.width(12.dp))
+                            Column {
+                                Text(title, color = t.ink, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                                Text(sub, color = t.inkSoft, fontSize = 13.sp)
+                            }
+                        }
+                        Spacer(Modifier.height(12.dp))
                     }
                 }
                 Spacer(Modifier.weight(1f))
+                // Progress dots stretch
+                Row(Modifier.fillMaxWidth(), Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically) {
+                    for (i in 0..2) {
+                        val wDot by animateFloatAsState(if (i == onboardStep) 28f else 8f,
+                            if (reducedMotion) tween(0) else spring(dampingRatio = 0.6f, stiffness = 500f),
+                            label = "dotStretch")
+                        Box(Modifier.width(wDot.dp).height(8.dp).clip(RoundedCornerShape(999.dp))
+                            .background(if (i == onboardStep) t.accent else t.inkSoft.copy(alpha = 0.4f)))
+                        if (i < 2) Spacer(Modifier.width(8.dp))
+                    }
+                }
+                Spacer(Modifier.height(16.dp))
                 Box(Modifier.fillMaxWidth(), Alignment.Center) {
                     val startInteraction = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
-                    val startPressed by startInteraction.collectIsPressedAsState()
-                    Button(onClick = { onboardStep = 1 },
+                    Button(onClick = { onboardStep = if (onboardStep == 0) 1 else 2 },
                         Modifier.fillMaxWidth().height(56.dp).pressScale(startInteraction),
                         interactionSource = startInteraction,
                         shape = RoundedCornerShape(20.dp), colors = ButtonDefaults.buttonColors(containerColor = t.accent, contentColor = t.onAccent)) {
-                        Text("Get started", fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                        Text(if (onboardStep == 0) "Get started" else "Next",
+                            fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
                     }
                 }
                 TextButton(onClick = { finishOnboarding() }, Modifier.fillMaxWidth()) {

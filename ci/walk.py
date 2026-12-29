@@ -44,6 +44,8 @@ def has(text): return find(text) is not None
 def onboarding_flow(tag):
     # welcome -> permissions page -> Allow all -> system dialogs -> Continue
     if not tap("Get started",3): return False
+    shot(f"01a-features-{tag}")
+    if not tap("Next",3): return False
     shot(f"01b-permissions-{tag}")
     ok = has("Allow all") and has("Camera") and has("Notifications")
     if tap("Allow all",3):
@@ -172,6 +174,20 @@ shot("09-ocr")
 step("excel-export",lambda: (swipe_up(), tap("Excel",5), has("Excel saved"))[2])
 step("ppt-export",lambda: tap("PPT",5) and has("Slides saved"))
 shot("10-exports")
+def motion_onboarding():
+    sh("adb","shell","am","force-stop",PKG); time.sleep(1)
+    proc=subprocess.Popen(["adb","shell","screenrecord","--time-limit","14","/sdcard/onboarding.mp4"])
+    time.sleep(1)
+    sh("adb","shell","am","start","-W","-n",f"{PKG}/app.scanner.MainActivity","--es","theme","CARBON_LIME","--ez","onboarded","false")
+    time.sleep(5); shot("11-onboarding-anim")
+    tap("Get started",4); shot("11b-features-anim")
+    tap("Next",3)
+    try: proc.wait(timeout=20)
+    except Exception: proc.kill()
+    out=os.path.join(os.environ.get("GITHUB_WORKSPACE",os.getcwd()),"onboarding.mp4")
+    sh("adb","pull","/sdcard/onboarding.mp4",out)
+    return os.path.exists(out) and os.path.getsize(out)>10000
+step("motion-onboarding-video",motion_onboarding)
 step("process-alive",lambda: bool(sh("adb","shell","pidof",PKG).stdout.strip()))
 passed=sum(1 for _,o in results if o)
 open(f"{OUT}/index.txt","w").write("\n".join(f"{'PASS' if o else 'FAIL'} {n}" for n,o in results)+f"\nWALK {passed}/{len(results)}")
