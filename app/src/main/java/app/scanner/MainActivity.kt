@@ -63,6 +63,9 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Typography
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -205,26 +208,46 @@ private fun EdgeGlow(primary: Color, secondary: Color, strength: Float, reduced:
     }
     Canvas(Modifier.fillMaxSize()) {
         val w = size.width; val h = size.height
-        // Bloom falloff: many wide faint strokes -> narrow bright core.
-        val layers = listOf(
-            44.dp.toPx() to 0.045f, 34.dp.toPx() to 0.07f, 25.dp.toPx() to 0.10f,
-            18.dp.toPx() to 0.15f, 12.dp.toPx() to 0.22f, 8.dp.toPx() to 0.32f,
-            4.5.dp.toPx() to 0.48f, 2.dp.toPx() to 0.72f)
-        layers.forEachIndexed { i, (inset, a) ->
-            val col = if (i % 2 == 0) primary else secondary
-            drawRoundRect(
-                brush = Brush.sweepGradient(
-                    colors = listOf(col.copy(alpha = a * strength * breath.value),
-                        secondary.copy(alpha = a * 0.4f * strength),
-                        primary.copy(alpha = a * strength * breath.value),
-                        col.copy(alpha = a * 0.3f * strength),
-                        col.copy(alpha = a * strength * breath.value)),
-                    center = Offset(w / 2f, h / 2f)),
-                topLeft = Offset(inset / 2f, inset / 2f),
-                size = Size(w - inset, h - inset),
-                cornerRadius = CornerRadius(30.dp.toPx(), 30.dp.toPx()),
-                style = Stroke(width = inset.coerceAtMost(14.dp.toPx())))
+        // Reel geometry (Charles Liu, Sir side-by-side 04:43): thick soft
+        // aura band ~10% of screen width, bright rim at the very edge,
+        // bloom falloff into dark centre, corners hottest. NOT a border.
+        val band = w * 0.11f
+        val a = strength * breath.value
+        // Four edge aura gradients (rim bright -> transparent at band depth)
+        drawRect(Brush.horizontalGradient(
+            listOf(primary.copy(alpha = 0.85f * a), primary.copy(alpha = 0.38f * a),
+                primary.copy(alpha = 0.10f * a), Color.Transparent),
+            startX = 0f, endX = band))
+        drawRect(Brush.horizontalGradient(
+            listOf(Color.Transparent, primary.copy(alpha = 0.10f * a),
+                primary.copy(alpha = 0.38f * a), primary.copy(alpha = 0.85f * a)),
+            startX = w - band, endX = w))
+        drawRect(Brush.verticalGradient(
+            listOf(primary.copy(alpha = 0.85f * a), primary.copy(alpha = 0.38f * a),
+                primary.copy(alpha = 0.10f * a), Color.Transparent),
+            startY = 0f, endY = band))
+        drawRect(Brush.verticalGradient(
+            listOf(Color.Transparent, primary.copy(alpha = 0.10f * a),
+                primary.copy(alpha = 0.38f * a), primary.copy(alpha = 0.85f * a)),
+            startY = h - band, endY = h))
+        // Corners hottest
+        listOf(Offset(0f, 0f), Offset(w, 0f), Offset(0f, h), Offset(w, h)).forEach { c ->
+            drawRect(Brush.radialGradient(
+                listOf(secondary.copy(alpha = 0.55f * a), primary.copy(alpha = 0.22f * a),
+                    Color.Transparent),
+                center = c, radius = band * 1.9f))
         }
+        // Bright rim core, softened by two wider faint strokes
+        listOf(10.dp.toPx() to 0.30f, 5.dp.toPx() to 0.55f, 2.dp.toPx() to 0.95f)
+            .forEach { (widthPx, alpha) ->
+                drawRoundRect(
+                    color = primary.copy(alpha = alpha * a),
+                    topLeft = Offset(widthPx / 2f, widthPx / 2f),
+                    size = Size(w - widthPx, h - widthPx),
+                    cornerRadius = CornerRadius(30.dp.toPx(), 30.dp.toPx()),
+                    style = Stroke(width = widthPx))
+            }
+        // Travelling intensity pool along the perimeter
         fun perimeterPoint(t: Float): Offset {
             val per = 2f * (w + h); var d = ((t % 1f) + 1f) % 1f * per
             return when {
@@ -237,8 +260,8 @@ private fun EdgeGlow(primary: Color, secondary: Color, strength: Float, reduced:
         listOf(phase.value to primary, phase.value + 0.5f to secondary).forEach { (t, col) ->
             val c = perimeterPoint(t)
             drawRect(Brush.radialGradient(
-                colors = listOf(col.copy(alpha = 0.46f * strength * breath.value),
-                    col.copy(alpha = 0.16f * strength), Color.Transparent),
+                colors = listOf(col.copy(alpha = 0.50f * a),
+                    col.copy(alpha = 0.18f * strength), Color.Transparent),
                 center = c, radius = w * 0.46f))
         }
     }
@@ -315,6 +338,20 @@ fun App() {
             }
         }
         val headlineFont = FontFamily(Font(R.font.oswald_bold, FontWeight.Bold))
+        // Sir 04:43: heading and subheading DIFFERENT fonts. Heading =
+        // Oswald condensed bold (Strave/Edition type). Subheading/body =
+        // Space Grotesk (OFL, clean sharp). Golden scale 42/26/16.
+        val bodyFont = FontFamily(
+            Font(R.font.space_grotesk_regular, FontWeight.Normal),
+            Font(R.font.space_grotesk_medium, FontWeight.Medium),
+            Font(R.font.space_grotesk_semibold, FontWeight.SemiBold),
+            Font(R.font.space_grotesk_semibold, FontWeight.Bold))
+        MaterialTheme(typography = Typography(
+            bodyLarge = TextStyle(fontFamily = bodyFont),
+            bodyMedium = TextStyle(fontFamily = bodyFont),
+            bodySmall = TextStyle(fontFamily = bodyFont),
+            labelLarge = TextStyle(fontFamily = bodyFont, fontWeight = FontWeight.SemiBold),
+            titleMedium = TextStyle(fontFamily = bodyFont))) {
         Box(Modifier.fillMaxSize()) {
         fun mix(a: Color, b: Color, f: Float) = androidx.compose.ui.graphics.lerp(a, b, f)
         val (palA, palB, palC) = when (themeId) {
@@ -403,7 +440,7 @@ fun App() {
         // Edge glow: strong on onboarding, subtle on home. Drawn over the
         // background, under content column below? No: luminous edge sits
         // above everything at the very perimeter, intercepts no touches.
-        EdgeGlow(primary = if (isMocha) palB else t.accent, secondary = palC, strength = if (!onboarded) 1.25f else if (status.endsWith("...")) 0.9f else 0.34f, reduced = reducedMotion)
+        EdgeGlow(primary = if (isMocha) palB else t.accent, secondary = palC, strength = if (!onboarded) 1f else if (status.endsWith("...")) 0.85f else 0.22f, reduced = reducedMotion)
         Canvas(Modifier.fillMaxSize()) {
             val tile = 128.dp.toPx().toInt()
             var ty = 0
@@ -458,7 +495,7 @@ fun App() {
             if (screen == "editor") {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     TextButton(onClick = { screen = "home" }, modifier = Modifier.height(48.dp)) { Icon(Icons.Outlined.ArrowBack, "Home", tint = t.accent, modifier = Modifier.size(20.dp)); Spacer(Modifier.width(4.dp)); Text("Home", color = t.accent) }
-                    Text(tool, color = t.ink, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.weight(1f))
+                    Text(tool, color = t.ink, fontSize = 26.sp, fontWeight = FontWeight.Bold, fontFamily = headlineFont, modifier = Modifier.weight(1f))
                     val doneInteraction = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
                     Box(Modifier.clip(RoundedCornerShape(999.dp)).background(t.accent).pressScale(doneInteraction)
                         .height(48.dp).clickable(interactionSource = doneInteraction, indication = null) { screen = "home" }.padding(horizontal = 20.dp, vertical = 14.dp)) {
@@ -916,7 +953,7 @@ fun App() {
                                 .background(t.surface).border(1.dp, t.hairline.copy(alpha = 0.6f), RoundedCornerShape(20.dp))
                                 .padding(16.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text("Recents", color = t.ink, fontSize = 20.sp, fontWeight = FontWeight.Bold,
+                                Text("Recents", color = t.ink, fontSize = 26.sp, fontWeight = FontWeight.Bold, fontFamily = headlineFont,
                                     modifier = Modifier.weight(1f))
                                 TextButton(onClick = { tab = "Files" }) { Text("View All >", color = t.inkSoft, fontSize = 13.sp) }
                             }
@@ -956,7 +993,7 @@ fun App() {
                         }
                         "Tools" -> {
                             Spacer(Modifier.height(16.dp))
-                            Text("Tools", color = t.ink, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                            Text("Tools", color = t.ink, fontSize = 26.sp, fontWeight = FontWeight.Bold, fontFamily = headlineFont)
                             Spacer(Modifier.height(8.dp))
                             val shown = allTools.filter { query.isBlank() || it.contains(query, true) }
                             shown.chunked(4).forEachIndexed { rowIndex, row ->
@@ -987,7 +1024,7 @@ fun App() {
                         }
                         "Files" -> {
                             Spacer(Modifier.height(16.dp))
-                            Text("Files", color = t.ink, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                            Text("Files", color = t.ink, fontSize = 26.sp, fontWeight = FontWeight.Bold, fontFamily = headlineFont)
                             val docs = remember(docsTick) {
                                 Core.dir(ctx).listFiles()?.sortedByDescending { it.lastModified() } ?: emptyList()
                             }
@@ -997,7 +1034,7 @@ fun App() {
                         }
                         else -> {
                             Spacer(Modifier.height(16.dp))
-                            Text("Me", color = t.ink, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                            Text("Me", color = t.ink, fontSize = 26.sp, fontWeight = FontWeight.Bold, fontFamily = headlineFont)
                             Spacer(Modifier.height(16.dp))
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Column(Modifier.weight(1f)) {
@@ -1076,6 +1113,7 @@ fun App() {
                 }
             }
             }
+        }
         }
         }
     }
