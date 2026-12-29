@@ -77,6 +77,20 @@ step("theme-switch",lambda: tap("Appearance",2) and tap("Mocha",2))
 shot("03-home-theme-amber")
 step("theme-cabernet",lambda: tap("Appearance",2) and tap("Charcoal",2)); shot("03b-home-theme-cabernet")
 step("theme-carbon",lambda: tap("Appearance",2) and tap("Aubergine",2)); shot("03c-home-theme-carbon")
+# Onboarding + home in EVERY theme (gradient/grain/glow proof): flip the
+# stored theme + onboarded flag in shared_prefs (debug build, run-as), relaunch.
+def onboarding_theme(enum,name):
+    sh("adb","shell","am","force-stop",PKG); time.sleep(1)
+    for old in ("CARBON_LIME","CHARCOAL_AMBER","CABERNET"):
+        sh("adb","shell","run-as",PKG,"sed","-i",f"s/{old}/{enum}/","shared_prefs/scanner.xml")
+    sh("adb","shell","run-as",PKG,"sed","-i",'s/name="onboarded" value="true"/name="onboarded" value="false"/',"shared_prefs/scanner.xml")
+    sh("adb","shell","am","start","-W","-n",f"{PKG}/app.scanner.MainActivity"); time.sleep(5)
+    shot(f"01-onboarding-{name}")
+    ok=has("Get started")
+    tap("Get started",3); shot(f"02-home-{name}")
+    return ok and has("Smart Scan")
+for enum,name in [("CARBON_LIME","aubergine"),("CHARCOAL_AMBER","mocha"),("CABERNET","charcoal")]:
+    step(f"onboarding-home-{name}",lambda e=enum,n=name: onboarding_theme(e,n))
 step("tools-tab",lambda: tap("Tools",2) and has("Excel")); shot("03d-tools")
 step("files-tab",lambda: tap("Files",2)); shot("03e-files")
 step("me-appearance",lambda: tap("Me",2) and has("Appearance")); shot("03f-me-appearance")

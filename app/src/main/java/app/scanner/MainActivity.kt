@@ -170,7 +170,41 @@ fun App() {
     EditorTheme(themeId) {
         val t = theme()
         val headlineFont = FontFamily(Font(R.font.oswald_bold, FontWeight.Bold))
-        Box(Modifier.fillMaxSize().background(t.desk)) {
+        Box(Modifier.fillMaxSize()) {
+        // Sir: gradient background (not solid) + grain + glow, all 3 themes.
+        // Diagonal theme gradient desk -> surface -> panel, two soft accent
+        // radial glows, deterministic fine grain. Subtle, never overpowering;
+        // drawn behind content, intercepts no touches.
+        val grain = remember {
+            var seed = 0x2F6E2B1L
+            fun rnd(): Float { seed = seed * 6364136223846793005L + 1442695040888963407L
+                return ((seed ushr 33) and 0xFFFFFF) / 16777216f }
+            List(2200) { Triple(rnd(), rnd(), rnd()) }
+        }
+        Canvas(Modifier.fillMaxSize()) {
+            drawRect(Brush.linearGradient(
+                colors = listOf(t.desk, t.surface, t.panel, t.desk),
+                start = Offset(0f, 0f), end = Offset(size.width, size.height)))
+            drawRect(Brush.radialGradient(
+                colors = listOf(t.accent.copy(alpha = 0.26f), Color.Transparent),
+                center = Offset(size.width * 0.88f, size.height * 0.06f),
+                radius = size.width * 0.95f))
+            drawRect(Brush.radialGradient(
+                colors = listOf(t.accent.copy(alpha = 0.13f), Color.Transparent),
+                center = Offset(size.width * 0.05f, size.height * 0.96f),
+                radius = size.width * 0.85f))
+            drawRect(Brush.radialGradient(
+                colors = listOf(t.ink.copy(alpha = 0.07f), Color.Transparent),
+                center = Offset(size.width * 0.15f, size.height * 0.30f),
+                radius = size.width * 0.70f))
+            grain.forEachIndexed { i, (gx, gy, gr) ->
+                drawCircle(
+                    color = if (i % 3 == 0) Color.Black.copy(alpha = 0.05f + gr * 0.05f)
+                            else Color.White.copy(alpha = 0.03f + gr * 0.06f),
+                    radius = 0.8f + gr * 1.1f,
+                    center = Offset(gx * size.width, gy * size.height))
+            }
+        }
         if (!onboarded) {
             Box(Modifier.fillMaxSize().border(3.dp, Brush.linearGradient(
                 listOf(t.accent.copy(alpha = 0.55f), Color.Transparent, t.accent.copy(alpha = 0.35f))),
@@ -371,9 +405,9 @@ fun App() {
                             .border(1.dp, t.hairline, RoundedCornerShape(20.dp)).padding(6.dp),
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
                             verticalAlignment = Alignment.CenterVertically) {
-                            val dots = listOf(EditorThemeId.CARBON_LIME to Color(0xFFC6F135),
-                                EditorThemeId.CHARCOAL_AMBER to Color(0xFFFFB020),
-                                EditorThemeId.CABERNET to Color(0xFFC8A97E))
+                            val dots = listOf(EditorThemeId.CARBON_LIME to Color(0xFFEAAA00),
+                                EditorThemeId.CHARCOAL_AMBER to Color(0xFFC8792C),
+                                EditorThemeId.CABERNET to Color(0xFFA31C1B))
                             dots.forEach { (id, c) ->
                                 Box(Modifier.size(40.dp).clip(CircleShape)
                                     .semantics { contentDescription = id.label }
