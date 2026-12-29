@@ -92,6 +92,18 @@ step("tools-tab",lambda: tap("Tools",2) and has("Excel")); shot("03d-tools")
 step("files-tab",lambda: tap("Files",2)); shot("03e-files")
 step("me-appearance",lambda: tap("Me",2) and has("Appearance")); shot("03f-me-appearance")
 step("home-tab",lambda: tap("Home",2) and has("Recents")); shot("03g-home-final")
+# Motion proof video: theme wipe + tab transitions + appearance expand.
+def motion_video():
+    proc=subprocess.Popen(["adb","shell","screenrecord","--time-limit","16","/sdcard/motion.mp4"])
+    time.sleep(1)
+    tap("Appearance",2); tap("Mocha",3); shot("02-home-mocha-white")
+    tap("Tools",2); tap("Files",2); tap("Home",2)
+    try: proc.wait(timeout=25)
+    except Exception: proc.kill()
+    out=os.path.join(os.environ.get("GITHUB_WORKSPACE",os.getcwd()),"motion.mp4")
+    sh("adb","pull","/sdcard/motion.mp4",out)
+    return os.path.exists(out) and os.path.getsize(out)>10000
+step("motion-video",motion_video)
 step("tool-extract-opens-editor",lambda: tap("Extract Text",3) and has("Add a page first"))
 shot("04-editor-empty")
 step("back-home",lambda: tap("Home",2) and has("Smart Scan"))

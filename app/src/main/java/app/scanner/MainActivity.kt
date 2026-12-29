@@ -62,6 +62,11 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.SideEffect
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.graphics.toArgb
+import androidx.core.view.WindowCompat
+import android.app.Activity
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
@@ -82,6 +87,41 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.FileProvider
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.layout.offset
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.key
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.unit.IntOffset
+import app.scanner.editor.v2.CheckmarkDraw
+import app.scanner.editor.v2.LocalReducedMotion
+import app.scanner.editor.v2.OdometerNumber
+import app.scanner.editor.v2.dragLift
+import app.scanner.editor.v2.pressScale
+import kotlinx.coroutines.launch
+import kotlin.math.cos
+import kotlin.math.roundToInt
+import kotlin.math.sin
 import app.scanner.editor.v2.EditorTheme
 import app.scanner.editor.v2.EditorThemeId
 import app.scanner.editor.v2.theme
@@ -126,6 +166,30 @@ private fun shareFile(ctx: Context, f: File) {
         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     }
     ctx.startActivity(Intent.createChooser(intent, "Share ${f.name}"))
+}
+
+
+/** Very small click particles (Sir): 8 green/accent dots, 350ms, no white. */
+@Composable
+private fun ParticleBurst(burst: Int, color: Color, reduced: Boolean) {
+    if (reduced || burst == 0) return
+    val progress = remember { Animatable(1f) }
+    LaunchedEffect(burst) {
+        progress.snapTo(0f)
+        progress.animateTo(1f, tween(350, easing = FastOutSlowInEasing))
+    }
+    if (progress.value >= 1f) return
+    Canvas(Modifier.size(84.dp)) {
+        val c = Offset(size.width / 2f, size.height / 2f)
+        repeat(8) { i ->
+            val a = (i / 8f) * 6.28318f + 0.39f
+            val r = progress.value * 34.dp.toPx()
+            drawCircle(
+                color = color.copy(alpha = (1f - progress.value) * 0.85f),
+                radius = (2.4f - progress.value * 1.1f).dp.toPx(),
+                center = Offset(c.x + cos(a) * r, c.y + sin(a) * r))
+        }
+    }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -179,6 +243,25 @@ fun App() {
 
     EditorTheme(themeId) {
         val t = theme()
+        val reducedMotion = LocalReducedMotion.current
+        // Motion budget: 100-200ms micro, 200-350ms transitions, onboarding
+        // delight <=600ms; max 2-3 elements moving; reduced = instant.
+        val screenEnter = remember { Animatable(0f) }
+        LaunchedEffect(onboarded, screen) {
+            if (reducedMotion) screenEnter.snapTo(1f) else {
+                screenEnter.snapTo(0f)
+                screenEnter.animateTo(1f, tween(320, easing = FastOutSlowInEasing))
+            }
+        }
+        val themeWipe = remember { Animatable(1f) }
+        var wipeArmed by remember { mutableStateOf(false) }
+        LaunchedEffect(themeId) {
+            if (!wipeArmed) { wipeArmed = true; return@LaunchedEffect }
+            if (reducedMotion) themeWipe.snapTo(1f) else {
+                themeWipe.snapTo(0f)
+                themeWipe.animateTo(1f, tween(420, easing = FastOutSlowInEasing))
+            }
+        }
         val headlineFont = FontFamily(Font(R.font.oswald_bold, FontWeight.Bold))
         Box(Modifier.fillMaxSize()) {
         // Sir: gradient background (not solid) + grain + glow, all 3 themes.
@@ -194,20 +277,38 @@ fun App() {
             EditorThemeId.CHARCOAL_AMBER -> Triple(Color(0xFF5B4632), Color(0xFFC8792C), Color(0xFFF4D9A0))
             EditorThemeId.CABERNET -> Triple(Color(0xFF171717), Color(0xFFA31C1B), Color(0xFF06110C))
         }
-        val bgStops = arrayOf(
-            0.00f to mix(palA, Color.Black, 0.50f),
-            0.36f to mix(palA, Color.Black, 0.12f),
-            0.64f to mix(mix(palA, Color.Black, 0.10f), palB, 0.26f),
+        // Sir (30 Dec): Mocha white instead of black — white/champagne/amber
+        // gradient (all 3 palette colours mixed into white), grain + glow kept.
+        val isMocha = themeId == EditorThemeId.CHARCOAL_AMBER
+        val view = LocalView.current
+        SideEffect {
+            val window = (view.context as? Activity)?.window ?: return@SideEffect
+            window.statusBarColor = if (isMocha) Color.White.toArgb() else Color.Black.toArgb()
+            window.navigationBarColor = if (isMocha) Color.White.toArgb() else Color.Black.toArgb()
+            WindowCompat.getInsetsController(window, view).apply {
+                isAppearanceLightStatusBars = isMocha
+                isAppearanceLightNavigationBars = isMocha
+            }
+        }
+        val bgStops = if (isMocha) arrayOf(
+            0.00f to Color.White,
+            0.30f to mix(palC, Color.White, 0.28f),
+            0.58f to mix(mix(palB, Color.White, 0.48f), palC, 0.30f),
+            0.82f to mix(palA, Color.White, 0.66f),
+            1.00f to mix(palC, Color.White, 0.36f))
+        else arrayOf(
+            0.00f to mix(palA, Color.Black, 0.62f),
+            0.36f to mix(palA, Color.Black, 0.22f),
+            0.64f to mix(mix(palA, Color.Black, 0.18f), palB, 0.30f),
             0.86f to mix(palA, palC, when (themeId) {
                 EditorThemeId.CABERNET -> 0.55f
-                EditorThemeId.CHARCOAL_AMBER -> 0.12f
                 else -> 0.16f }),
-            1.00f to mix(palA, Color.Black, 0.38f))
+            1.00f to mix(palA, Color.Black, 0.48f))
         val grain = remember {
             var seed = 0x2F6E2B1L
             fun rnd(): Float { seed = seed * 6364136223846793005L + 1442695040888963407L
                 return ((seed ushr 33) and 0xFFFFFF) / 16777216f }
-            List(2200) { Triple(rnd(), rnd(), rnd()) }
+            List(3400) { Triple(rnd(), rnd(), rnd()) }
         }
         Canvas(Modifier.fillMaxSize()) {
             drawRect(Brush.linearGradient(
@@ -215,36 +316,61 @@ fun App() {
                 start = Offset(0f, 0f), end = Offset(size.width, size.height)))
             // Glow 1: palette colour B (Marigold / Burnt Amber / Crimson)
             drawRect(Brush.radialGradient(
-                colors = listOf(palB.copy(alpha = 0.20f), Color.Transparent),
+                colors = listOf(palB.copy(alpha = if (isMocha) 0.38f else 0.34f), Color.Transparent),
                 center = Offset(size.width * 0.88f, size.height * 0.06f),
                 radius = size.width * 0.95f))
             // Glow 2: palette colour C (Ice Silver / Champagne / Forest)
             drawRect(Brush.radialGradient(
-                colors = listOf(palC.copy(alpha = if (themeId == EditorThemeId.CABERNET) 0.30f else 0.10f), Color.Transparent),
+                colors = listOf(palC.copy(alpha = when { isMocha -> 0.50f; themeId == EditorThemeId.CABERNET -> 0.42f; else -> 0.18f }), Color.Transparent),
                 center = Offset(size.width * 0.05f, size.height * 0.96f),
                 radius = size.width * 0.85f))
             drawRect(Brush.radialGradient(
-                colors = listOf(palB.copy(alpha = 0.08f), Color.Transparent),
+                colors = listOf(palB.copy(alpha = if (isMocha) 0.22f else 0.16f), Color.Transparent),
                 center = Offset(size.width * 0.15f, size.height * 0.30f),
                 radius = size.width * 0.70f))
             grain.forEachIndexed { i, (gx, gy, gr) ->
                 drawCircle(
-                    color = if (i % 3 == 0) Color.Black.copy(alpha = 0.05f + gr * 0.05f)
-                            else Color.White.copy(alpha = 0.03f + gr * 0.06f),
-                    radius = 0.8f + gr * 1.1f,
+                    // Sir: green grain texture, no white particles/dots.
+                    color = if (i % 3 == 0) Color(0xFF6FAE22).copy(alpha = (if (isMocha) 0.10f else 0.07f) + gr * 0.09f)
+                            else Color(0xFF9BD93B).copy(alpha = (if (isMocha) 0.08f else 0.06f) + gr * 0.08f),
+                    radius = 0.9f + gr * 1.5f,
                     center = Offset(gx * size.width, gy * size.height))
             }
         }
+        // Theme wipe (similar type to reel dark-wipe, not copied): soft circle
+        // grows from the appearance button while token colours crossfade.
+        if (themeWipe.value < 1f) {
+            Canvas(Modifier.fillMaxSize()) {
+                val maxR = kotlin.math.hypot(size.width, size.height)
+                drawCircle(
+                    color = t.desk.copy(alpha = 0.32f * (1f - themeWipe.value)),
+                    radius = maxR * themeWipe.value,
+                    center = Offset(size.width - 36.dp.toPx(), 84.dp.toPx()))
+                drawCircle(
+                    color = Color(0xFFB7E332).copy(alpha = 0.10f * (1f - themeWipe.value)),
+                    radius = maxR * themeWipe.value * 0.72f,
+                    center = Offset(size.width - 36.dp.toPx(), 84.dp.toPx()))
+            }
+        }
         if (!onboarded) {
-            Box(Modifier.fillMaxSize().border(3.dp, Brush.linearGradient(
-                listOf(palB.copy(alpha = 0.65f), palC.copy(alpha = 0.35f), palB.copy(alpha = 0.45f))),
+            val edgePulse = if (reducedMotion) 0.75f else {
+                val tr = rememberInfiniteTransition(label = "edgeGlow")
+                val v by tr.animateFloat(0.45f, 0.95f,
+                    infiniteRepeatable(tween(1500, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+                    label = "edgeGlowAlpha")
+                v
+            }
+            Box(Modifier.fillMaxSize().graphicsLayer { alpha = edgePulse }.border(3.dp, Brush.linearGradient(
+                if (isMocha) listOf(Color.White, palB.copy(alpha = 0.75f), palC.copy(alpha = 0.85f), Color.White)
+                else listOf(palB.copy(alpha = 0.65f), palC.copy(alpha = 0.35f), palB.copy(alpha = 0.45f))),
                 androidx.compose.ui.graphics.RectangleShape))
         }
-        Column(Modifier.fillMaxSize().statusBarsPadding().padding(horizontal = 16.dp)) {
+        Column(Modifier.fillMaxSize().statusBarsPadding().padding(horizontal = 16.dp)
+            .graphicsLayer { alpha = screenEnter.value; translationY = (1f - screenEnter.value) * 28f }) {
             if (!onboarded) {
                 // Smooth onboarding: one screen, no permissions, skip = start.
                 Spacer(Modifier.height(48.dp))
-                Box(Modifier.size(112.dp).clip(CircleShape).background(t.accent.copy(alpha = 0.18f)), Alignment.Center) { Image(painterResource(R.drawable.logo), "Scanner logo", modifier = Modifier.size(88.dp)) }
+                Box(Modifier.size(112.dp).clip(CircleShape).background(if (isMocha) Color.White.copy(alpha = 0.82f) else t.accent.copy(alpha = 0.18f)).border(1.dp, if (isMocha) Color.White else Color.Transparent, CircleShape), Alignment.Center) { Image(painterResource(R.drawable.logo), "Scanner logo", modifier = Modifier.size(88.dp)) }
                 Spacer(Modifier.height(24.dp))
                 Text("Scanner", color = t.ink, fontSize = 42.sp, fontWeight = FontWeight.Bold, fontFamily = headlineFont)
                 Spacer(Modifier.height(8.dp))
@@ -253,9 +379,18 @@ fun App() {
                 Spacer(Modifier.height(24.dp))
                 Text("Scan  ·  Crop  ·  PDF", color = t.accent, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.weight(1f))
-                Button(onClick = { finishOnboarding() }, Modifier.fillMaxWidth().height(56.dp),
-                    shape = RoundedCornerShape(20.dp), colors = ButtonDefaults.buttonColors(containerColor = t.accent, contentColor = t.onAccent)) {
-                    Text("Get started", fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                Box(Modifier.fillMaxWidth(), Alignment.Center) {
+                    val startInteraction = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+                    val startPressed by startInteraction.collectIsPressedAsState()
+                    var startBurst by remember { mutableIntStateOf(0) }
+                    LaunchedEffect(startPressed) { if (startPressed) startBurst++ }
+                    Button(onClick = { finishOnboarding() },
+                        Modifier.fillMaxWidth().height(56.dp).pressScale(startInteraction),
+                        interactionSource = startInteraction,
+                        shape = RoundedCornerShape(20.dp), colors = ButtonDefaults.buttonColors(containerColor = t.accent, contentColor = t.onAccent)) {
+                        Text("Get started", fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                    }
+                    ParticleBurst(startBurst, Color(0xFF7FBF2A), reducedMotion)
                 }
                 TextButton(onClick = { finishOnboarding() }, Modifier.fillMaxWidth()) {
                     Text("Skip", color = t.inkSoft)
@@ -267,8 +402,9 @@ fun App() {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     TextButton(onClick = { screen = "home" }, modifier = Modifier.height(48.dp)) { Icon(Icons.Outlined.ArrowBack, "Home", tint = t.accent, modifier = Modifier.size(20.dp)); Spacer(Modifier.width(4.dp)); Text("Home", color = t.accent) }
                     Text(tool, color = t.ink, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.weight(1f))
-                    Box(Modifier.clip(RoundedCornerShape(999.dp)).background(t.accent)
-                        .height(48.dp).clickable { screen = "home" }.padding(horizontal = 20.dp, vertical = 14.dp)) {
+                    val doneInteraction = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+                    Box(Modifier.clip(RoundedCornerShape(999.dp)).background(t.accent).pressScale(doneInteraction)
+                        .height(48.dp).clickable(interactionSource = doneInteraction, indication = null) { screen = "home" }.padding(horizontal = 20.dp, vertical = 14.dp)) {
                         Text("Done", color = t.onAccent, fontWeight = FontWeight.Bold, fontSize = 14.sp)
                     }
                 }
@@ -294,29 +430,56 @@ fun App() {
                                         if (strokes.isNotEmpty()) strokes = strokes.dropLast(1) + listOf(strokes.last() + p)
                                     })
                             }) {
-                            Image(edited()!!.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
+                            // Filter preview crossfade + crop settle (scored 27/28)
+                            val previewScale by animateFloatAsState(1f + cropInset * 0.04f,
+                                if (reducedMotion) tween(0) else spring(dampingRatio = 0.8f, stiffness = 420f), label = "cropSettle")
+                            Crossfade(targetState = filter + bright.toString(),
+                                animationSpec = tween(if (reducedMotion) 0 else 220, easing = FastOutSlowInEasing),
+                                label = "filterCrossfade") {
+                                Image(edited()!!.asImageBitmap(), null,
+                                    Modifier.fillMaxSize().graphicsLayer { scaleX = previewScale; scaleY = previewScale },
+                                    contentScale = ContentScale.Fit)
+                            }
                             if (drawing) Text("Draw to sign / annotate, then Apply drawing",
                                 color = t.accent, fontSize = 12.sp, modifier = Modifier.padding(10.dp))
                         }
                         Spacer(Modifier.height(10.dp))
                         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             listOf("Original", "Lighten", "Magic", "B/W", "Grayscale").forEach { f ->
-                                Box(Modifier.clip(RoundedCornerShape(999.dp))
-                                    .background(if (f == filter) t.accent else t.panel)
+                                val chipBg by animateColorAsState(if (f == filter) t.accent else t.panel,
+                                    tween(if (reducedMotion) 0 else 200), label = "filterChip")
+                                val chipScale by animateFloatAsState(if (f == filter && !reducedMotion) 1.06f else 1f,
+                                    if (reducedMotion) tween(0) else spring(dampingRatio = 0.65f, stiffness = 550f), label = "filterChipScale")
+                                Box(Modifier.graphicsLayer { scaleX = chipScale; scaleY = chipScale }
+                                    .clip(RoundedCornerShape(999.dp)).background(chipBg)
                                     .height(48.dp).clickable { filter = f }.padding(horizontal = 16.dp, vertical = 14.dp)) {
-                                    Text(f, color = if (f == filter) t.onAccent else t.ink, fontSize = 13.sp)
+                                    Row(verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                        if (f == filter) CheckmarkDraw(t.onAccent, "Selected", 14.dp)
+                                        Text(f, color = if (f == filter) t.onAccent else t.ink, fontSize = 13.sp)
+                                    }
                                 }
                             }
                         }
-                        Text("Crop edges ${(cropInset * 100).toInt()}%", color = t.inkSoft, fontSize = 12.sp)
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("Crop edges ", color = t.inkSoft, fontSize = 12.sp)
+                            OdometerNumber((cropInset * 100).toInt(), "%") { v -> Text(v, color = t.ink, fontSize = 12.sp, fontWeight = FontWeight.Bold) }
+                        }
                         Slider(cropInset, { cropInset = it }, valueRange = 0f .. 0.3f)
-                        Text("Brightness ${(bright * 100).toInt()}", color = t.inkSoft, fontSize = 12.sp)
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("Brightness ", color = t.inkSoft, fontSize = 12.sp)
+                            OdometerNumber((bright * 100).toInt(), "") { v -> Text(v, color = t.ink, fontSize = 12.sp, fontWeight = FontWeight.Bold) }
+                        }
                         Slider(bright, { bright = it }, valueRange = -0.5f .. 0.5f)
                         OutlinedTextField(watermark, { watermark = it }, label = { Text("Watermark text (optional)") },
                             modifier = Modifier.fillMaxWidth(), singleLine = true)
                         Spacer(Modifier.height(12.dp))
                         @Composable fun act(label: String, run: () -> Unit) {
-                            OutlinedButton(onClick = run, shape = RoundedCornerShape(20.dp), modifier = Modifier.height(48.dp)) { Text(label, fontSize = 13.sp) }
+                            val actInteraction = remember(label) { androidx.compose.foundation.interaction.MutableInteractionSource() }
+                            OutlinedButton(onClick = run, shape = RoundedCornerShape(20.dp),
+                                interactionSource = actInteraction,
+                                modifier = Modifier.height(48.dp).pressScale(actInteraction),
+                                colors = ButtonDefaults.outlinedButtonColors(contentColor = t.accent)) { Text(label, fontSize = 13.sp) }
                         }
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp),
                             verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -429,8 +592,11 @@ fun App() {
                         .clickable { showAppearance = !showAppearance }, Alignment.Center) {
                         Icon(Icons.Outlined.Palette, "Appearance", tint = t.accent, modifier = Modifier.size(20.dp))
                     }
-                    if (showAppearance) {
-                        Row(Modifier.align(Alignment.TopEnd).padding(top = 48.dp)
+                    AnimatedVisibility(showAppearance,
+                        enter = if (reducedMotion) fadeIn(tween(0)) else fadeIn(tween(180)) + scaleIn(tween(220, easing = FastOutSlowInEasing), initialScale = 0.82f),
+                        exit = if (reducedMotion) fadeOut(tween(0)) else fadeOut(tween(120)) + scaleOut(tween(140), targetScale = 0.88f),
+                        modifier = Modifier.align(Alignment.TopEnd)) {
+                        Row(Modifier.padding(top = 48.dp)
                             .clip(RoundedCornerShape(20.dp)).background(t.panel)
                             .border(1.dp, t.hairline, RoundedCornerShape(20.dp)).padding(6.dp),
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -489,55 +655,175 @@ fun App() {
                 "Formula", "Translate", "Widgets", "All Tools" -> Color(0xFFB79CFF)
                 else -> Color(0xFFB7E332)
             }
-            @Composable fun Quick(label: String, onClick: () -> Unit) {
+            @Composable fun Quick(label: String, index: Int = 0, onClick: () -> Unit) {
                 val interaction = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
                 val pressed by interaction.collectIsPressedAsState()
-                val squash by androidx.compose.animation.core.animateFloatAsState(
-                    if (pressed) 0.88f else 1f,
-                    androidx.compose.animation.core.spring(dampingRatio = 0.45f, stiffness = 600f), label = "squash")
+                var burst by remember { mutableIntStateOf(0) }
+                LaunchedEffect(pressed) { if (pressed) burst++ }
+                val squash by animateFloatAsState(
+                    if (pressed && !reducedMotion) 0.88f else 1f,
+                    if (reducedMotion) tween(0) else spring(dampingRatio = 0.45f, stiffness = 600f), label = "squash")
+                // Staggered entrance (capped, one hero grid, reduced = instant)
+                val enter = remember(label) { Animatable(if (reducedMotion) 1f else 0f) }
+                LaunchedEffect(label) {
+                    if (!reducedMotion && enter.value < 1f) {
+                        kotlinx.coroutines.delay((index.coerceAtMost(11) * 32).toLong())
+                        enter.animateTo(1f, tween(240, easing = FastOutSlowInEasing))
+                    }
+                }
                 Column(horizontalAlignment = Alignment.CenterHorizontally,
                     modifier = Modifier.width(80.dp).clip(RoundedCornerShape(20.dp))
+                        .graphicsLayer { alpha = enter.value; translationY = (1f - enter.value) * 18f }
                         .clickable(interactionSource = interaction, indication = null) { onClick() }
                         .padding(vertical = 4.dp)) {
-                    Box(Modifier.size(52.dp).graphicsLayer { scaleX = 2f - squash; scaleY = squash }.clip(CircleShape).background(toolColor(label).copy(alpha = 0.30f)), Alignment.Center) {
-                        Icon(toolIcon(label), label, tint = Color.White, modifier = Modifier.size(24.dp))
+                    Box(Modifier.size(52.dp), Alignment.Center) {
+                        Box(Modifier.size(52.dp).graphicsLayer { scaleX = 2f - squash; scaleY = squash }.clip(CircleShape)
+                            .background(if (isMocha) Color.White.copy(alpha = 0.92f) else toolColor(label).copy(alpha = 0.30f))
+                            .border(1.dp, if (isMocha) toolColor(label).copy(alpha = 0.65f) else Color.Transparent, CircleShape), Alignment.Center) {
+                            Icon(toolIcon(label), label, tint = if (isMocha) mix(toolColor(label), t.ink, 0.42f) else Color.White, modifier = Modifier.size(24.dp))
+                        }
+                        ParticleBurst(burst, Color(0xFF7FBF2A), reducedMotion)
                     }
                     Spacer(Modifier.height(6.dp))
                     Text(label, color = t.ink, fontSize = 11.sp, textAlign = TextAlign.Center, maxLines = 1)
                 }
             }
-            Box(Modifier.weight(1f).fillMaxWidth()) {
+
+            // Doc row: stagger enter + swipe-actions stretch + drag lift +
+            // delete collapse (similar types, scored >=27; reduced = instant).
+            @Composable fun DocRow(f: File, index: Int) {
+                var deleting by remember(f.absolutePath) { mutableStateOf(false) }
+                var dragging by remember(f.absolutePath) { mutableStateOf(false) }
+                val collapse = remember(f.absolutePath) { Animatable(1f) }
+                val offsetX = remember(f.absolutePath) { Animatable(0f) }
+                val scope = androidx.compose.runtime.rememberCoroutineScope()
+                val enter = remember(f.absolutePath) { Animatable(if (reducedMotion) 1f else 0f) }
+                LaunchedEffect(f.absolutePath) {
+                    if (!reducedMotion && enter.value < 1f) {
+                        kotlinx.coroutines.delay((index.coerceAtMost(8) * 40).toLong())
+                        enter.animateTo(1f, tween(240, easing = FastOutSlowInEasing))
+                    }
+                }
+                LaunchedEffect(deleting) {
+                    if (deleting) {
+                        if (!reducedMotion) collapse.animateTo(0f, tween(220, easing = FastOutSlowInEasing))
+                        f.delete(); docsTick++; status = "Deleted ${f.name}"
+                    }
+                }
+                Box(Modifier.fillMaxWidth().height((54f * collapse.value).dp)
+                    .graphicsLayer { alpha = enter.value * collapse.value; translationY = (1f - enter.value) * 16f }
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(t.danger.copy(alpha = (-offsetX.value / 180f).coerceIn(0f, 0.85f)))) {
+                    Text("Delete", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold,
+                        modifier = Modifier.align(Alignment.CenterEnd).padding(end = 16.dp))
+                    Row(Modifier.fillMaxWidth().height(54.dp)
+                        .offset { IntOffset(offsetX.value.roundToInt(), 0) }
+                        .dragLift(dragging)
+                        .background(if (isMocha) Color.White.copy(alpha = 0.66f) else t.panel.copy(alpha = 0.45f))
+                        .pointerInput(f.absolutePath) {
+                            detectHorizontalDragGestures(
+                                onDragStart = { dragging = true },
+                                onDragEnd = {
+                                    dragging = false
+                                    scope.launch {
+                                        if (offsetX.value < -140f) deleting = true
+                                        else offsetX.animateTo(0f, spring(dampingRatio = 0.75f, stiffness = 500f))
+                                    }
+                                },
+                                onDragCancel = {
+                                    dragging = false
+                                    scope.launch { offsetX.animateTo(0f, spring(dampingRatio = 0.75f, stiffness = 500f)) }
+                                }) { change, dragAmount ->
+                                change.consume()
+                                scope.launch { offsetX.snapTo((offsetX.value + dragAmount).coerceIn(-190f, 0f)) }
+                            }
+                        }
+                        .padding(horizontal = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically) {
+                        Text("${f.name}  (${f.length() / 1024} KB)", color = t.ink, fontSize = 14.sp,
+                            modifier = Modifier.weight(1f).clickable {
+                                runCatching { shareFile(ctx, f) }.onFailure { status = "Share failed: ${it.message}" }
+                            })
+                        TextButton(onClick = { deleting = true }) {
+                            Text("Delete", color = t.danger, fontSize = 12.sp)
+                        }
+                    }
+                }
+                Spacer(Modifier.height(6.dp))
+            }
+            val tabEnter = remember { Animatable(1f) }
+            LaunchedEffect(tab) {
+                if (reducedMotion) tabEnter.snapTo(1f) else {
+                    tabEnter.snapTo(0f)
+                    tabEnter.animateTo(1f, tween(260, easing = FastOutSlowInEasing))
+                }
+            }
+            Box(Modifier.weight(1f).fillMaxWidth()
+                .graphicsLayer { alpha = tabEnter.value; translationX = (1f - tabEnter.value) * 36f }) {
                 Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
                     Spacer(Modifier.height(12.dp))
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.size(44.dp).clip(CircleShape).background(t.accent.copy(alpha = 0.18f)), Alignment.Center) { Image(painterResource(R.drawable.logo), "Scanner logo", modifier = Modifier.size(34.dp)) }
+                        Box(Modifier.size(44.dp).clip(CircleShape).background(if (isMocha) Color.White.copy(alpha = 0.85f) else t.accent.copy(alpha = 0.18f)).border(1.dp, if (isMocha) Color.White else Color.Transparent, CircleShape), Alignment.Center) { Image(painterResource(R.drawable.logo), "Scanner logo", modifier = Modifier.size(34.dp)) }
                         Spacer(Modifier.width(10.dp))
                         Text("Scanner", color = t.ink, fontSize = 26.sp, fontWeight = FontWeight.Bold, fontFamily = headlineFont,
                             modifier = Modifier.weight(1f))
                         AppearanceBox()
                     }
                     Spacer(Modifier.height(12.dp))
+                    var searchFocused by remember { mutableStateOf(false) }
+                    val searchScale by animateFloatAsState(if (searchFocused && !reducedMotion) 1.015f else 1f,
+                        if (reducedMotion) tween(0) else spring(dampingRatio = 0.7f, stiffness = 500f), label = "searchExpand")
                     OutlinedTextField(query, { query = it }, placeholder = { Text("Search tools") },
-                        singleLine = true, shape = RoundedCornerShape(999.dp), modifier = Modifier.fillMaxWidth(), leadingIcon = { Icon(Icons.Outlined.Search, "Search", tint = t.inkSoft) }, colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(focusedTextColor = t.ink, unfocusedTextColor = t.ink, focusedPlaceholderColor = t.inkSoft, unfocusedPlaceholderColor = t.inkSoft, focusedBorderColor = t.hairline, unfocusedBorderColor = t.hairline))
+                        singleLine = true, shape = RoundedCornerShape(999.dp),
+                        modifier = Modifier.fillMaxWidth()
+                            .graphicsLayer { scaleX = searchScale; scaleY = searchScale }
+                            .onFocusChanged { searchFocused = it.isFocused },
+                        leadingIcon = { Icon(Icons.Outlined.Search, "Search", tint = if (searchFocused) t.accent else t.inkSoft) }, colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(focusedTextColor = t.ink, unfocusedTextColor = t.ink, focusedPlaceholderColor = t.inkSoft, unfocusedPlaceholderColor = t.inkSoft, focusedBorderColor = if (isMocha) Color.White else t.hairline, unfocusedBorderColor = if (isMocha) Color.White else t.hairline, focusedContainerColor = if (isMocha) Color.White.copy(alpha = 0.78f) else Color.Transparent, unfocusedContainerColor = if (isMocha) Color.White.copy(alpha = 0.78f) else Color.Transparent))
                     if (status.isNotBlank()) {
                         Spacer(Modifier.height(8.dp))
-                        Text(status, color = t.inkSoft, fontSize = 12.sp)
+                        // Toast-stack similar: status pill slides/fades per message;
+                        // success gets a drawn checkmark, work-in-progress pulses.
+                        AnimatedContent(status, transitionSpec = {
+                            if (reducedMotion) fadeIn(tween(0)) togetherWith fadeOut(tween(0))
+                            else (slideInVertically(tween(220, easing = FastOutSlowInEasing)) { it / 2 } + fadeIn(tween(220))) togetherWith
+                                (slideOutVertically(tween(140)) { -it / 2 } + fadeOut(tween(140)))
+                        }, label = "statusToast") { msg ->
+                            val success = listOf("saved", "imported", "captured", "applied", "rotated", "deleted", "extracted", "merged", "split into")
+                                .any { msg.contains(it, true) }
+                            val working = msg.endsWith("...") || msg.contains("Reading") || msg.contains("Scanning code")
+                            val pulse = if (working && !reducedMotion) {
+                                val tr = rememberInfiniteTransition(label = "statusPulse")
+                                val v by tr.animateFloat(0.45f, 1f,
+                                    infiniteRepeatable(tween(650, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "statusPulseAlpha")
+                                v
+                            } else 1f
+                            Row(Modifier.clip(RoundedCornerShape(999.dp))
+                                .background(if (isMocha) Color.White.copy(alpha = 0.72f) else t.panel.copy(alpha = 0.55f))
+                                .border(1.dp, if (isMocha) Color.White else t.hairline, RoundedCornerShape(999.dp))
+                                .padding(horizontal = 12.dp, vertical = 7.dp)
+                                .graphicsLayer { alpha = pulse },
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                                if (success) CheckmarkDraw(Color(0xFF6FAE22), "Done", 16.dp)
+                                Text(msg, color = t.inkSoft, fontSize = 12.sp)
+                            }
+                        }
                     }
                     when (tab) {
                         "Home" -> {
                             Spacer(Modifier.height(16.dp))
                             Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
-                                Quick("Smart Scan") { tool = "Scan"; camera.launch(null) }
-                                Quick("PDF Tools") { tab = "Tools" }
-                                Quick("Import Images") { tool = "Import"; pickImage.launch("image/*") }
-                                Quick("Import Files") { pickPdf.launch("application/pdf") }
+                                Quick("Smart Scan", 0) { tool = "Scan"; camera.launch(null) }
+                                Quick("PDF Tools", 1) { tab = "Tools" }
+                                Quick("Import Images", 2) { tool = "Import"; pickImage.launch("image/*") }
+                                Quick("Import Files", 3) { pickPdf.launch("application/pdf") }
                             }
                             Spacer(Modifier.height(8.dp))
                             Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
-                                Quick("ID Cards") { openTool("ID Cards") }
-                                Quick("Extract Text") { openTool("Extract Text") }
-                                Quick("ID Photo") { openTool("ID Photo") }
-                                Quick("All Tools") { tab = "Tools" }
+                                Quick("ID Cards", 4) { openTool("ID Cards") }
+                                Quick("Extract Text", 5) { openTool("Extract Text") }
+                                Quick("ID Photo", 6) { openTool("ID Photo") }
+                                Quick("All Tools", 7) { tab = "Tools" }
                             }
                             Spacer(Modifier.height(20.dp))
                             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -554,31 +840,34 @@ fun App() {
                                     modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
                                 Spacer(Modifier.height(16.dp))
                                 Row(Modifier.fillMaxWidth(), Arrangement.Center) {
+                                    Box(Alignment.Center) {
+                                    val scanDocInteraction = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+                                    val scanDocPressed by scanDocInteraction.collectIsPressedAsState()
+                                    var scanDocBurst by remember { mutableIntStateOf(0) }
+                                    LaunchedEffect(scanDocPressed) { if (scanDocPressed) scanDocBurst++ }
                                     OutlinedButton(onClick = { tool = "Scan"; camera.launch(null) },
-                                        shape = RoundedCornerShape(20.dp), modifier = Modifier.height(48.dp)) {
+                                        interactionSource = scanDocInteraction,
+                                        shape = RoundedCornerShape(20.dp), modifier = Modifier.height(48.dp).pressScale(scanDocInteraction)
+                                            .border(2.dp, Color.White, RoundedCornerShape(20.dp)),
+                                        border = androidx.compose.foundation.BorderStroke(1.5.dp, if (isMocha) t.accent else Color.White),
+                                        colors = ButtonDefaults.outlinedButtonColors(
+                                            containerColor = if (isMocha) Color.White else Color.Transparent,
+                                            contentColor = t.accent)) {
                                         Text("Scan new docs", color = t.accent, fontWeight = FontWeight.Bold)
                                     }
-                                }
-                            } else docs.forEach { f ->
-                                Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                                    Text("${f.name}  (${f.length() / 1024} KB)", color = t.ink, fontSize = 14.sp,
-                                        modifier = Modifier.weight(1f).clickable {
-                                            runCatching { shareFile(ctx, f) }.onFailure { status = "Share failed: ${it.message}" }
-                                        })
-                                    TextButton(onClick = { f.delete(); docsTick++; status = "Deleted ${f.name}" }) {
-                                        Text("Delete", color = t.danger, fontSize = 12.sp)
+                                    ParticleBurst(scanDocBurst, Color(0xFF7FBF2A), reducedMotion)
                                     }
                                 }
-                            }
+                            } else docs.forEachIndexed { i, f -> DocRow(f, i) }
                         }
                         "Tools" -> {
                             Spacer(Modifier.height(16.dp))
                             Text("Tools", color = t.ink, fontSize = 20.sp, fontWeight = FontWeight.Bold)
                             Spacer(Modifier.height(8.dp))
                             val shown = allTools.filter { query.isBlank() || it.contains(query, true) }
-                            shown.chunked(4).forEach { row ->
+                            shown.chunked(4).forEachIndexed { rowIndex, row ->
                                 Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
-                                    row.forEach { name -> Quick(name) { openTool(name) } }
+                                    row.forEachIndexed { colIndex, name -> Quick(name, rowIndex * 4 + colIndex) { openTool(name) } }
                                     repeat(4 - row.size) { Spacer(Modifier.width(80.dp)) }
                                 }
                                 Spacer(Modifier.height(8.dp))
@@ -586,13 +875,18 @@ fun App() {
                             // Keep primary actions reachable for walk + users.
                             Spacer(Modifier.height(8.dp))
                             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                Button(onClick = { tool = "Scan"; camera.launch(null) }, Modifier.weight(1f).height(52.dp),
+                                val camInteraction = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+                                Button(onClick = { tool = "Scan"; camera.launch(null) },
+                                    Modifier.weight(1f).height(52.dp).pressScale(camInteraction), interactionSource = camInteraction,
                                     shape = RoundedCornerShape(20.dp),
                                     colors = ButtonDefaults.buttonColors(containerColor = t.accent, contentColor = t.onAccent)) {
                                     Text("Camera Scan", fontWeight = FontWeight.Bold)
                                 }
+                                val impInteraction = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
                                 OutlinedButton(onClick = { tool = "Import"; pickImage.launch("image/*") },
-                                    Modifier.weight(1f).height(52.dp), shape = RoundedCornerShape(20.dp)) {
+                                    Modifier.weight(1f).height(52.dp).pressScale(impInteraction),
+                                    interactionSource = impInteraction, shape = RoundedCornerShape(20.dp),
+                                    colors = ButtonDefaults.outlinedButtonColors(contentColor = t.accent)) {
                                     Text("Import Image")
                                 }
                             }
@@ -605,17 +899,7 @@ fun App() {
                             }
                             if (docs.isEmpty()) Text("Nothing here yet. Scan a page or add a file.", color = t.inkSoft,
                                 modifier = Modifier.padding(top = 24.dp))
-                            docs.forEach { f ->
-                                Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                                    Text("${f.name}  (${f.length() / 1024} KB)", color = t.ink, fontSize = 14.sp,
-                                        modifier = Modifier.weight(1f).clickable {
-                                            runCatching { shareFile(ctx, f) }.onFailure { status = "Share failed: ${it.message}" }
-                                        })
-                                    TextButton(onClick = { f.delete(); docsTick++; status = "Deleted ${f.name}" }) {
-                                        Text("Delete", color = t.danger, fontSize = 12.sp)
-                                    }
-                                }
-                            }
+                            docs.forEachIndexed { i, f -> DocRow(f, i) }
                         }
                         else -> {
                             Spacer(Modifier.height(16.dp))
@@ -639,21 +923,47 @@ fun App() {
             Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), Arrangement.SpaceAround, Alignment.CenterVertically) {
                 listOf("Home", "Files", "Scan", "Tools", "Me").forEach { name ->
                     if (name == "Scan") {
-                        Box(Modifier.size(64.dp).clip(CircleShape).background(t.accent)
-                            .border(4.dp, t.desk, CircleShape)
-                            .semantics { contentDescription = "Camera Scan" }
-                            .clickable { tool = "Scan"; camera.launch(null) }, Alignment.Center) {
-                            Icon(Icons.Outlined.PhotoCamera, "Camera Scan", tint = t.onAccent, modifier = Modifier.size(28.dp))
+                        val fabInteraction = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+                        val fabPressed by fabInteraction.collectIsPressedAsState()
+                        var fabBurst by remember { mutableIntStateOf(0) }
+                        LaunchedEffect(fabPressed) { if (fabPressed) fabBurst++ }
+                        val fabSquash by animateFloatAsState(if (fabPressed && !reducedMotion) 0.88f else 1f,
+                            if (reducedMotion) tween(0) else spring(dampingRatio = 0.45f, stiffness = 600f), label = "fabSquash")
+                        val ringScale by animateFloatAsState(if (fabPressed && !reducedMotion) 1.18f else 1f,
+                            if (reducedMotion) tween(0) else tween(260, easing = FastOutSlowInEasing), label = "fabRing")
+                        Box(Modifier.size(64.dp), Alignment.Center) {
+                            Box(Modifier.size(64.dp).graphicsLayer { scaleX = ringScale; scaleY = ringScale; alpha = if (fabPressed) 0.55f else 0f }
+                                .border(2.dp, Color(0xFF7FBF2A), CircleShape))
+                            Box(Modifier.size(64.dp).graphicsLayer { scaleX = 2f - fabSquash; scaleY = fabSquash }
+                                .clip(CircleShape).background(t.accent)
+                                .border(4.dp, t.desk, CircleShape)
+                                .semantics { contentDescription = "Camera Scan" }
+                                .clickable(interactionSource = fabInteraction, indication = null) { tool = "Scan"; camera.launch(null) }, Alignment.Center) {
+                                Icon(Icons.Outlined.PhotoCamera, "Camera Scan", tint = t.onAccent, modifier = Modifier.size(28.dp))
+                            }
+                            ParticleBurst(fabBurst, Color(0xFF7FBF2A), reducedMotion)
                         }
-                    } else
+                    } else {
+                    val selected = tab == name
+                    val navScale by animateFloatAsState(if (selected && !reducedMotion) 1.14f else 1f,
+                        if (reducedMotion) tween(0) else spring(dampingRatio = 0.6f, stiffness = 550f), label = "navScale")
+                    val navColor by animateColorAsState(if (selected) t.accent else t.inkSoft,
+                        tween(if (reducedMotion) 0 else 200), label = "navColor")
                     Column(horizontalAlignment = Alignment.CenterHorizontally,
                         modifier = Modifier.width(72.dp).clip(RoundedCornerShape(20.dp))
                             .clickable { tab = name }.padding(vertical = 6.dp)) {
                         Icon(when (name) { "Home" -> Icons.Outlined.Home; "Files" -> Icons.Outlined.Folder;
                             "Tools" -> Icons.Outlined.Apps; else -> Icons.Outlined.Person }, name,
-                            tint = if (tab == name) t.accent else t.inkSoft, modifier = Modifier.size(24.dp))
-                        Text(name, color = if (tab == name) t.accent else t.inkSoft, fontSize = 12.sp,
-                            fontWeight = if (tab == name) FontWeight.Bold else FontWeight.Normal)
+                            tint = navColor,
+                            modifier = Modifier.size(24.dp).graphicsLayer { scaleX = navScale; scaleY = navScale })
+                        Text(name, color = navColor, fontSize = 12.sp,
+                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal)
+                        AnimatedVisibility(selected,
+                            enter = if (reducedMotion) fadeIn(tween(0)) else fadeIn(tween(180)) + scaleIn(tween(220), initialScale = 0.4f),
+                            exit = fadeOut(tween(if (reducedMotion) 0 else 120))) {
+                            Box(Modifier.padding(top = 3.dp).size(5.dp).clip(CircleShape).background(Color(0xFF7FBF2A)))
+                        }
+                    }
                     }
                 }
             }

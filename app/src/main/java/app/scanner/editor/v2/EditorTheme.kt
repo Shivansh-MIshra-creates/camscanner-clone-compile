@@ -31,7 +31,10 @@ data class EditorTokens(val id:EditorThemeId,val desk:Color,val surface:Color,va
  val annotationCheckColours get()=listOf(desk,onAccent,desk,page,desk,desk,page,desk)
 }
 val CarbonLime=EditorTokens(EditorThemeId.CARBON_LIME,Color(0xFF2A0A26),Color(0xFF3A0F34),Color(0xFF47163F),Color(0xFFDDE3E8),Color(0xFFB9A8B5),Color(0xFF5C2A54),Color(0xFFEAAA00),Color(0xFF3A0F34),Color(0xFFFF7A6B),Color(0xFFFAFAF5))
-val CharcoalAmber=EditorTokens(EditorThemeId.CHARCOAL_AMBER,Color(0xFF241A12),Color(0xFF332619),Color(0xFF5B4632),Color(0xFFF4D9A0),Color(0xFFD8BE96),Color(0xFF6B543C),Color(0xFFC8792C),Color(0xFF241A12),Color(0xFFFF7A6B),Color(0xFFFBF8F1))
+// Sir (30 Dec): Mocha = white instead of black. White desk/surface/panel,
+// mocha-brown ink (8.87:1 on white), soft ink 6.13:1, deep burnt-amber accent
+// (derived from palette #C8792C, darkened for text) 5.45:1 both ways with white.
+val CharcoalAmber=EditorTokens(EditorThemeId.CHARCOAL_AMBER,Color(0xFFFFFFFF),Color(0xFFFFFBF2),Color(0xFFFFFFFF),Color(0xFF5B4632),Color(0xFF7A5C3E),Color(0xFFE3CDA3),Color(0xFF9A5A1E),Color(0xFFFFFFFF),Color(0xFFB3261E),Color(0xFFFFFFFF))
 val Cabernet=EditorTokens(EditorThemeId.CABERNET,Color(0xFF06110C),Color(0xFF171717),Color(0xFF222222),Color(0xFFDDE3E8),Color(0xFFA9B3BA),Color(0xFF333333),Color(0xFFA31C1B),Color(0xFFFFFFFF),Color(0xFFFF8A75),Color(0xFFFBF7F4))
 fun tokensFor(id:EditorThemeId)=when(id){EditorThemeId.CARBON_LIME->CarbonLime;EditorThemeId.CHARCOAL_AMBER->CharcoalAmber;EditorThemeId.CABERNET->Cabernet}
 val LocalEditorTokens=staticCompositionLocalOf<EditorTokens>{CarbonLime}
