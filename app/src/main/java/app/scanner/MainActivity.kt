@@ -503,7 +503,7 @@ fun App() {
             }
         }
         Column(Modifier.fillMaxSize().statusBarsPadding().padding(horizontal = 16.dp)
-            .graphicsLayer { alpha = screenEnter.value; translationY = (1f - screenEnter.value) * 28f }) {
+            .graphicsLayer { translationY = (1f - screenEnter.value) * 28f }) {
             if (!onboarded && onboardStep == 2) {
                 // Permissions step (Sir 04:43): every permission the app
                 // needs, asked once here, each wired to a real feature.
@@ -1611,7 +1611,7 @@ fun App() {
                 }
             }
             Box(Modifier.weight(1f).fillMaxWidth()
-                .graphicsLayer { alpha = tabEnter.value; translationX = (1f - tabEnter.value) * 36f }) {
+                .graphicsLayer { translationX = (1f - tabEnter.value) * 36f }) {
                 Column(Modifier.fillMaxSize().verticalScroll(contentScroll)) {
                     Spacer(Modifier.height(12.dp))
                     Row(verticalAlignment = Alignment.CenterVertically) {
