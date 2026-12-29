@@ -11,6 +11,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -162,7 +163,21 @@ fun App() {
 
     EditorTheme(themeId) {
         val t = theme()
-        Column(Modifier.fillMaxSize().background(t.desk).statusBarsPadding().padding(horizontal = 16.dp)) {
+        Box(Modifier.fillMaxSize().background(t.desk)) {
+            Canvas(Modifier.fillMaxSize()) {
+                // Signature grain + soft glow, subtle (Sir 23:23): deterministic dots.
+                drawCircle(t.accent.copy(alpha = 0.07f), radius = size.width * 0.75f,
+                    center = Offset(size.width * 0.85f, size.height * 0.05f))
+                var seed = 42
+                repeat(900) {
+                    seed = (seed * 1103515245 + 12345) and 0x7fffffff
+                    val x = (seed % 1000) / 1000f * size.width
+                    seed = (seed * 1103515245 + 12345) and 0x7fffffff
+                    val y = (seed % 1000) / 1000f * size.height
+                    drawCircle(Color.White.copy(alpha = 0.035f), radius = 1.1f, center = Offset(x, y))
+                }
+            }
+        Column(Modifier.fillMaxSize().statusBarsPadding().padding(horizontal = 16.dp)) {
             if (!onboarded) {
                 // Smooth onboarding: one screen, no permissions, skip = start.
                 Spacer(Modifier.height(48.dp))
@@ -178,7 +193,7 @@ fun App() {
                 Text("Scan  ·  Crop  ·  PDF", color = t.accent, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.weight(1f))
                 Button(onClick = { finishOnboarding() }, Modifier.fillMaxWidth().height(56.dp),
-                    shape = RoundedCornerShape(16.dp), colors = ButtonDefaults.buttonColors(containerColor = t.accent, contentColor = t.onAccent)) {
+                    shape = RoundedCornerShape(20.dp), colors = ButtonDefaults.buttonColors(containerColor = t.accent, contentColor = t.onAccent)) {
                     Text("Get started", fontSize = 17.sp, fontWeight = FontWeight.Bold)
                 }
                 TextButton(onClick = { finishOnboarding() }, Modifier.fillMaxWidth()) {
@@ -204,11 +219,11 @@ fun App() {
                         Text("Add a page first — camera or import. Your file stays on this phone.", color = t.inkSoft)
                         Spacer(Modifier.height(12.dp))
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Button(onClick = { camera.launch(null) }, shape = RoundedCornerShape(16.dp)) { Text("Camera Scan") }
-                            OutlinedButton(onClick = { pickImage.launch("image/*") }, shape = RoundedCornerShape(16.dp)) { Text("Import Image") }
+                            Button(onClick = { camera.launch(null) }, shape = RoundedCornerShape(20.dp)) { Text("Camera Scan") }
+                            OutlinedButton(onClick = { pickImage.launch("image/*") }, shape = RoundedCornerShape(20.dp)) { Text("Import Image") }
                         }
                     } else {
-                        Box(Modifier.fillMaxWidth().height(340.dp).clip(RoundedCornerShape(16.dp))
+                        Box(Modifier.fillMaxWidth().height(340.dp).clip(RoundedCornerShape(20.dp))
                             .background(t.panel).onSizeChanged { previewSize = it }
                             .pointerInput(drawing) {
                                 if (drawing) detectDragGestures(
@@ -240,7 +255,7 @@ fun App() {
                             modifier = Modifier.fillMaxWidth(), singleLine = true)
                         Spacer(Modifier.height(12.dp))
                         @Composable fun act(label: String, run: () -> Unit) {
-                            OutlinedButton(onClick = run, shape = RoundedCornerShape(16.dp), modifier = Modifier.height(48.dp)) { Text(label, fontSize = 13.sp) }
+                            OutlinedButton(onClick = run, shape = RoundedCornerShape(20.dp), modifier = Modifier.height(48.dp)) { Text(label, fontSize = 13.sp) }
                         }
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp),
                             verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -298,7 +313,7 @@ fun App() {
                             Spacer(Modifier.height(12.dp))
                             Text("Extracted text", color = t.ink, fontWeight = FontWeight.Bold)
                             Text(ocrText, color = t.inkSoft, fontSize = 13.sp,
-                                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(t.panel).padding(16.dp))
+                                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(t.panel).padding(16.dp))
                         }
                         Spacer(Modifier.height(24.dp))
                     }
@@ -355,8 +370,8 @@ fun App() {
                     }
                     if (showAppearance) {
                         Row(Modifier.align(Alignment.TopEnd).padding(top = 48.dp)
-                            .clip(RoundedCornerShape(16.dp)).background(t.panel)
-                            .border(1.dp, t.hairline, RoundedCornerShape(16.dp)).padding(6.dp),
+                            .clip(RoundedCornerShape(20.dp)).background(t.panel)
+                            .border(1.dp, t.hairline, RoundedCornerShape(20.dp)).padding(6.dp),
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
                             verticalAlignment = Alignment.CenterVertically) {
                             val dots = listOf(EditorThemeId.CARBON_LIME to Color(0xFFC6F135),
@@ -415,8 +430,8 @@ fun App() {
             }
             @Composable fun Quick(label: String, onClick: () -> Unit) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally,
-                    modifier = Modifier.width(80.dp).clip(RoundedCornerShape(16.dp)).clickable { onClick() }.padding(vertical = 4.dp)) {
-                    Box(Modifier.size(52.dp).clip(CircleShape).background(toolColor(label).copy(alpha = 0.16f)), Alignment.Center) {
+                    modifier = Modifier.width(80.dp).clip(RoundedCornerShape(20.dp)).clickable { onClick() }.padding(vertical = 4.dp)) {
+                    Box(Modifier.size(52.dp).clip(CircleShape).background(toolColor(label).copy(alpha = 0.22f)), Alignment.Center) {
                         Icon(toolIcon(label), label, tint = toolColor(label), modifier = Modifier.size(22.dp))
                     }
                     Spacer(Modifier.height(6.dp))
@@ -474,7 +489,7 @@ fun App() {
                                 Spacer(Modifier.height(16.dp))
                                 Row(Modifier.fillMaxWidth(), Arrangement.Center) {
                                     OutlinedButton(onClick = { tool = "Scan"; camera.launch(null) },
-                                        shape = RoundedCornerShape(16.dp), modifier = Modifier.height(48.dp)) {
+                                        shape = RoundedCornerShape(20.dp), modifier = Modifier.height(48.dp)) {
                                         Text("Scan new docs", color = t.accent, fontWeight = FontWeight.Bold)
                                     }
                                 }
@@ -506,12 +521,12 @@ fun App() {
                             Spacer(Modifier.height(8.dp))
                             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                 Button(onClick = { tool = "Scan"; camera.launch(null) }, Modifier.weight(1f).height(52.dp),
-                                    shape = RoundedCornerShape(16.dp),
+                                    shape = RoundedCornerShape(20.dp),
                                     colors = ButtonDefaults.buttonColors(containerColor = t.accent, contentColor = t.onAccent)) {
                                     Text("Camera Scan", fontWeight = FontWeight.Bold)
                                 }
                                 OutlinedButton(onClick = { tool = "Import"; pickImage.launch("image/*") },
-                                    Modifier.weight(1f).height(52.dp), shape = RoundedCornerShape(16.dp)) {
+                                    Modifier.weight(1f).height(52.dp), shape = RoundedCornerShape(20.dp)) {
                                     Text("Import Image")
                                 }
                             }
@@ -566,7 +581,7 @@ fun App() {
                         }
                     } else
                     Column(horizontalAlignment = Alignment.CenterHorizontally,
-                        modifier = Modifier.width(72.dp).clip(RoundedCornerShape(16.dp))
+                        modifier = Modifier.width(72.dp).clip(RoundedCornerShape(20.dp))
                             .clickable { tab = name }.padding(vertical = 6.dp)) {
                         Icon(when (name) { "Home" -> Icons.Filled.Home; "Files" -> Icons.Filled.Folder;
                             "Tools" -> Icons.Filled.Apps; else -> Icons.Filled.Person }, name,
@@ -576,6 +591,7 @@ fun App() {
                     }
                 }
             }
+        }
         }
     }
 }
