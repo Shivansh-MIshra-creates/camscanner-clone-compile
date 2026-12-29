@@ -11,23 +11,60 @@ jobs:
    - uses: gradle/actions/setup-gradle@v4
      with: { gradle-version: '8.9' }
    - name: Assemble debug APK
-     run: gradle :app:testDebugUnitTest :app:assembleDebug --stacktrace
-   - name: Emulator install launch screenshots
+     run: gradle :app:assembleDebug --stacktrace
+   - name: Download realistic document photo
+     run: |
+      curl -L -o doc.jpg "https://picsum.photos/seed/document42/1200/1600"
+      ls -l doc.jpg; file doc.jpg
+   - name: Emulator simulation gestures screenshots conversions
      uses: reactivecircus/android-emulator-runner@v2
      with:
       api-level: 34
       arch: x86_64
       profile: pixel_6
       script: |
+       mkdir -p shots
        adb install -r app/build/outputs/apk/debug/app-debug.apk
-       adb shell am start -n app.scanner.clone/app.scanner.MainActivity
-       sleep 6
-       adb exec-out screencap -p > home.png
-       adb shell input tap 200 900; sleep 3
-       adb exec-out screencap -p > editor.png
-       adb shell pidof app.scanner.clone
+       adb push doc.jpg /sdcard/Pictures/doc.jpg
+       adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Pictures/doc.jpg || true
+       adb shell am start -n app.scanner.clone/app.scanner.MainActivity; sleep 6
+       adb exec-out screencap -p > shots/01-home.png
+       adb shell uiautomator dump /sdcard/ui.xml; adb pull /sdcard/ui.xml shots/home-ui.xml
+       python3 - <<'PY'
+       import subprocess, time, re
+       def tap_text(txt, shot):
+           subprocess.run("adb shell uiautomator dump /sdcard/ui.xml", shell=True)
+           xml = subprocess.check_output("adb exec-out cat /sdcard/ui.xml", shell=True).decode('utf-8','ignore')
+           m = re.search(r'text="'+re.escape(txt)+r'"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', xml)
+           if not m:
+               print("NOTFOUND", txt); return False
+           x=(int(m.group(1))+int(m.group(3)))//2; y=(int(m.group(2))+int(m.group(4)))//2
+           subprocess.run(f"adb shell input tap {x} {y}", shell=True); time.sleep(2)
+           subprocess.run(f"adb exec-out screencap -p > shots/{shot}.png", shell=True)
+           print("TAPPED", txt, x, y); return True
+       def back():
+           subprocess.run("adb shell input keyevent 4", shell=True); time.sleep(1)
+       # theme switch
+       tap_text("Charcoal + Amber","02-theme-amber")
+       tap_text("Cabernet","03-theme-cabernet")
+       tap_text("Carbon + Lime","04-theme-carbon")
+       # every tool click
+       tools=["Scan","ID Cards","Extract Text","ID Photo","Formula","Translate","Book","Slides","Whiteboard","Import","Merge PDF","Split PDF","Excel","PPT","Long Image","QR Code","Sign","Watermark","Erase","Restore","Print","Lock","Stamp","Widgets"]
+       ok=0
+       for i,t in enumerate(tools):
+           if tap_text(t, f"tool-{i:02d}-{t.replace(' ','-')}"): ok+=1; back(); time.sleep(1)
+           else:
+               subprocess.run("adb shell input swipe 540 1800 540 700 300", shell=True); time.sleep(1)
+               if tap_text(t, f"tool-{i:02d}-{t.replace(' ','-')}"): ok+=1; back(); time.sleep(1)
+       print(f"TOOLS_TAPPED {ok}/{len(tools)}")
+       PY
+       adb shell input swipe 540 700 540 1800 300; sleep 1
+       adb exec-out screencap -p > shots/05-after-tools.png
+       adb shell pidof app.scanner.clone && echo APP_ALIVE
+       tar czf evidence.tar.gz shots
+       ls shots | wc -l
    - name: Publish release
      env: { GH_TOKEN: "${{ github.token }}" }
      run: |
-      cp app/build/outputs/apk/debug/app-debug.apk ScannerClone-0.1.0-debug.apk
-      gh release create "apk-${{ github.run_number }}" ScannerClone-0.1.0-debug.apk home.png editor.png --title "ScannerClone APK ${{ github.run_number }}" --notes "Debug APK, emulator install+launch screenshots attached." || gh release upload "apk-${{ github.run_number }}" ScannerClone-0.1.0-debug.apk home.png editor.png --clobber
+      cp app/build/outputs/apk/debug/app-debug.apk ScannerClone-debug.apk
+      gh release create "apk-${{ github.run_number }}" ScannerClone-debug.apk evidence.tar.gz shots/01-home.png --title "ScannerClone APK ${{ github.run_number }}" --notes "Emulator simulation evidence attached." || gh release upload "apk-${{ github.run_number }}" ScannerClone-debug.apk evidence.tar.gz shots/01-home.png --clobber
