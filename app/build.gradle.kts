@@ -17,3 +17,11 @@ dependencies {
  implementation("com.google.mlkit:barcode-scanning:17.3.0")
  testImplementation("junit:junit:4.13.2")
 }
+// CameraX (in-app camera, Sir 04:45)
+dependencies {
+ val camerax = "1.3.4"
+ implementation("androidx.camera:camera-core:$camerax")
+ implementation("androidx.camera:camera-camera2:$camerax")
+ implementation("androidx.camera:camera-lifecycle:$camerax")
+ implementation("androidx.camera:camera-view:$camerax")
+}

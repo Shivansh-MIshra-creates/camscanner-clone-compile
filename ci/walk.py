@@ -134,6 +134,13 @@ step("bottom-bar-expand",lambda: tap("Show bottom bar",2) and has("Files")); sho
 step("files-tab",lambda: tap("Files",2)); shot("03e-files")
 step("me-appearance",lambda: tap("Me",2) and has("Appearance")); shot("03f-me-appearance")
 step("home-tab",lambda: tap("Home",2) and has("Recents")); shot("03g-home-final")
+def camera_window():
+    if not tap("Smart Scan",3): return False
+    shot("03i-camera")
+    ok = has("Single") and has("All Features") and has("Import Images")
+    tap("Close camera",2)
+    return ok and has("Smart Scan")
+step("camera-window",camera_window)
 def launcher_icon():
     sh("adb","shell","input","keyevent","HOME"); time.sleep(2); shot("03h-launcher")
     sh("adb","shell","am","start","-W","-n",f"{PKG}/app.scanner.MainActivity"); time.sleep(4)
@@ -161,18 +168,20 @@ def import_doc():
     _sz=sh("adb","shell","wm","size").stdout
     import re as _re; _m=_re.search(r"(\d+)x(\d+)",_sz); _w,_h=(int(_m.group(1)),int(_m.group(2))) if _m else (1080,2400)
     sh("adb","shell","input","tap",str(int(_w*0.16)),str(int(_h*0.635))); time.sleep(3)
-    time.sleep(3); shot("06-imported")
-    return has("Original") or has("Image to PDF")
+    time.sleep(3); shot("06-crop")
+    if not tap("Next",3): return False
+    shot("06b-editor")
+    return has("Original") and has("Compare")
 step("import-realistic-doc",import_doc)
 step("filter-magic",lambda: tap("Magic",2))
 shot("07-filter")
-step("image-to-pdf",lambda: (swipe_up(), swipe_up(), tap("Image to PDF",5), has("PDF saved"))[3])
+step("image-to-pdf",lambda: (tap("Export",2), shot("08a-export-sheet"), tap("Image to PDF",5), has("PDF saved"))[3])
 shot("08-pdf")
-step("pdf-to-image",lambda: tap("PDF to Image",5) and has("PDF to image"))
+step("pdf-to-image",lambda: tap("Export",2) and tap("PDF to Image",5) and has("PDF to image"))
 step("ocr-extract",lambda: tap("Extract Text",8) and (has("Text extracted") or has("Extracted text")))
 shot("09-ocr")
-step("excel-export",lambda: (swipe_up(), tap("Excel",5), has("Excel saved"))[2])
-step("ppt-export",lambda: tap("PPT",5) and has("Slides saved"))
+step("excel-export",lambda: (tap("Export",2), tap("Excel",5), has("Excel saved"))[2])
+step("ppt-export",lambda: tap("Export",2) and tap("PPT",5) and has("Slides saved"))
 shot("10-exports")
 def motion_onboarding():
     sh("adb","shell","am","force-stop",PKG); time.sleep(1)
