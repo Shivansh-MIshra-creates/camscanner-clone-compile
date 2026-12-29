@@ -42,6 +42,10 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Icon
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.*
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.OutlinedButton
@@ -163,7 +167,7 @@ fun App() {
                 // Smooth onboarding: one screen, no permissions, skip = start.
                 Spacer(Modifier.height(48.dp))
                 Box(Modifier.size(72.dp).clip(CircleShape).background(t.accent), Alignment.Center) {
-                    Text("S", color = t.onAccent, fontSize = 36.sp, fontWeight = FontWeight.ExtraBold)
+                    Icon(Icons.Filled.DocumentScanner, "Scanner", tint = t.onAccent, modifier = Modifier.size(36.dp))
                 }
                 Spacer(Modifier.height(24.dp))
                 Text("Scanner", color = t.ink, fontSize = 32.sp, fontWeight = FontWeight.ExtraBold)
@@ -174,7 +178,7 @@ fun App() {
                 Text("Scan  ·  Crop  ·  PDF", color = t.accent, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.weight(1f))
                 Button(onClick = { finishOnboarding() }, Modifier.fillMaxWidth().height(56.dp),
-                    shape = RoundedCornerShape(14.dp), colors = ButtonDefaults.buttonColors(containerColor = t.accent, contentColor = t.onAccent)) {
+                    shape = RoundedCornerShape(16.dp), colors = ButtonDefaults.buttonColors(containerColor = t.accent, contentColor = t.onAccent)) {
                     Text("Get started", fontSize = 17.sp, fontWeight = FontWeight.Bold)
                 }
                 TextButton(onClick = { finishOnboarding() }, Modifier.fillMaxWidth()) {
@@ -185,10 +189,10 @@ fun App() {
 
             if (screen == "editor") {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    TextButton(onClick = { screen = "home" }) { Text("< Home", color = t.accent) }
+                    TextButton(onClick = { screen = "home" }, modifier = Modifier.height(48.dp)) { Icon(Icons.Filled.ArrowBack, "Home", tint = t.accent, modifier = Modifier.size(20.dp)); Spacer(Modifier.width(4.dp)); Text("Home", color = t.accent) }
                     Text(tool, color = t.ink, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.weight(1f))
                     Box(Modifier.clip(RoundedCornerShape(999.dp)).background(t.accent)
-                        .clickable { screen = "home" }.padding(horizontal = 18.dp, vertical = 9.dp)) {
+                        .height(48.dp).clickable { screen = "home" }.padding(horizontal = 20.dp, vertical = 14.dp)) {
                         Text("Done", color = t.onAccent, fontWeight = FontWeight.Bold, fontSize = 14.sp)
                     }
                 }
@@ -200,11 +204,11 @@ fun App() {
                         Text("Add a page first — camera or import. Your file stays on this phone.", color = t.inkSoft)
                         Spacer(Modifier.height(12.dp))
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Button(onClick = { camera.launch(null) }, shape = RoundedCornerShape(14.dp)) { Text("Camera Scan") }
-                            OutlinedButton(onClick = { pickImage.launch("image/*") }, shape = RoundedCornerShape(14.dp)) { Text("Import Image") }
+                            Button(onClick = { camera.launch(null) }, shape = RoundedCornerShape(16.dp)) { Text("Camera Scan") }
+                            OutlinedButton(onClick = { pickImage.launch("image/*") }, shape = RoundedCornerShape(16.dp)) { Text("Import Image") }
                         }
                     } else {
-                        Box(Modifier.fillMaxWidth().height(340.dp).clip(RoundedCornerShape(12.dp))
+                        Box(Modifier.fillMaxWidth().height(340.dp).clip(RoundedCornerShape(16.dp))
                             .background(t.panel).onSizeChanged { previewSize = it }
                             .pointerInput(drawing) {
                                 if (drawing) detectDragGestures(
@@ -221,9 +225,9 @@ fun App() {
                         Spacer(Modifier.height(10.dp))
                         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             listOf("Original", "Lighten", "Magic", "B/W", "Grayscale").forEach { f ->
-                                Box(Modifier.clip(RoundedCornerShape(20.dp))
+                                Box(Modifier.clip(RoundedCornerShape(999.dp))
                                     .background(if (f == filter) t.accent else t.panel)
-                                    .clickable { filter = f }.padding(horizontal = 14.dp, vertical = 8.dp)) {
+                                    .height(48.dp).clickable { filter = f }.padding(horizontal = 16.dp, vertical = 14.dp)) {
                                     Text(f, color = if (f == filter) t.onAccent else t.ink, fontSize = 13.sp)
                                 }
                             }
@@ -236,7 +240,7 @@ fun App() {
                             modifier = Modifier.fillMaxWidth(), singleLine = true)
                         Spacer(Modifier.height(12.dp))
                         @Composable fun act(label: String, run: () -> Unit) {
-                            OutlinedButton(onClick = run, shape = RoundedCornerShape(12.dp), modifier = Modifier.height(44.dp)) { Text(label, fontSize = 13.sp) }
+                            OutlinedButton(onClick = run, shape = RoundedCornerShape(16.dp), modifier = Modifier.height(48.dp)) { Text(label, fontSize = 13.sp) }
                         }
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp),
                             verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -294,7 +298,7 @@ fun App() {
                             Spacer(Modifier.height(12.dp))
                             Text("Extracted text", color = t.ink, fontWeight = FontWeight.Bold)
                             Text(ocrText, color = t.inkSoft, fontSize = 13.sp,
-                                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(t.panel).padding(12.dp))
+                                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(t.panel).padding(16.dp))
                         }
                         Spacer(Modifier.height(24.dp))
                     }
@@ -341,26 +345,55 @@ fun App() {
             }
             @Composable fun AppearanceBox() {
                 // Small appearance box: 3 swatch dots in ONE compact rounded box.
-                Row(Modifier.clip(RoundedCornerShape(14.dp)).background(t.panel)
-                    .border(1.dp, t.hairline, RoundedCornerShape(14.dp)).padding(6.dp),
+                Row(Modifier.clip(RoundedCornerShape(16.dp)).background(t.panel)
+                    .border(1.dp, t.hairline, RoundedCornerShape(16.dp)).padding(6.dp),
                     horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                     val dots = listOf(EditorThemeId.CARBON_LIME to Color(0xFFC6F135),
                         EditorThemeId.CHARCOAL_AMBER to Color(0xFFFFB020),
                         EditorThemeId.CABERNET to Color(0xFFC8A97E))
                     dots.forEach { (id, c) ->
-                        Box(Modifier.size(22.dp).clip(CircleShape).background(c)
-                            .border(if (id == themeId) 2.dp else 0.dp, t.ink, CircleShape)
+                        Box(Modifier.size(40.dp).clip(CircleShape)
                             .semantics { contentDescription = id.label }
-                            .clickable { themeId = id; prefs.edit().putString("theme", id.name).apply() })
+                            .clickable { themeId = id; prefs.edit().putString("theme", id.name).apply() },
+                            Alignment.Center) {
+                            Box(Modifier.size(22.dp).clip(CircleShape).background(c)
+                                .border(if (id == themeId) 2.dp else 0.dp, t.ink, CircleShape))
+                        }
                     }
                 }
             }
-            @Composable fun Quick(label: String, glyph: String, onClick: () -> Unit) {
+            fun toolIcon(name: String): ImageVector = when (name) {
+                "Smart Scan", "Scan" -> Icons.Filled.DocumentScanner
+                "PDF Tools", "Merge PDF", "Split PDF", "Import PDF", "Lock PDF" -> Icons.Filled.PictureAsPdf
+                "Import Images", "Import" -> Icons.Filled.Image
+                "Import Files" -> Icons.Filled.Folder
+                "ID Cards" -> Icons.Filled.Badge
+                "Extract Text" -> Icons.Filled.TextFields
+                "ID Photo" -> Icons.Filled.Portrait
+                "All Tools" -> Icons.Filled.Apps
+                "Excel" -> Icons.Filled.TableChart
+                "PPT", "Slides" -> Icons.Filled.Slideshow
+                "Long Image" -> Icons.Filled.ViewDay
+                "QR Code" -> Icons.Filled.QrCodeScanner
+                "Sign" -> Icons.Filled.Draw
+                "Watermark" -> Icons.Filled.WaterDrop
+                "Print / Share" -> Icons.Filled.Print
+                "Book" -> Icons.Filled.MenuBook
+                "Whiteboard" -> Icons.Filled.Chalkboard
+                "Formula" -> Icons.Filled.Functions
+                "Translate" -> Icons.Filled.Translate
+                "Erase" -> Icons.Filled.AutoFixHigh
+                "Restore" -> Icons.Filled.Restore
+                "Stamp" -> Icons.Filled.Approval
+                "Widgets" -> Icons.Filled.Widgets
+                else -> Icons.Filled.Description
+            }
+            @Composable fun Quick(label: String, onClick: () -> Unit) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally,
-                    modifier = Modifier.width(80.dp).clickable { onClick() }.padding(vertical = 4.dp)) {
+                    modifier = Modifier.width(80.dp).clip(RoundedCornerShape(16.dp)).clickable { onClick() }.padding(vertical = 4.dp)) {
                     Box(Modifier.size(56.dp).clip(RoundedCornerShape(18.dp)).background(t.panel)
                         .border(1.dp, t.hairline, RoundedCornerShape(18.dp)), Alignment.Center) {
-                        Text(glyph, color = t.accent, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold)
+                        Icon(toolIcon(label), label, tint = t.accent, modifier = Modifier.size(26.dp))
                     }
                     Spacer(Modifier.height(6.dp))
                     Text(label, color = t.ink, fontSize = 12.sp, textAlign = TextAlign.Center, maxLines = 2)
@@ -376,7 +409,7 @@ fun App() {
                     }
                     Spacer(Modifier.height(12.dp))
                     OutlinedTextField(query, { query = it }, placeholder = { Text("Search tools") },
-                        singleLine = true, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth())
+                        singleLine = true, shape = RoundedCornerShape(999.dp), modifier = Modifier.fillMaxWidth(), leadingIcon = { Icon(Icons.Filled.Search, "Search", tint = t.inkSoft) })
                     if (status.isNotBlank()) {
                         Spacer(Modifier.height(8.dp))
                         Text(status, color = t.inkSoft, fontSize = 12.sp)
@@ -385,17 +418,17 @@ fun App() {
                         "Home" -> {
                             Spacer(Modifier.height(16.dp))
                             Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
-                                Quick("Smart Scan", "S") { tool = "Scan"; camera.launch(null) }
-                                Quick("PDF Tools", "P") { tab = "Tools" }
-                                Quick("Import Images", "I") { tool = "Import"; pickImage.launch("image/*") }
-                                Quick("Import Files", "F") { pickPdf.launch("application/pdf") }
+                                Quick("Smart Scan") { tool = "Scan"; camera.launch(null) }
+                                Quick("PDF Tools") { tab = "Tools" }
+                                Quick("Import Images") { tool = "Import"; pickImage.launch("image/*") }
+                                Quick("Import Files") { pickPdf.launch("application/pdf") }
                             }
                             Spacer(Modifier.height(8.dp))
                             Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
-                                Quick("ID Cards", "ID") { openTool("ID Cards") }
-                                Quick("Extract Text", "T") { openTool("Extract Text") }
-                                Quick("ID Photo", "Ph") { openTool("ID Photo") }
-                                Quick("All Tools", "All") { tab = "Tools" }
+                                Quick("ID Cards") { openTool("ID Cards") }
+                                Quick("Extract Text") { openTool("Extract Text") }
+                                Quick("ID Photo") { openTool("ID Photo") }
+                                Quick("All Tools") { tab = "Tools" }
                             }
                             Spacer(Modifier.height(20.dp))
                             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -413,7 +446,7 @@ fun App() {
                                 Spacer(Modifier.height(16.dp))
                                 Row(Modifier.fillMaxWidth(), Arrangement.Center) {
                                     OutlinedButton(onClick = { tool = "Scan"; camera.launch(null) },
-                                        shape = RoundedCornerShape(10.dp), modifier = Modifier.height(48.dp)) {
+                                        shape = RoundedCornerShape(16.dp), modifier = Modifier.height(48.dp)) {
                                         Text("Scan new docs", color = t.accent, fontWeight = FontWeight.Bold)
                                     }
                                 }
@@ -436,7 +469,7 @@ fun App() {
                             val shown = allTools.filter { query.isBlank() || it.contains(query, true) }
                             shown.chunked(4).forEach { row ->
                                 Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
-                                    row.forEach { name -> Quick(name, name.take(2)) { openTool(name) } }
+                                    row.forEach { name -> Quick(name) { openTool(name) } }
                                     repeat(4 - row.size) { Spacer(Modifier.width(80.dp)) }
                                 }
                                 Spacer(Modifier.height(8.dp))
@@ -445,12 +478,12 @@ fun App() {
                             Spacer(Modifier.height(8.dp))
                             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                 Button(onClick = { tool = "Scan"; camera.launch(null) }, Modifier.weight(1f).height(52.dp),
-                                    shape = RoundedCornerShape(14.dp),
+                                    shape = RoundedCornerShape(16.dp),
                                     colors = ButtonDefaults.buttonColors(containerColor = t.accent, contentColor = t.onAccent)) {
                                     Text("Camera Scan", fontWeight = FontWeight.Bold)
                                 }
                                 OutlinedButton(onClick = { tool = "Import"; pickImage.launch("image/*") },
-                                    Modifier.weight(1f).height(52.dp), shape = RoundedCornerShape(14.dp)) {
+                                    Modifier.weight(1f).height(52.dp), shape = RoundedCornerShape(16.dp)) {
                                     Text("Import Image")
                                 }
                             }
@@ -490,7 +523,7 @@ fun App() {
                             Text("No account. Files stay on this phone.", color = t.inkSoft, fontSize = 14.sp)
                         }
                     }
-                    Spacer(Modifier.height(96.dp))
+                    Spacer(Modifier.height(24.dp))
                 }
             }
             // Bottom nav: Home / Files / Tools / Me
@@ -501,14 +534,15 @@ fun App() {
                             .border(4.dp, t.desk, CircleShape)
                             .semantics { contentDescription = "Camera Scan" }
                             .clickable { tool = "Scan"; camera.launch(null) }, Alignment.Center) {
-                            Text("Scan", color = t.onAccent, fontWeight = FontWeight.ExtraBold, fontSize = 13.sp)
+                            Icon(Icons.Filled.PhotoCamera, "Camera Scan", tint = t.onAccent, modifier = Modifier.size(28.dp))
                         }
                     } else
                     Column(horizontalAlignment = Alignment.CenterHorizontally,
-                        modifier = Modifier.width(72.dp).clip(RoundedCornerShape(12.dp))
+                        modifier = Modifier.width(72.dp).clip(RoundedCornerShape(16.dp))
                             .clickable { tab = name }.padding(vertical = 6.dp)) {
-                        Text(name.take(1), color = if (tab == name) t.accent else t.inkSoft,
-                            fontWeight = FontWeight.ExtraBold, fontSize = 16.sp)
+                        Icon(when (name) { "Home" -> Icons.Filled.Home; "Files" -> Icons.Filled.Folder;
+                            "Tools" -> Icons.Filled.Apps; else -> Icons.Filled.Person }, name,
+                            tint = if (tab == name) t.accent else t.inkSoft, modifier = Modifier.size(24.dp))
                         Text(name, color = if (tab == name) t.accent else t.inkSoft, fontSize = 12.sp,
                             fontWeight = if (tab == name) FontWeight.Bold else FontWeight.Normal)
                     }
