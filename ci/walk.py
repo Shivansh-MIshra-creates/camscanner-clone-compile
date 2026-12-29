@@ -14,6 +14,10 @@ def find(text):
     try: root=ET.fromstring(dump())
     except Exception: return None
     for n in root.iter("node"):
+        if text.lower() == (n.get("text") or "").lower() or text.lower() == (n.get("content-desc") or "").lower():
+            b=n.get("bounds","").replace("][",",").strip("[]").split(",")
+            if len(b)==4: return (int(b[0])+int(b[2]))//2,(int(b[1])+int(b[3]))//2
+    for n in root.iter("node"):
         if text.lower() in (n.get("text") or "").lower() or text.lower() in (n.get("content-desc") or "").lower():
             b=n.get("bounds","").replace("][",",").strip("[]").split(",")
             if len(b)==4: return (int(b[0])+int(b[2]))//2,(int(b[1])+int(b[3]))//2

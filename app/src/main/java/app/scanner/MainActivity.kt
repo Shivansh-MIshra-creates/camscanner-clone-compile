@@ -165,19 +165,6 @@ fun App() {
     EditorTheme(themeId) {
         val t = theme()
         Box(Modifier.fillMaxSize().background(t.desk)) {
-            Canvas(Modifier.fillMaxSize()) {
-                // Signature grain + soft glow, subtle (Sir 23:23): deterministic dots.
-                drawCircle(t.accent.copy(alpha = 0.035f), radius = size.width * 0.55f,
-                    center = Offset(size.width * 0.85f, size.height * 0.05f))
-                var seed = 42
-                repeat(900) {
-                    seed = (seed * 1103515245 + 12345) and 0x7fffffff
-                    val x = (seed % 1000) / 1000f * size.width
-                    seed = (seed * 1103515245 + 12345) and 0x7fffffff
-                    val y = (seed % 1000) / 1000f * size.height
-                    drawCircle(Color.White.copy(alpha = 0.035f), radius = 1.1f, center = Offset(x, y))
-                }
-            }
         Column(Modifier.fillMaxSize().statusBarsPadding().padding(horizontal = 16.dp)) {
             if (!onboarded) {
                 // Smooth onboarding: one screen, no permissions, skip = start.
