@@ -233,9 +233,9 @@ fun App() {
                             }
                         }
                         Text("Crop edges ${(cropInset * 100).toInt()}%", color = t.inkSoft, fontSize = 12.sp)
-                        Slider(cropInset, { cropInset = it }, valueRange = 0f ..0.3f)
+                        Slider(cropInset, { cropInset = it }, valueRange = 0f .. 0.3f)
                         Text("Brightness ${(bright * 100).toInt()}", color = t.inkSoft, fontSize = 12.sp)
-                        Slider(bright, { bright = it }, valueRange = -0.5f ..0.5f)
+                        Slider(bright, { bright = it }, valueRange = -0.5f .. 0.5f)
                         OutlinedTextField(watermark, { watermark = it }, label = { Text("Watermark text (optional)") },
                             modifier = Modifier.fillMaxWidth(), singleLine = true)
                         Spacer(Modifier.height(12.dp))
@@ -343,21 +343,35 @@ fun App() {
                     else -> screen = "editor"
                 }
             }
+            var showAppearance by remember { mutableStateOf(false) }
             @Composable fun AppearanceBox() {
-                // Small appearance box: 3 swatch dots in ONE compact rounded box.
-                Row(Modifier.clip(RoundedCornerShape(16.dp)).background(t.panel)
-                    .border(1.dp, t.hairline, RoundedCornerShape(16.dp)).padding(6.dp),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                    val dots = listOf(EditorThemeId.CARBON_LIME to Color(0xFFC6F135),
-                        EditorThemeId.CHARCOAL_AMBER to Color(0xFFFFB020),
-                        EditorThemeId.CABERNET to Color(0xFFC8A97E))
-                    dots.forEach { (id, c) ->
-                        Box(Modifier.size(40.dp).clip(CircleShape)
-                            .semantics { contentDescription = id.label }
-                            .clickable { themeId = id; prefs.edit().putString("theme", id.name).apply() },
-                            Alignment.Center) {
-                            Box(Modifier.size(22.dp).clip(CircleShape).background(c)
-                                .border(if (id == themeId) 2.dp else 0.dp, t.ink, CircleShape))
+                // One small appearance button; tap opens the small theme box.
+                Box {
+                    Box(Modifier.size(40.dp).clip(CircleShape).background(t.panel)
+                        .border(1.dp, t.hairline, CircleShape)
+                        .semantics { contentDescription = "Appearance" }
+                        .clickable { showAppearance = !showAppearance }, Alignment.Center) {
+                        Icon(Icons.Filled.Palette, "Appearance", tint = t.accent, modifier = Modifier.size(20.dp))
+                    }
+                    if (showAppearance) {
+                        Row(Modifier.align(Alignment.TopEnd).padding(top = 48.dp)
+                            .clip(RoundedCornerShape(16.dp)).background(t.panel)
+                            .border(1.dp, t.hairline, RoundedCornerShape(16.dp)).padding(6.dp),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalAlignment = Alignment.CenterVertically) {
+                            val dots = listOf(EditorThemeId.CARBON_LIME to Color(0xFFC6F135),
+                                EditorThemeId.CHARCOAL_AMBER to Color(0xFFFFB020),
+                                EditorThemeId.CABERNET to Color(0xFFC8A97E))
+                            dots.forEach { (id, c) ->
+                                Box(Modifier.size(40.dp).clip(CircleShape)
+                                    .semantics { contentDescription = id.label }
+                                    .clickable { themeId = id; showAppearance = false
+                                        prefs.edit().putString("theme", id.name).apply() },
+                                    Alignment.Center) {
+                                    Box(Modifier.size(22.dp).clip(CircleShape).background(c)
+                                        .border(if (id == themeId) 2.dp else 0.dp, t.ink, CircleShape))
+                                }
+                            }
                         }
                     }
                 }
@@ -379,7 +393,7 @@ fun App() {
                 "Watermark" -> Icons.Filled.WaterDrop
                 "Print / Share" -> Icons.Filled.Print
                 "Book" -> Icons.Filled.MenuBook
-                "Whiteboard" -> Icons.Filled.Chalkboard
+                "Whiteboard" -> Icons.Filled.Draw
                 "Formula" -> Icons.Filled.Functions
                 "Translate" -> Icons.Filled.Translate
                 "Erase" -> Icons.Filled.AutoFixHigh
@@ -391,9 +405,9 @@ fun App() {
             @Composable fun Quick(label: String, onClick: () -> Unit) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally,
                     modifier = Modifier.width(80.dp).clip(RoundedCornerShape(16.dp)).clickable { onClick() }.padding(vertical = 4.dp)) {
-                    Box(Modifier.size(56.dp).clip(RoundedCornerShape(18.dp)).background(t.panel)
-                        .border(1.dp, t.hairline, RoundedCornerShape(18.dp)), Alignment.Center) {
-                        Icon(toolIcon(label), label, tint = t.accent, modifier = Modifier.size(26.dp))
+                    Box(Modifier.size(52.dp).clip(CircleShape).background(t.panel)
+                        .border(1.dp, t.hairline, CircleShape), Alignment.Center) {
+                        Icon(toolIcon(label), label, tint = t.accent, modifier = Modifier.size(22.dp))
                     }
                     Spacer(Modifier.height(6.dp))
                     Text(label, color = t.ink, fontSize = 12.sp, textAlign = TextAlign.Center, maxLines = 2)
@@ -403,7 +417,7 @@ fun App() {
                 Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
                     Spacer(Modifier.height(12.dp))
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("Scanner", color = t.ink, fontSize = 28.sp, fontWeight = FontWeight.ExtraBold,
+                        Text("Scanner", color = t.ink, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold,
                             modifier = Modifier.weight(1f))
                         AppearanceBox()
                     }

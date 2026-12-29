@@ -52,7 +52,7 @@ fun BooksWindow(
         Panel {
             PanelTitle("Book")
             ToggleRow("Cover on its own page", coverAlone) { coverAlone = it; spreadIndex = 0 }
-            ValueSlider("Flatten centre fold", gutter, 0f ..1f, { v -> "${(v * 100).toInt()}%" }, resetValue = 0.5f) {
+            ValueSlider("Flatten centre fold", gutter, 0f .. 1f, { v -> "${(v * 100).toInt()}%" }, resetValue = 0.5f) {
                 gutter = FeatureLogic.clampRestore(it)
             }
             Row(horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {

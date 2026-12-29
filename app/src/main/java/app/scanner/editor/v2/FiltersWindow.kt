@@ -73,13 +73,13 @@ fun FiltersWindow(
                     }
                 }
             }
-            ValueSlider("Brightness", adj.brightness, -1f ..1f, { v -> FeatureLogic.adjustmentLabel(v) }) {
+            ValueSlider("Brightness", adj.brightness, -1f .. 1f, { v -> FeatureLogic.adjustmentLabel(v) }) {
                 onAdj(adj.copy(brightness = it))
             }
-            ValueSlider("Contrast", adj.contrast, -1f ..1f, { v -> FeatureLogic.adjustmentLabel(v) }) {
+            ValueSlider("Contrast", adj.contrast, -1f .. 1f, { v -> FeatureLogic.adjustmentLabel(v) }) {
                 onAdj(adj.copy(contrast = it))
             }
-            ValueSlider("Detail", adj.detail, -1f ..1f, { v -> FeatureLogic.adjustmentLabel(v) }) {
+            ValueSlider("Detail", adj.detail, -1f .. 1f, { v -> FeatureLogic.adjustmentLabel(v) }) {
                 onAdj(adj.copy(detail = it))
             }
             ToolButton(PhosphorIcon.STACK, "Apply to pages") { scope = true }

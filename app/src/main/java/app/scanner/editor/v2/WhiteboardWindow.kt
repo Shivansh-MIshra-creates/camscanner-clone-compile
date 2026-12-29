@@ -41,7 +41,7 @@ fun WhiteboardWindow(
                     style = bodyStyle(), color = t.danger,
                 )
             }
-            ValueSlider("Enhance writing", enhance, 0f ..1f, { v -> "${(v * 100).toInt()}%" }, resetValue = 0.5f) {
+            ValueSlider("Enhance writing", enhance, 0f .. 1f, { v -> "${(v * 100).toInt()}%" }, resetValue = 0.5f) {
                 enhance = FeatureLogic.clampRestore(it)
             }
             ToggleRow("Clean board background", cleanBackground) { cleanBackground = it }

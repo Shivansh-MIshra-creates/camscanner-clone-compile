@@ -34,13 +34,13 @@ fun RestoreWindow(
             PanelTitle("Restore")
             Segmented(listOf("Before", "After"), if (showAfter) 1 else 0) { onShowAfter(it == 1) }
             Segmented(FeatureLogic.restorePresets.map { it.label }, presetIndex) { presetIndex = it }
-            ValueSlider("Clean grain", denoise, 0f ..1f, { v -> "${(v * 100).toInt()}%" }, resetValue = preset.denoise) {
+            ValueSlider("Clean grain", denoise, 0f .. 1f, { v -> "${(v * 100).toInt()}%" }, resetValue = preset.denoise) {
                 denoise = FeatureLogic.clampRestore(it)
             }
-            ValueSlider("Sharpen", sharpen, 0f ..1f, { v -> "${(v * 100).toInt()}%" }, resetValue = preset.sharpen) {
+            ValueSlider("Sharpen", sharpen, 0f .. 1f, { v -> "${(v * 100).toInt()}%" }, resetValue = preset.sharpen) {
                 sharpen = FeatureLogic.clampRestore(it)
             }
-            ValueSlider("Fix fading", fadeFix, 0f ..1f, { v -> "${(v * 100).toInt()}%" }, resetValue = preset.fadeFix) {
+            ValueSlider("Fix fading", fadeFix, 0f .. 1f, { v -> "${(v * 100).toInt()}%" }, resetValue = preset.fadeFix) {
                 fadeFix = FeatureLogic.clampRestore(it)
             }
             if (changed) Text("Adjusted from ${preset.label}", style = captionStyle(), color = t.inkSoft)

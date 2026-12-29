@@ -35,7 +35,7 @@ fun SlidesWindow(
         }
         Panel {
             PanelTitle("Slides")
-            ValueSlider("Straighten edges", keystone, 0f ..1f, { v -> "${(v * 100).toInt()}%" }, resetValue = 0.5f) {
+            ValueSlider("Straighten edges", keystone, 0f .. 1f, { v -> "${(v * 100).toInt()}%" }, resetValue = 0.5f) {
                 keystone = FeatureLogic.clampRestore(it)
             }
             ToggleRow("Crop to slide edge", cropToSlide) { cropToSlide = it }

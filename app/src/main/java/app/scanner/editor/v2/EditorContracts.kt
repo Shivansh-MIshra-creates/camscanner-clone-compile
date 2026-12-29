@@ -28,7 +28,7 @@ data class CropQuad(
     /** Valid: every corner inside normalized 0..1 page and area >= 2%.
      *  Out-of-bounds quads are invalid however large their shoelace area. */
     fun isValid(): Boolean =
-        listOf(tl, tr, br, bl).all { it.x in 0f ..1f && it.y in 0f ..1f } &&
+        listOf(tl, tr, br, bl).all { it.x in 0f .. 1f && it.y in 0f .. 1f } &&
             area() >= 0.02f
     companion object {
         val WHOLE = CropQuad(
