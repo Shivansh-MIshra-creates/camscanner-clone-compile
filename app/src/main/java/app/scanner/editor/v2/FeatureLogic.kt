@@ -86,7 +86,7 @@ object FeatureLogic {
     fun headInBand(headFraction: Float): Boolean = headFraction in 0.70f ..0.80f
 
     // ---- Formula ----
-    /** Normalize a typed formula: trim, collapse spaces, map ×/÷ to */. */
+    /** Normalize a typed formula: trim, collapse spaces, map multiply/divide signs. */
     fun normalizeFormula(raw: String): String =
         raw.trim().replace(Regex("\\s+"), " ").replace('×', '*').replace('÷', '/')
     /** Type-matching bracket stack: "(a+b]" is unbalanced, "[x+{y}]" is not. */
