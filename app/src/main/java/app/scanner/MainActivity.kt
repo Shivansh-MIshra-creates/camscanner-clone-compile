@@ -1224,12 +1224,7 @@ fun App() {
                     }
                 }
                 // Sheets: adjust / export grouped / extracted text
-                AnimVis(sheet != "none",
-                    enter = if (reducedMotion) fadeIn(tween(0))
-                        else fadeIn(tween(200)) + slideInVertically(tween(260, easing = FastOutSlowInEasing)) { it },
-                    exit = fadeOut(tween(if (reducedMotion) 0 else 160)) +
-                        slideOutVertically(tween(if (reducedMotion) 0 else 220)) { it },
-                    modifier = Modifier.align(Alignment.BottomCenter)) {
+                if (sheet != "none") Box(Modifier.align(Alignment.BottomCenter)) {
                     val b2 = bmp
                     Column(Modifier.fillMaxWidth()
                         .clip(RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp))
