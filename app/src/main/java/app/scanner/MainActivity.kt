@@ -16,6 +16,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -63,6 +64,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
@@ -168,7 +170,7 @@ fun App() {
         Box(Modifier.fillMaxSize().background(t.desk)) {
         if (!onboarded) {
             Box(Modifier.fillMaxSize().border(3.dp, Brush.linearGradient(
-                listOf(t.accent.copy(alpha = 0.55f), Color.Transparent, t.accent.copy(alpha = 0.35f)))))
+                listOf(t.accent.copy(alpha = 0.55f), Color.Transparent, t.accent.copy(alpha = 0.35f)), androidx.compose.ui.graphics.RectangleShape))
         }
         Column(Modifier.fillMaxSize().statusBarsPadding().padding(horizontal = 16.dp)) {
             if (!onboarded) {
@@ -420,9 +422,16 @@ fun App() {
                 else -> Color(0xFFB7E332)
             }
             @Composable fun Quick(label: String, onClick: () -> Unit) {
+                val interaction = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+                val pressed by interaction.collectIsPressedAsState()
+                val squash by androidx.compose.animation.core.animateFloatAsState(
+                    if (pressed) 0.88f else 1f,
+                    androidx.compose.animation.core.spring(dampingRatio = 0.45f, stiffness = 600f), label = "squash")
                 Column(horizontalAlignment = Alignment.CenterHorizontally,
-                    modifier = Modifier.width(80.dp).clip(RoundedCornerShape(20.dp)).clickable { onClick() }.padding(vertical = 4.dp)) {
-                    Box(Modifier.size(52.dp).clip(CircleShape).background(toolColor(label).copy(alpha = 0.22f)), Alignment.Center) {
+                    modifier = Modifier.width(80.dp).clip(RoundedCornerShape(20.dp))
+                        .clickable(interactionSource = interaction, indication = null) { onClick() }
+                        .padding(vertical = 4.dp)) {
+                    Box(Modifier.size(52.dp).graphicsLayer { scaleX = 2f - squash; scaleY = squash }.clip(CircleShape).background(toolColor(label).copy(alpha = 0.22f)), Alignment.Center) {
                         Icon(toolIcon(label), label, tint = toolColor(label), modifier = Modifier.size(22.dp))
                     }
                     Spacer(Modifier.height(6.dp))
