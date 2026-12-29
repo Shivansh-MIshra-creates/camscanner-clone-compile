@@ -46,7 +46,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
+import androidx.compose.material.icons.outlined.*
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -265,7 +265,7 @@ fun App() {
 
             if (screen == "editor") {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    TextButton(onClick = { screen = "home" }, modifier = Modifier.height(48.dp)) { Icon(Icons.Filled.ArrowBack, "Home", tint = t.accent, modifier = Modifier.size(20.dp)); Spacer(Modifier.width(4.dp)); Text("Home", color = t.accent) }
+                    TextButton(onClick = { screen = "home" }, modifier = Modifier.height(48.dp)) { Icon(Icons.Outlined.ArrowBack, "Home", tint = t.accent, modifier = Modifier.size(20.dp)); Spacer(Modifier.width(4.dp)); Text("Home", color = t.accent) }
                     Text(tool, color = t.ink, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.weight(1f))
                     Box(Modifier.clip(RoundedCornerShape(999.dp)).background(t.accent)
                         .height(48.dp).clickable { screen = "home" }.padding(horizontal = 20.dp, vertical = 14.dp)) {
@@ -427,7 +427,7 @@ fun App() {
                         .border(1.dp, t.hairline, CircleShape)
                         .semantics { contentDescription = "Appearance" }
                         .clickable { showAppearance = !showAppearance }, Alignment.Center) {
-                        Icon(Icons.Filled.Palette, "Appearance", tint = t.accent, modifier = Modifier.size(20.dp))
+                        Icon(Icons.Outlined.Palette, "Appearance", tint = t.accent, modifier = Modifier.size(20.dp))
                     }
                     if (showAppearance) {
                         Row(Modifier.align(Alignment.TopEnd).padding(top = 48.dp)
@@ -453,30 +453,30 @@ fun App() {
                 }
             }
             fun toolIcon(name: String): ImageVector = when (name) {
-                "Smart Scan", "Scan" -> Icons.Filled.DocumentScanner
-                "PDF Tools", "Merge PDF", "Split PDF", "Import PDF", "Lock PDF" -> Icons.Filled.PictureAsPdf
-                "Import Images", "Import" -> Icons.Filled.Image
-                "Import Files" -> Icons.Filled.Folder
-                "ID Cards" -> Icons.Filled.Badge
-                "Extract Text" -> Icons.Filled.TextFields
-                "ID Photo" -> Icons.Filled.Portrait
-                "All Tools" -> Icons.Filled.Apps
-                "Excel" -> Icons.Filled.TableChart
-                "PPT", "Slides" -> Icons.Filled.Slideshow
-                "Long Image" -> Icons.Filled.ViewDay
-                "QR Code" -> Icons.Filled.QrCodeScanner
-                "Sign" -> Icons.Filled.Draw
-                "Watermark" -> Icons.Filled.WaterDrop
-                "Print / Share" -> Icons.Filled.Print
-                "Book" -> Icons.Filled.MenuBook
-                "Whiteboard" -> Icons.Filled.Draw
-                "Formula" -> Icons.Filled.Functions
-                "Translate" -> Icons.Filled.Translate
-                "Erase" -> Icons.Filled.AutoFixHigh
-                "Restore" -> Icons.Filled.Restore
-                "Stamp" -> Icons.Filled.Approval
-                "Widgets" -> Icons.Filled.Widgets
-                else -> Icons.Filled.Description
+                "Smart Scan", "Scan" -> Icons.Outlined.DocumentScanner
+                "PDF Tools", "Merge PDF", "Split PDF", "Import PDF", "Lock PDF" -> Icons.Outlined.PictureAsPdf
+                "Import Images", "Import" -> Icons.Outlined.Image
+                "Import Files" -> Icons.Outlined.Folder
+                "ID Cards" -> Icons.Outlined.Badge
+                "Extract Text" -> Icons.Outlined.TextFields
+                "ID Photo" -> Icons.Outlined.Portrait
+                "All Tools" -> Icons.Outlined.Apps
+                "Excel" -> Icons.Outlined.TableChart
+                "PPT", "Slides" -> Icons.Outlined.Slideshow
+                "Long Image" -> Icons.Outlined.ViewDay
+                "QR Code" -> Icons.Outlined.QrCodeScanner
+                "Sign" -> Icons.Outlined.Draw
+                "Watermark" -> Icons.Outlined.WaterDrop
+                "Print / Share" -> Icons.Outlined.Print
+                "Book" -> Icons.Outlined.MenuBook
+                "Whiteboard" -> Icons.Outlined.Draw
+                "Formula" -> Icons.Outlined.Functions
+                "Translate" -> Icons.Outlined.Translate
+                "Erase" -> Icons.Outlined.AutoFixHigh
+                "Restore" -> Icons.Outlined.Restore
+                "Stamp" -> Icons.Outlined.Approval
+                "Widgets" -> Icons.Outlined.Widgets
+                else -> Icons.Outlined.Description
             }
             fun toolColor(name: String): Color = when (name) {
                 "Smart Scan", "Scan", "Extract Text", "QR Code" -> Color(0xFFB7E332)
@@ -500,7 +500,7 @@ fun App() {
                         .clickable(interactionSource = interaction, indication = null) { onClick() }
                         .padding(vertical = 4.dp)) {
                     Box(Modifier.size(52.dp).graphicsLayer { scaleX = 2f - squash; scaleY = squash }.clip(CircleShape).background(toolColor(label).copy(alpha = 0.30f)), Alignment.Center) {
-                        Icon(toolIcon(label), label, tint = Color.White, modifier = Modifier.size(22.dp))
+                        Icon(toolIcon(label), label, tint = Color.White, modifier = Modifier.size(24.dp))
                     }
                     Spacer(Modifier.height(6.dp))
                     Text(label, color = t.ink, fontSize = 11.sp, textAlign = TextAlign.Center, maxLines = 1)
@@ -518,7 +518,7 @@ fun App() {
                     }
                     Spacer(Modifier.height(12.dp))
                     OutlinedTextField(query, { query = it }, placeholder = { Text("Search tools") },
-                        singleLine = true, shape = RoundedCornerShape(999.dp), modifier = Modifier.fillMaxWidth(), leadingIcon = { Icon(Icons.Filled.Search, "Search", tint = t.inkSoft) }, colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(focusedTextColor = t.ink, unfocusedTextColor = t.ink, focusedPlaceholderColor = t.inkSoft, unfocusedPlaceholderColor = t.inkSoft, focusedBorderColor = t.hairline, unfocusedBorderColor = t.hairline))
+                        singleLine = true, shape = RoundedCornerShape(999.dp), modifier = Modifier.fillMaxWidth(), leadingIcon = { Icon(Icons.Outlined.Search, "Search", tint = t.inkSoft) }, colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(focusedTextColor = t.ink, unfocusedTextColor = t.ink, focusedPlaceholderColor = t.inkSoft, unfocusedPlaceholderColor = t.inkSoft, focusedBorderColor = t.hairline, unfocusedBorderColor = t.hairline))
                     if (status.isNotBlank()) {
                         Spacer(Modifier.height(8.dp))
                         Text(status, color = t.inkSoft, fontSize = 12.sp)
@@ -643,14 +643,14 @@ fun App() {
                             .border(4.dp, t.desk, CircleShape)
                             .semantics { contentDescription = "Camera Scan" }
                             .clickable { tool = "Scan"; camera.launch(null) }, Alignment.Center) {
-                            Icon(Icons.Filled.PhotoCamera, "Camera Scan", tint = t.onAccent, modifier = Modifier.size(28.dp))
+                            Icon(Icons.Outlined.PhotoCamera, "Camera Scan", tint = t.onAccent, modifier = Modifier.size(28.dp))
                         }
                     } else
                     Column(horizontalAlignment = Alignment.CenterHorizontally,
                         modifier = Modifier.width(72.dp).clip(RoundedCornerShape(20.dp))
                             .clickable { tab = name }.padding(vertical = 6.dp)) {
-                        Icon(when (name) { "Home" -> Icons.Filled.Home; "Files" -> Icons.Filled.Folder;
-                            "Tools" -> Icons.Filled.Apps; else -> Icons.Filled.Person }, name,
+                        Icon(when (name) { "Home" -> Icons.Outlined.Home; "Files" -> Icons.Outlined.Folder;
+                            "Tools" -> Icons.Outlined.Apps; else -> Icons.Outlined.Person }, name,
                             tint = if (tab == name) t.accent else t.inkSoft, modifier = Modifier.size(24.dp))
                         Text(name, color = if (tab == name) t.accent else t.inkSoft, fontSize = 12.sp,
                             fontWeight = if (tab == name) FontWeight.Bold else FontWeight.Normal)
