@@ -592,11 +592,18 @@ fun App() {
                         .clickable { showAppearance = !showAppearance }, Alignment.Center) {
                         Icon(Icons.Outlined.Palette, "Appearance", tint = t.accent, modifier = Modifier.size(20.dp))
                     }
-                    AnimatedVisibility(showAppearance,
-                        enter = if (reducedMotion) fadeIn(tween(0)) else fadeIn(tween(180)) + scaleIn(tween(220, easing = FastOutSlowInEasing), initialScale = 0.82f),
-                        exit = if (reducedMotion) fadeOut(tween(0)) else fadeOut(tween(120)) + scaleOut(tween(140), targetScale = 0.88f),
-                        modifier = Modifier.align(Alignment.TopEnd)) {
-                        Row(Modifier.padding(top = 48.dp)
+                    if (showAppearance) {
+                        val appEnter = remember { Animatable(if (reducedMotion) 1f else 0f) }
+                        LaunchedEffect(Unit) {
+                            if (!reducedMotion) appEnter.animateTo(1f, tween(220, easing = FastOutSlowInEasing))
+                        }
+                        Row(Modifier.align(Alignment.TopEnd).padding(top = 48.dp)
+                            .graphicsLayer {
+                                alpha = appEnter.value
+                                val sc = 0.82f + appEnter.value * 0.18f
+                                scaleX = sc; scaleY = sc
+                                transformOrigin = androidx.compose.ui.graphics.TransformOrigin(1f, 0f)
+                            }
                             .clip(RoundedCornerShape(20.dp)).background(t.panel)
                             .border(1.dp, t.hairline, RoundedCornerShape(20.dp)).padding(6.dp),
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -840,7 +847,7 @@ fun App() {
                                     modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
                                 Spacer(Modifier.height(16.dp))
                                 Row(Modifier.fillMaxWidth(), Arrangement.Center) {
-                                    Box(Alignment.Center) {
+                                    Box(contentAlignment = Alignment.Center) {
                                     val scanDocInteraction = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
                                     val scanDocPressed by scanDocInteraction.collectIsPressedAsState()
                                     var scanDocBurst by remember { mutableIntStateOf(0) }
