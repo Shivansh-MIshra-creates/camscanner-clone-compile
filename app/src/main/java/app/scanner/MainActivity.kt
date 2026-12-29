@@ -860,7 +860,7 @@ fun App() {
                                         colors = ButtonDefaults.outlinedButtonColors(
                                             containerColor = if (isMocha) Color.White else Color.Transparent,
                                             contentColor = t.accent)) {
-                                        Text("Scan new docs", color = t.accent, fontWeight = FontWeight.Bold)
+                                        Text("Scan new docs", color = if (isMocha) t.accent else Color.White, fontWeight = FontWeight.Bold)
                                     }
                                     ParticleBurst(scanDocBurst, Color(0xFF7FBF2A), reducedMotion)
                                     }

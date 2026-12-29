@@ -35,7 +35,7 @@ val CarbonLime=EditorTokens(EditorThemeId.CARBON_LIME,Color(0xFF2A0A26),Color(0x
 // mocha-brown ink (8.87:1 on white), soft ink 6.13:1, deep burnt-amber accent
 // (derived from palette #C8792C, darkened for text) 5.45:1 both ways with white.
 val CharcoalAmber=EditorTokens(EditorThemeId.CHARCOAL_AMBER,Color(0xFFFFFFFF),Color(0xFFFFFBF2),Color(0xFFFFFFFF),Color(0xFF5B4632),Color(0xFF7A5C3E),Color(0xFFE3CDA3),Color(0xFF9A5A1E),Color(0xFFFFFFFF),Color(0xFFB3261E),Color(0xFFFFFFFF))
-val Cabernet=EditorTokens(EditorThemeId.CABERNET,Color(0xFF06110C),Color(0xFF171717),Color(0xFF222222),Color(0xFFDDE3E8),Color(0xFFA9B3BA),Color(0xFF333333),Color(0xFFA31C1B),Color(0xFFFFFFFF),Color(0xFFFF8A75),Color(0xFFFBF7F4))
+val Cabernet=EditorTokens(EditorThemeId.CABERNET,Color(0xFF06110C),Color(0xFF171717),Color(0xFF222222),Color(0xFFDDE3E8),Color(0xFFA9B3BA),Color(0xFF333333),Color(0xFFE5484D),Color(0xFFFFFFFF),Color(0xFFFF8A75),Color(0xFFFBF7F4))
 fun tokensFor(id:EditorThemeId)=when(id){EditorThemeId.CARBON_LIME->CarbonLime;EditorThemeId.CHARCOAL_AMBER->CharcoalAmber;EditorThemeId.CABERNET->Cabernet}
 val LocalEditorTokens=staticCompositionLocalOf<EditorTokens>{CarbonLime}
 @Composable fun EditorTheme(id:EditorThemeId,reducedMotion:Boolean?=null,content:@Composable ()->Unit){
