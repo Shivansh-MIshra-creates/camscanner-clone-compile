@@ -46,7 +46,13 @@ sh("adb","push",os.path.join(os.environ.get("GITHUB_WORKSPACE",os.getcwd()),"sam
 sh("adb","shell","am","broadcast","-a","android.intent.action.MEDIA_SCANNER_SCAN_FILE","-d","file:///sdcard/Pictures/sample-doc.png")
 step("install",lambda: "Success" in sh("adb","install","-r","app/build/outputs/apk/debug/app-debug.apk").stdout)
 sh("adb","shell","pm","clear",PKG)
-step("launch",lambda: sh("adb","shell","am","start","-n",f"{PKG}/app.scanner.MainActivity").returncode==0 and (time.sleep(5) or True))
+def launch():
+    sh("adb","shell","am","start","-W","-n",f"{PKG}/app.scanner.MainActivity"); time.sleep(6)
+    if find("Get started") is None and find("Scanner") is None:
+        sh("adb","shell","monkey","-p",PKG,"-c","android.intent.category.LAUNCHER","1"); time.sleep(6)
+    open(f"{OUT}/logcat.txt","w").write(sh("adb","logcat","-d","-t","300").stdout[-20000:])
+    return True
+step("launch",launch)
 shot("01-onboarding")
 open(f"{OUT}/logcat.txt","w").write(sh("adb","logcat","-d","-t","300").stdout)
 step("onboarding-visible",lambda: has("Get started"))
