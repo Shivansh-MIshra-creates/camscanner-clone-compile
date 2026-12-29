@@ -339,6 +339,10 @@ fun App() {
         }) { status = it }
     }
     var onboardStep by remember { mutableIntStateOf(0) }
+    var animOn by remember { mutableStateOf(prefs.getBoolean("animOn", true)) }
+    var grainOn by remember { mutableStateOf(prefs.getBoolean("grainOn", true)) }
+    var glowOn by remember { mutableStateOf(prefs.getBoolean("glowOn", true)) }
+    var notifOn by remember { mutableStateOf(prefs.getBoolean("notifOn", true)) }
     var camGranted by remember { mutableStateOf(
         ContextCompat.checkSelfPermission(ctx, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) }
     var notifGranted by remember { mutableStateOf(
@@ -356,9 +360,9 @@ fun App() {
 
     EditorTheme(themeId) {
         val t = theme()
-        val reducedMotion = LocalReducedMotion.current
+        val reducedMotion = LocalReducedMotion.current || !animOn
         LaunchedEffect(status) {
-            if (status.contains("saved", true) && onboarded) notifyDone(ctx, status)
+            if (status.contains("saved", true) && onboarded && notifOn) notifyDone(ctx, status)
         }
         // Motion budget: 100-200ms micro, 200-350ms transitions, onboarding
         // delight <=600ms; max 2-3 elements moving; reduced = instant.
@@ -481,7 +485,7 @@ fun App() {
         // Edge glow: strong on onboarding, subtle on home. Drawn over the
         // background, under content column below? No: luminous edge sits
         // above everything at the very perimeter, intercepts no touches.
-        EdgeGlow(primary = if (isMocha) palB else t.accent, secondary = palC, strength = if (!onboarded) 1f else if (status.endsWith("...")) 0.85f else 0.22f, reduced = reducedMotion)
+        EdgeGlow(primary = if (isMocha) palB else t.accent, secondary = palC, strength = if (!glowOn) 0f else if (!onboarded) 1f else if (status.endsWith("...")) 0.85f else 0.22f, reduced = reducedMotion)
         Canvas(Modifier.fillMaxSize()) {
             val tile = 128.dp.toPx().toInt()
             var ty = 0
@@ -489,7 +493,7 @@ fun App() {
                 var tx = 0
                 while (tx < size.width) {
                     drawImage(grainTile, dstOffset = PxOffset(tx, ty),
-                        dstSize = PxSize(tile, tile), alpha = if (isMocha) 0.05f else 0.08f, blendMode = BlendMode.Overlay)
+                        dstSize = PxSize(tile, tile), alpha = if (!grainOn) 0f else if (isMocha) 0.05f else 0.08f, blendMode = BlendMode.Overlay)
                     tx += tile
                 }
                 ty += tile
@@ -1154,19 +1158,142 @@ fun App() {
                             docs.forEachIndexed { i, f -> DocRow(f, i) }
                         }
                         else -> {
-                            Spacer(Modifier.height(16.dp))
-                            Text("Me", color = t.ink, fontSize = 26.sp, fontWeight = FontWeight.Bold, fontFamily = headlineFont)
-                            Spacer(Modifier.height(16.dp))
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Column(Modifier.weight(1f)) {
-                                    Text("Appearance", color = t.ink, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                                    Text(themeId.label, color = t.inkSoft, fontSize = 13.sp)
-                                }
-                                AppearanceBox()
+                            // Refresh live permission state on entering Settings
+                            // (e.g. returning from Android App Settings).
+                            LaunchedEffect(Unit) {
+                                camGranted = ContextCompat.checkSelfPermission(ctx, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
+                                notifGranted = Build.VERSION.SDK_INT < 33 ||
+                                    ContextCompat.checkSelfPermission(ctx, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
                             }
-                            Spacer(Modifier.height(20.dp))
+                            Spacer(Modifier.height(16.dp))
+                            Text("Settings", color = t.ink, fontSize = 26.sp, fontWeight = FontWeight.Bold, fontFamily = headlineFont)
+                            Spacer(Modifier.height(8.dp))
+                            Text("Appearance", color = t.ink, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                            Text("Pick a palette. The whole app changes right away.", color = t.inkSoft, fontSize = 13.sp)
+                            Spacer(Modifier.height(12.dp))
+                            Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp)) {
+                                val cards = listOf(
+                                    Triple(EditorThemeId.CARBON_LIME, Color(0xFF220A20), Color(0xFFEAAA00)),
+                                    Triple(EditorThemeId.CHARCOAL_AMBER, Color(0xFFFFFFFF), Color(0xFFC8792C)),
+                                    Triple(EditorThemeId.CABERNET, Color(0xFF101211), Color(0xFFA31C1B)))
+                                cards.forEach { (id, base, accent) ->
+                                    val selected = id == themeId
+                                    Column(Modifier.weight(1f).clip(RoundedCornerShape(20.dp))
+                                        .background(t.surface)
+                                        .border(if (selected) 2.dp else 1.dp,
+                                            if (selected) t.accent else t.hairline.copy(alpha = 0.6f),
+                                            RoundedCornerShape(20.dp))
+                                        .semantics { contentDescription = id.label }
+                                        .clickable { themeId = id
+                                            prefs.edit().putString("theme", id.name).apply() }
+                                        .padding(10.dp),
+                                        horizontalAlignment = Alignment.CenterHorizontally) {
+                                        Box(Modifier.fillMaxWidth().height(72.dp)
+                                            .clip(RoundedCornerShape(14.dp)).background(base)) {
+                                            Box(Modifier.align(Alignment.TopStart).padding(10.dp)
+                                                .size(18.dp).clip(CircleShape).background(accent))
+                                            Column(Modifier.align(Alignment.BottomStart).padding(10.dp),
+                                                verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                                Box(Modifier.width(44.dp).height(6.dp).clip(RoundedCornerShape(999.dp))
+                                                    .background(if (id == EditorThemeId.CHARCOAL_AMBER) Color(0xFF5B4632) else Color(0xFFDDE3E8)))
+                                                Box(Modifier.width(30.dp).height(6.dp).clip(RoundedCornerShape(999.dp))
+                                                    .background(accent))
+                                            }
+                                            if (selected) Box(Modifier.align(Alignment.TopEnd).padding(8.dp)) {
+                                                CheckmarkDraw(accent, "Selected", 18.dp)
+                                            }
+                                        }
+                                        Spacer(Modifier.height(8.dp))
+                                        Text(id.label.substringBefore(" +"), color = t.ink,
+                                            fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                                    }
+                                }
+                            }
+                            @Composable fun SettingToggle(title: String, sub: String, on: Boolean, set: (Boolean) -> Unit) {
+                                Row(Modifier.fillMaxWidth().padding(vertical = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically) {
+                                    Column(Modifier.weight(1f)) {
+                                        Text(title, color = t.ink, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                                        Text(sub, color = t.inkSoft, fontSize = 13.sp)
+                                    }
+                                    val interaction = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+                                    val pressed by interaction.collectIsPressedAsState()
+                                    val squash by animateFloatAsState(if (pressed && !reducedMotion) 0.9f else 1f,
+                                        if (reducedMotion) tween(0) else spring(dampingRatio = 0.5f, stiffness = 600f), label = "toggleSquash")
+                                    val knobX by animateFloatAsState(if (on) 22f else 2f,
+                                        if (reducedMotion) tween(0) else tween(200, easing = FastOutSlowInEasing), label = "toggleKnob")
+                                    val track by animateColorAsState(if (on) t.accent else t.panel,
+                                        tween(if (reducedMotion) 0 else 200), label = "toggleTrack")
+                                    Box(Modifier.width(52.dp).height(48.dp)
+                                        .semantics { contentDescription = title }
+                                        .clickable(interactionSource = interaction, indication = null) { set(!on) },
+                                        Alignment.Center) {
+                                        Box(Modifier.width(48.dp).height(28.dp)
+                                            .graphicsLayer { scaleX = 2f - squash; scaleY = squash }
+                                            .clip(RoundedCornerShape(999.dp)).background(track)) {
+                                            Box(Modifier.offset(x = knobX.dp).align(Alignment.CenterStart)
+                                                .size(24.dp).clip(CircleShape)
+                                                .background(if (on) t.onAccent else t.inkSoft))
+                                        }
+                                    }
+                                }
+                            }
+                            Spacer(Modifier.height(16.dp))
+                            SettingToggle("Animations", "Micro-animations and transitions.", animOn) {
+                                animOn = it; prefs.edit().putBoolean("animOn", it).apply() }
+                            SettingToggle("Edge glow", "The soft light around the screen edge.", glowOn) {
+                                glowOn = it; prefs.edit().putBoolean("glowOn", it).apply() }
+                            SettingToggle("Film grain", "Crunchy texture over the background.", grainOn) {
+                                grainOn = it; prefs.edit().putBoolean("grainOn", it).apply() }
+                            SettingToggle("Export alerts", "Notify when an export finishes.", notifOn) {
+                                notifOn = it; prefs.edit().putBoolean("notifOn", it).apply() }
+                            Spacer(Modifier.height(16.dp))
+                            Text("Permissions", color = t.ink, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                            Text("Turning one off opens Android system settings — apps can't switch their own permissions off.",
+                                color = t.inkSoft, fontSize = 13.sp)
+                            Spacer(Modifier.height(12.dp))
+                            @Composable fun PermSetting(icon: ImageVector, title: String, reason: String,
+                                                        granted: Boolean, onAllow: () -> Unit) {
+                                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp))
+                                    .background(t.surface)
+                                    .border(1.dp, t.hairline.copy(alpha = 0.6f), RoundedCornerShape(20.dp))
+                                    .padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    Box(Modifier.size(48.dp).clip(CircleShape).background(t.panel), Alignment.Center) {
+                                        Icon(icon, title, tint = t.accent, modifier = Modifier.size(24.dp))
+                                    }
+                                    Spacer(Modifier.width(12.dp))
+                                    Column(Modifier.weight(1f)) {
+                                        Text(title, color = t.ink, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                                        Text(if (granted) "Allowed. $reason" else "Not allowed. $reason",
+                                            color = t.inkSoft, fontSize = 13.sp)
+                                    }
+                                    if (granted) {
+                                        OutlinedButton(onClick = {
+                                            val i = Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                                Uri.fromParts("package", ctx.packageName, null))
+                                            runCatching { ctx.startActivity(i) }
+                                        }, Modifier.height(48.dp), shape = RoundedCornerShape(16.dp),
+                                            colors = ButtonDefaults.outlinedButtonColors(contentColor = t.accent)) {
+                                            Text("Turn off", fontSize = 13.sp)
+                                        }
+                                    } else {
+                                        Button(onClick = onAllow, Modifier.height(48.dp),
+                                            shape = RoundedCornerShape(16.dp),
+                                            colors = ButtonDefaults.buttonColors(containerColor = t.accent, contentColor = t.onAccent)) {
+                                            Text("Allow", fontWeight = FontWeight.SemiBold)
+                                        }
+                                    }
+                                }
+                                Spacer(Modifier.height(12.dp))
+                            }
+                            PermSetting(Icons.Outlined.PhotoCamera, "Camera",
+                                "For Smart Scan capture.", camGranted) { askPerms(Manifest.permission.CAMERA) }
+                            PermSetting(Icons.Outlined.Notifications, "Notifications",
+                                "For export-done alerts.", notifGranted) {
+                                if (Build.VERSION.SDK_INT >= 33) askPerms(Manifest.permission.POST_NOTIFICATIONS)
+                            }
+                            Spacer(Modifier.height(8.dp))
                             Text("No account needed. Your files stay on this phone.", color = t.inkSoft, fontSize = 14.sp)
-                        }
                     }
                     Spacer(Modifier.height(24.dp))
                 }
