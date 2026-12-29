@@ -92,7 +92,17 @@ import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 import java.io.File
 
 class MainActivity : ComponentActivity() {
-    override fun onCreate(b: Bundle?) { super.onCreate(b); setContent { App() } }
+    override fun onCreate(b: Bundle?) {
+        super.onCreate(b)
+        // Test/deep-link hook: theme + onboarding flag only, nothing sensitive.
+        intent?.let { i ->
+            val e = getSharedPreferences("scanner", Context.MODE_PRIVATE).edit()
+            i.getStringExtra("theme")?.let { e.putString("theme", it) }
+            if (i.hasExtra("onboarded")) e.putBoolean("onboarded", i.getBooleanExtra("onboarded", false))
+            e.apply()
+        }
+        setContent { App() }
+    }
 }
 
 private val mainHandler = Handler(Looper.getMainLooper())

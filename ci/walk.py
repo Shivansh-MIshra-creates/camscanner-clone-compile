@@ -81,10 +81,7 @@ step("theme-carbon",lambda: tap("Appearance",2) and tap("Aubergine",2)); shot("0
 # stored theme + onboarded flag in shared_prefs (debug build, run-as), relaunch.
 def onboarding_theme(enum,name):
     sh("adb","shell","am","force-stop",PKG); time.sleep(1)
-    for old in ("CARBON_LIME","CHARCOAL_AMBER","CABERNET"):
-        sh("adb","shell","run-as",PKG,"sed","-i",f"s/{old}/{enum}/","shared_prefs/scanner.xml")
-    sh("adb","shell","run-as",PKG,"sed","-i",'s/name=\\"onboarded\\" value=\\"true\\"/name=\\"onboarded\\" value=\\"false\\"/',"shared_prefs/scanner.xml")
-    sh("adb","shell","am","start","-W","-n",f"{PKG}/app.scanner.MainActivity"); time.sleep(5)
+    sh("adb","shell","am","start","-W","-n",f"{PKG}/app.scanner.MainActivity","--es","theme",enum,"--ez","onboarded","false"); time.sleep(5)
     shot(f"01-onboarding-{name}")
     ok=has("Get started")
     tap("Get started",3); shot(f"02-home-{name}")
