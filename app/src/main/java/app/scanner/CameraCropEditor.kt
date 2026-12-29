@@ -155,7 +155,7 @@ import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 import java.io.File
 import app.scanner.editor.v2.EditorTokens
-import kotlin.reflect.KMutableProperty0
+import androidx.compose.runtime.MutableState
 
 // Camera / Crop / Editor screens extracted from App (method-size limit).
 // CamScanner 1:1 layout, Sir palettes. State shared via property refs.
@@ -163,32 +163,38 @@ import kotlin.reflect.KMutableProperty0
 fun CameraCropEditor(
     t: EditorTokens, headlineFont: FontFamily, reducedMotion: Boolean,
     ctx: Context,
-    screenProp: KMutableProperty0<String>, toolProp: KMutableProperty0<String>,
-    bmpProp: KMutableProperty0<Bitmap?>, statusProp: KMutableProperty0<String>,
-    ocrTextProp: KMutableProperty0<String>, lastFileProp: KMutableProperty0<File?>,
-    lastPdfProp: KMutableProperty0<File?>, docsTickProp: KMutableProperty0<Int>,
-    filterProp: KMutableProperty0<String>, brightProp: KMutableProperty0<Float>,
-    cropInsetProp: KMutableProperty0<Float>, watermarkProp: KMutableProperty0<String>,
-    drawingProp: KMutableProperty0<Boolean>,
-    strokesProp: KMutableProperty0<List<List<Pair<Float, Float>>>>,
+    screenState: MutableState<String>,
+    toolState: MutableState<String>,
+    bmpState: MutableState<Bitmap?>,
+    statusState: MutableState<String>,
+    ocrTextState: MutableState<String>,
+    lastFileState: MutableState<File?>,
+    lastPdfState: MutableState<File?>,
+    docsTickState: MutableState<Int>,
+    filterState: MutableState<String>,
+    brightState: MutableState<Float>,
+    cropInsetState: MutableState<Float>,
+    watermarkState: MutableState<String>,
+    drawingState: MutableState<Boolean>,
+    strokesState: MutableState<List<List<Pair<Float, Float>>>>,
     camGranted: Boolean, askPerms: (String) -> Unit,
     pickImage: () -> Unit, pickPdf: () -> Unit,
     edited: () -> Bitmap?
 ) {
-    var screen by screenProp
-    var tool by toolProp
-    var bmp by bmpProp
-    var status by statusProp
-    var ocrText by ocrTextProp
-    var lastFile by lastFileProp
-    var lastPdf by lastPdfProp
-    var docsTick by docsTickProp
-    var filter by filterProp
-    var bright by brightProp
-    var cropInset by cropInsetProp
-    var watermark by watermarkProp
-    var drawing by drawingProp
-    var strokes by strokesProp
+    var screen by screenState
+    var tool by toolState
+    var bmp by bmpState
+    var status by statusState
+    var ocrText by ocrTextState
+    var lastFile by lastFileState
+    var lastPdf by lastPdfState
+    var docsTick by docsTickState
+    var filter by filterState
+    var bright by brightState
+    var cropInset by cropInsetState
+    var watermark by watermarkState
+    var drawing by drawingState
+    var strokes by strokesState
 if (screen == "camera") {
     // In-app CameraX camera, CamScanner layout 1:1 (Sir 04:45):
     // X/flash/HD/overflow, full preview, mode strip, All Features

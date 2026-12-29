@@ -306,20 +306,34 @@ fun App() {
             .getOrDefault(EditorThemeId.CARBON_LIME))
     }
     var onboarded by remember { mutableStateOf(prefs.getBoolean("onboarded", false)) }
-    var screen by remember { mutableStateOf("home") }
-    var tool by remember { mutableStateOf("Scan") }
-    var bmp by remember { mutableStateOf<Bitmap?>(null) }
-    var status by remember { mutableStateOf("Scan a page, or bring one in from your files.") }
-    var ocrText by remember { mutableStateOf("") }
-    var lastFile by remember { mutableStateOf<File?>(null) }
-    var lastPdf by remember { mutableStateOf<File?>(null) }
-    var docsTick by remember { mutableIntStateOf(0) }
-    var filter by remember { mutableStateOf("Original") }
-    var bright by remember { mutableFloatStateOf(0f) }
-    var cropInset by remember { mutableFloatStateOf(0f) }
-    var watermark by remember { mutableStateOf("") }
-    var drawing by remember { mutableStateOf(false) }
-    var strokes by remember { mutableStateOf<List<List<Pair<Float, Float>>>>(emptyList()) }
+    val screenState = remember { mutableStateOf("home") }
+    var screen by screenState
+    val toolState = remember { mutableStateOf("Scan") }
+    var tool by toolState
+    val bmpState = remember { mutableStateOf<Bitmap?>(null) }
+    var bmp by bmpState
+    val statusState = remember { mutableStateOf("Scan a page, or bring one in from your files.") }
+    var status by statusState
+    val ocrTextState = remember { mutableStateOf("") }
+    var ocrText by ocrTextState
+    val lastFileState = remember { mutableStateOf<File?>(null) }
+    var lastFile by lastFileState
+    val lastPdfState = remember { mutableStateOf<File?>(null) }
+    var lastPdf by lastPdfState
+    val docsTickState = remember { mutableIntStateOf(0) }
+    var docsTick by docsTickState
+    val filterState = remember { mutableStateOf("Original") }
+    var filter by filterState
+    val brightState = remember { mutableFloatStateOf(0f) }
+    var bright by brightState
+    val cropInsetState = remember { mutableFloatStateOf(0f) }
+    var cropInset by cropInsetState
+    val watermarkState = remember { mutableStateOf("") }
+    var watermark by watermarkState
+    val drawingState = remember { mutableStateOf(false) }
+    var drawing by drawingState
+    val strokesState = remember { mutableStateOf<List<List<Pair<Float, Float>>>>(emptyList()) }
+    var strokes by strokesState
     var previewSize by remember { mutableStateOf(IntSize.Zero) }
 
     fun finishOnboarding() {
@@ -504,9 +518,9 @@ fun App() {
         }
         if (onboarded && (screen == "camera" || screen == "crop" || screen == "editor")) {
             CameraCropEditor(t, headlineFont, reducedMotion, ctx,
-                ::screen, ::tool, ::bmp, ::status, ::ocrText, ::lastFile, ::lastPdf,
-                ::docsTick, ::filter, ::bright, ::cropInset, ::watermark, ::drawing,
-                ::strokes, camGranted, { askPerms(it) },
+                screenState, toolState, bmpState, statusState, ocrTextState, lastFileState, lastPdfState,
+                docsTickState, filterState, brightState, cropInsetState, watermarkState, drawingState,
+                strokesState, camGranted, { askPerms(it) },
                 { pickImage.launch("image/*") }, { pickPdf.launch("application/pdf") },
                 { edited() })
         }
