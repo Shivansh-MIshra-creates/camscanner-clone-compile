@@ -41,6 +41,21 @@ def tap(text,wait=2):
     if not p: return False
     sh("adb","shell","input","tap",str(p[0]),str(p[1])); time.sleep(wait); return True
 def has(text): return find(text) is not None
+def onboarding_flow(tag):
+    # welcome -> permissions page -> Allow all -> system dialogs -> Continue
+    if not tap("Get started",3): return False
+    shot(f"01b-permissions-{tag}")
+    ok = has("Allow all") and has("Camera") and has("Notifications")
+    if tap("Allow all",3):
+        shot(f"01c-permission-dialog-{tag}")
+        for btn in ["While using the app","Allow","Only this time"]:
+            if tap(btn,2): break
+        time.sleep(1)
+        for btn in ["Allow","While using the app"]:
+            if tap(btn,2): break
+    shot(f"01d-permissions-granted-{tag}")
+    tap("Continue",3)
+    return ok and has("Smart Scan")
 def swipe_up(): sh("adb","shell","input","swipe","540","1800","540","700","400"); time.sleep(1)
 # sample document PNG (stdlib only): white page, dark text bars
 def sample_png(path):
@@ -90,7 +105,7 @@ step("launch",launch)
 shot("01-onboarding")
 open(f"{OUT}/logcat.txt","w").write(sh("adb","logcat","-d","-t","300").stdout)
 step("onboarding-visible",lambda: has("Get started"))
-step("onboarding-skip-or-start",lambda: tap("Get started",3))
+step("onboarding-permissions-flow",lambda: onboarding_flow("first"))
 shot("02-home")
 step("home-clean",lambda: has("Smart Scan") and has("Import Images") and has("Tools"))
 step("theme-switch",lambda: tap("Appearance",2) and tap("Mocha",2))
@@ -104,8 +119,8 @@ def onboarding_theme(enum,name):
     sh("adb","shell","am","start","-W","-n",f"{PKG}/app.scanner.MainActivity","--es","theme",enum,"--ez","onboarded","false"); time.sleep(5)
     shot(f"01-onboarding-{name}")
     ok=has("Get started")
-    tap("Get started",3); shot(f"02-home-{name}")
-    return ok and has("Smart Scan")
+    ok2=onboarding_flow(name); shot(f"02-home-{name}")
+    return ok and ok2
 for enum,name in [("CARBON_LIME","aubergine"),("CHARCOAL_AMBER","mocha"),("CABERNET","charcoal")]:
     step(f"onboarding-home-{name}",lambda e=enum,n=name: onboarding_theme(e,n))
 step("tools-tab",lambda: tap("Tools",2) and has("Excel")); shot("03d-tools")

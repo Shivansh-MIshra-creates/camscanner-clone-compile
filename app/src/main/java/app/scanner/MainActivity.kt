@@ -4,7 +4,15 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
 import android.net.Uri
+import android.Manifest
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Bundle
+import androidx.core.app.NotificationCompat
+import androidx.core.app.NotificationManagerCompat
+import androidx.core.content.ContextCompat
 import android.os.Handler
 import android.os.Looper
 import androidx.activity.ComponentActivity
@@ -156,6 +164,24 @@ class MainActivity : ComponentActivity() {
         }
         enableEdgeToEdge()
         setContent { App() }
+    }
+}
+
+/** Export-done alert (the real feature behind POST_NOTIFICATIONS). */
+private fun notifyDone(ctx: Context, text: String) {
+    if (Build.VERSION.SDK_INT >= 33 &&
+        ContextCompat.checkSelfPermission(ctx, Manifest.permission.POST_NOTIFICATIONS)
+            != PackageManager.PERMISSION_GRANTED) return
+    val nm = ctx.getSystemService(NotificationManager::class.java) ?: return
+    nm.createNotificationChannel(NotificationChannel(
+        "exports", "Exports", NotificationManager.IMPORTANCE_DEFAULT))
+    runCatching {
+        NotificationManagerCompat.from(ctx).notify(1001,
+            NotificationCompat.Builder(ctx, "exports")
+                .setSmallIcon(android.R.drawable.stat_sys_download_done)
+                .setContentTitle("Scanner")
+                .setContentText(text)
+                .setAutoCancel(true).build())
     }
 }
 
@@ -312,6 +338,18 @@ fun App() {
             "PDF imported: ${f.name} (${f.length()} bytes). Use PDF to Image / Split / Merge."
         }) { status = it }
     }
+    var onboardStep by remember { mutableIntStateOf(0) }
+    var camGranted by remember { mutableStateOf(
+        ContextCompat.checkSelfPermission(ctx, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) }
+    var notifGranted by remember { mutableStateOf(
+        Build.VERSION.SDK_INT < 33 ||
+        ContextCompat.checkSelfPermission(ctx, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) }
+    val permLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()) { res ->
+        res[Manifest.permission.CAMERA]?.let { camGranted = it }
+        res[Manifest.permission.POST_NOTIFICATIONS]?.let { notifGranted = it }
+    }
+    fun askPerms(vararg perms: String) { permLauncher.launch(arrayOf(*perms)) }
     val camera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicturePreview()) { b ->
         if (b != null) { bmp = Core.scaleDown(b, 2400); status = "Captured ${bmp!!.width}x${bmp!!.height}"; screen = "editor" }
     }
@@ -319,6 +357,9 @@ fun App() {
     EditorTheme(themeId) {
         val t = theme()
         val reducedMotion = LocalReducedMotion.current
+        LaunchedEffect(status) {
+            if (status.contains("saved", true) && onboarded) notifyDone(ctx, status)
+        }
         // Motion budget: 100-200ms micro, 200-350ms transitions, onboarding
         // delight <=600ms; max 2-3 elements moving; reduced = instant.
         val screenEnter = remember { Animatable(0f) }
@@ -456,8 +497,88 @@ fun App() {
         }
         Column(Modifier.fillMaxSize().statusBarsPadding().padding(horizontal = 16.dp)
             .graphicsLayer { alpha = screenEnter.value; translationY = (1f - screenEnter.value) * 28f }) {
+            if (!onboarded && onboardStep == 1) {
+                // Permissions step (Sir 04:43): every permission the app
+                // needs, asked once here, each wired to a real feature.
+                Spacer(Modifier.height(48.dp))
+                Text("Permissions", color = t.ink, fontSize = 42.sp, fontWeight = FontWeight.Bold, fontFamily = headlineFont)
+                Spacer(Modifier.height(8.dp))
+                Text("Two permissions, asked once. Nothing else, and your files still stay on this phone.",
+                    color = t.inkSoft, fontSize = 16.sp)
+                Spacer(Modifier.height(24.dp))
+                @Composable fun PermRow(index: Int, icon: ImageVector, title: String, reason: String,
+                                         granted: Boolean, onAllow: (() -> Unit)?) {
+                    val enter = remember(title) { Animatable(if (reducedMotion) 1f else 0f) }
+                    LaunchedEffect(title) {
+                        if (!reducedMotion) {
+                            kotlinx.coroutines.delay((index * 70).toLong())
+                            enter.animateTo(1f, tween(240, easing = FastOutSlowInEasing))
+                        }
+                    }
+                    Row(Modifier.fillMaxWidth()
+                        .graphicsLayer { alpha = enter.value; translationY = (1f - enter.value) * 18f }
+                        .clip(RoundedCornerShape(20.dp)).background(t.surface)
+                        .border(1.dp, t.hairline.copy(alpha = 0.6f), RoundedCornerShape(20.dp))
+                        .padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.size(48.dp).clip(CircleShape).background(t.panel), Alignment.Center) {
+                            Icon(icon, title, tint = t.accent, modifier = Modifier.size(24.dp))
+                        }
+                        Spacer(Modifier.width(12.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(title, color = t.ink, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                            Text(if (granted) "Allowed. You can change this anytime in Settings."
+                                 else reason, color = t.inkSoft, fontSize = 13.sp)
+                        }
+                        if (granted) CheckmarkDraw(t.accent, "Allowed", 22.dp)
+                        else if (onAllow != null) {
+                            Button(onClick = onAllow, Modifier.height(48.dp),
+                                shape = RoundedCornerShape(16.dp),
+                                colors = ButtonDefaults.buttonColors(containerColor = t.accent, contentColor = t.onAccent)) {
+                                Text("Allow", fontWeight = FontWeight.SemiBold)
+                            }
+                        }
+                    }
+                    Spacer(Modifier.height(12.dp))
+                }
+                PermRow(0, Icons.Outlined.PhotoCamera, "Camera",
+                    "For Smart Scan, so you can capture pages without leaving the app.",
+                    camGranted) { askPerms(Manifest.permission.CAMERA) }
+                PermRow(1, Icons.Outlined.Notifications, "Notifications",
+                    "A quiet alert when a PDF, Excel or slides export finishes.",
+                    notifGranted) {
+                    if (Build.VERSION.SDK_INT >= 33) askPerms(Manifest.permission.POST_NOTIFICATIONS)
+                    else notifGranted = true
+                }
+                PermRow(2, Icons.Outlined.Image, "Photos",
+                    "No permission needed. Android's photo picker only shares the image you pick.",
+                    true, null)
+                Spacer(Modifier.weight(1f))
+                if (!camGranted || !notifGranted) {
+                    Button(onClick = {
+                        val want = mutableListOf<String>()
+                        if (!camGranted) want += Manifest.permission.CAMERA
+                        if (!notifGranted && Build.VERSION.SDK_INT >= 33) want += Manifest.permission.POST_NOTIFICATIONS
+                        if (want.isNotEmpty()) permLauncher.launch(want.toTypedArray())
+                    }, Modifier.fillMaxWidth().height(56.dp), shape = RoundedCornerShape(20.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = t.accent, contentColor = t.onAccent)) {
+                        Text("Allow all", fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                    }
+                    Spacer(Modifier.height(8.dp))
+                }
+                Button(onClick = { finishOnboarding() },
+                    Modifier.fillMaxWidth().height(56.dp), shape = RoundedCornerShape(20.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = if (camGranted && notifGranted) t.accent else t.panel,
+                        contentColor = if (camGranted && notifGranted) t.onAccent else t.ink)) {
+                    Text("Continue", fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                }
+                TextButton(onClick = { finishOnboarding() }, Modifier.fillMaxWidth()) {
+                    Text("Skip for now — change later in Settings > Apps > Scanner > Permissions",
+                        color = t.inkSoft, fontSize = 12.sp, textAlign = TextAlign.Center)
+                }
+                return@Column
+            }
             if (!onboarded) {
-                // Smooth onboarding: one screen, no permissions, skip = start.
                 Spacer(Modifier.height(48.dp))
                 Image(painterResource(when (themeId) { EditorThemeId.CARBON_LIME -> R.drawable.logo_aubergine; EditorThemeId.CHARCOAL_AMBER -> R.drawable.logo_mocha; EditorThemeId.CABERNET -> R.drawable.logo_charcoal }), "Scanner logo", modifier = Modifier.size(104.dp))
                 Spacer(Modifier.height(24.dp))
@@ -479,7 +600,7 @@ fun App() {
                 Box(Modifier.fillMaxWidth(), Alignment.Center) {
                     val startInteraction = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
                     val startPressed by startInteraction.collectIsPressedAsState()
-                    Button(onClick = { finishOnboarding() },
+                    Button(onClick = { onboardStep = 1 },
                         Modifier.fillMaxWidth().height(56.dp).pressScale(startInteraction),
                         interactionSource = startInteraction,
                         shape = RoundedCornerShape(20.dp), colors = ButtonDefaults.buttonColors(containerColor = t.accent, contentColor = t.onAccent)) {

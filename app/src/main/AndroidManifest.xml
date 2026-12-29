@@ -1,6 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
- <!-- No permissions: camera/import are delegated to system pickers. -->
+ <!-- Permissions (Sir 04:43 onboarding): CAMERA = Smart Scan capture;
+      POST_NOTIFICATIONS = export-done alerts. Photo import uses the
+      system picker, so no media/storage permission is asked. -->
+ <uses-permission android:name="android.permission.CAMERA"/>
+ <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+ <uses-feature android:name="android.hardware.camera" android:required="false"/>
  <application android:label="Scanner" android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher_round" android:allowBackup="false"
   android:fullBackupContent="false" android:dataExtractionRules="@xml/data_extraction_rules"
   android:usesCleartextTraffic="false" android:networkSecurityConfig="@xml/network_security_config"
