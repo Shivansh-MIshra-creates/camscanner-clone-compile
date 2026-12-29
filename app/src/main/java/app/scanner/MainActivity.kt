@@ -31,6 +31,15 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.unit.IntOffset as PxOffset
+import androidx.compose.ui.unit.IntSize as PxSize
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.ui.semantics.contentDescription
@@ -141,6 +150,7 @@ class MainActivity : ComponentActivity() {
             if (i.hasExtra("onboarded")) e.putBoolean("onboarded", i.getBooleanExtra("onboarded", false))
             e.apply()
         }
+        enableEdgeToEdge()
         setContent { App() }
     }
 }
@@ -169,25 +179,63 @@ private fun shareFile(ctx: Context, f: File) {
 }
 
 
-/** Very small click particles (Sir): 8 green/accent dots, 350ms, no white. */
+
+/** Soft luminous edge glow (reel type, not flat border): layered inset
+ *  strokes + two travelling glow pools around the perimeter, breathing.
+ *  No particles, no grain. Reduced motion = static soft edge. */
 @Composable
-private fun ParticleBurst(burst: Int, color: Color, reduced: Boolean) {
-    if (reduced || burst == 0) return
-    val progress = remember { Animatable(1f) }
-    LaunchedEffect(burst) {
-        progress.snapTo(0f)
-        progress.animateTo(1f, tween(350, easing = FastOutSlowInEasing))
+private fun EdgeGlow(primary: Color, secondary: Color, strength: Float, reduced: Boolean) {
+    val phase = if (reduced) 0.18f else {
+        val tr = rememberInfiniteTransition(label = "edgeGlowTravel")
+        val v by tr.animateFloat(0f, 1f,
+            infiniteRepeatable(tween(4200, easing = LinearEasing), RepeatMode.Restart),
+            label = "edgeGlowPhase")
+        v
     }
-    if (progress.value >= 1f) return
-    Canvas(Modifier.size(84.dp)) {
-        val c = Offset(size.width / 2f, size.height / 2f)
-        repeat(8) { i ->
-            val a = (i / 8f) * 6.28318f + 0.39f
-            val r = progress.value * 34.dp.toPx()
-            drawCircle(
-                color = color.copy(alpha = (1f - progress.value) * 0.85f),
-                radius = (2.4f - progress.value * 1.1f).dp.toPx(),
-                center = Offset(c.x + cos(a) * r, c.y + sin(a) * r))
+    val breath = if (reduced) 0.8f else {
+        val tr = rememberInfiniteTransition(label = "edgeGlowBreath")
+        val v by tr.animateFloat(0.62f, 1f,
+            infiniteRepeatable(tween(2100, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+            label = "edgeGlowBreathAlpha")
+        v
+    }
+    Canvas(Modifier.fillMaxSize()) {
+        val w = size.width; val h = size.height
+        // Layered soft inset strokes: wide+faint outside, narrow+bright core.
+        val layers = listOf(
+            26.dp.toPx() to 0.05f, 18.dp.toPx() to 0.08f, 12.dp.toPx() to 0.12f,
+            7.dp.toPx() to 0.18f, 3.5.dp.toPx() to 0.30f, 1.4.dp.toPx() to 0.55f)
+        layers.forEachIndexed { i, (inset, a) ->
+            val col = if (i % 2 == 0) primary else secondary
+            drawRoundRect(
+                brush = Brush.sweepGradient(
+                    colors = listOf(col.copy(alpha = a * strength * breath),
+                        secondary.copy(alpha = a * 0.35f * strength),
+                        primary.copy(alpha = a * strength * breath),
+                        col.copy(alpha = a * 0.25f * strength),
+                        col.copy(alpha = a * strength * breath)),
+                    center = Offset(w / 2f, h / 2f)),
+                topLeft = Offset(inset / 2f, inset / 2f),
+                size = Size(w - inset, h - inset),
+                cornerRadius = CornerRadius(28.dp.toPx(), 28.dp.toPx()),
+                style = Stroke(width = inset.coerceAtMost(10.dp.toPx())))
+        }
+        // Travelling luminous pools along the perimeter (opposite pair).
+        fun perimeterPoint(t: Float): Offset {
+            val per = 2f * (w + h); var d = ((t % 1f) + 1f) % 1f * per
+            return when {
+                d < w -> Offset(d, 0f)
+                d < w + h -> Offset(w, d - w)
+                d < 2f * w + h -> Offset(w - (d - w - h), h)
+                else -> Offset(0f, h - (d - 2f * w - h))
+            }
+        }
+        listOf(phase to primary, phase + 0.5f to secondary).forEach { (t, col) ->
+            val c = perimeterPoint(t)
+            drawRect(Brush.radialGradient(
+                colors = listOf(col.copy(alpha = 0.34f * strength * breath),
+                    col.copy(alpha = 0.12f * strength), Color.Transparent),
+                center = c, radius = w * 0.42f))
         }
     }
 }
@@ -264,81 +312,84 @@ fun App() {
         }
         val headlineFont = FontFamily(Font(R.font.oswald_bold, FontWeight.Bold))
         Box(Modifier.fillMaxSize()) {
-        // Sir: gradient background (not solid) + grain + glow, all 3 themes.
-        // Each theme mixes ALL THREE of its palette colours into the
-        // background gradient + glows (blended dark enough for text contrast):
-        //  Aubergine: Ice Silver #DDE3E8 + Deep Aubergine #3A0F34 + Marigold #EAAA00
-        //  Mocha:     Mocha #5B4632 + Champagne #F4D9A0 + Burnt Amber #C8792C
-        //  Charcoal:  Charcoal #171717 + Forest #06110C + Crimson #A31C1B
-        // Subtle, never overpowering; behind content, intercepts no touches.
         fun mix(a: Color, b: Color, f: Float) = androidx.compose.ui.graphics.lerp(a, b, f)
         val (palA, palB, palC) = when (themeId) {
             EditorThemeId.CARBON_LIME -> Triple(Color(0xFF3A0F34), Color(0xFFEAAA00), Color(0xFFDDE3E8))
             EditorThemeId.CHARCOAL_AMBER -> Triple(Color(0xFF5B4632), Color(0xFFC8792C), Color(0xFFF4D9A0))
             EditorThemeId.CABERNET -> Triple(Color(0xFF171717), Color(0xFFA31C1B), Color(0xFF06110C))
         }
-        // Sir (30 Dec): Mocha white instead of black — white/champagne/amber
-        // gradient (all 3 palette colours mixed into white), grain + glow kept.
         val isMocha = themeId == EditorThemeId.CHARCOAL_AMBER
+        // Clean colour grading (Sir 04:35/04:36): near-solid professional base,
+        // gradient ONLY as controlled glow pools. No muddy wash, no grain,
+        // no particles/speckles anywhere in the background.
+        val baseTop = when (themeId) {
+            EditorThemeId.CARBON_LIME -> Color(0xFF220A20)
+            EditorThemeId.CHARCOAL_AMBER -> Color(0xFFFFFFFF)
+            EditorThemeId.CABERNET -> Color(0xFF101211)
+        }
+        val baseBottom = when (themeId) {
+            EditorThemeId.CARBON_LIME -> Color(0xFF150714)
+            EditorThemeId.CHARCOAL_AMBER -> Color(0xFFFFF8EC)
+            EditorThemeId.CABERNET -> Color(0xFF0A0C0B)
+        }
         val view = LocalView.current
         SideEffect {
             val window = (view.context as? Activity)?.window ?: return@SideEffect
-            window.statusBarColor = if (isMocha) Color.White.toArgb() else Color.Black.toArgb()
-            window.navigationBarColor = if (isMocha) Color.White.toArgb() else Color.Black.toArgb()
+            // True edge-to-edge: transparent system bars, app background shows
+            // through; insets (status/navigation padding) keep content clear.
+            window.statusBarColor = Color.Transparent.toArgb()
+            window.navigationBarColor = Color.Transparent.toArgb()
             WindowCompat.getInsetsController(window, view).apply {
                 isAppearanceLightStatusBars = isMocha
                 isAppearanceLightNavigationBars = isMocha
             }
         }
-        val bgStops = if (isMocha) arrayOf(
-            0.00f to Color.White,
-            0.30f to mix(palC, Color.White, 0.28f),
-            0.58f to mix(mix(palB, Color.White, 0.48f), palC, 0.30f),
-            0.82f to mix(palA, Color.White, 0.66f),
-            1.00f to mix(palC, Color.White, 0.36f))
-        else arrayOf(
-            0.00f to mix(palA, Color.Black, 0.62f),
-            0.36f to mix(palA, Color.Black, 0.22f),
-            0.64f to mix(mix(palA, Color.Black, 0.18f), palB, 0.30f),
-            0.86f to mix(palA, palC, when (themeId) {
-                EditorThemeId.CABERNET -> 0.55f
-                else -> 0.16f }),
-            1.00f to mix(palA, Color.Black, 0.48f))
-        val grain = remember {
-            var seed = 0x2F6E2B1L
+        // Telegram Cloud Drive UI v3 background type (Sir 04:37), recoloured
+        // with Sir palettes: solid deep base + 3 large radial glow pools
+        // (accent 20% top-left, brand 22% bottom-right, deep 28% top-right)
+        // + subtle film grain overlay 5% (fractal noise tile, NOT speckles).
+        val grainTile = remember {
+            val n = 160
+            var seed = 0x51AB3L
             fun rnd(): Float { seed = seed * 6364136223846793005L + 1442695040888963407L
                 return ((seed ushr 33) and 0xFFFFFF) / 16777216f }
-            List(3400) { Triple(rnd(), rnd(), rnd()) }
+            // Seamless value-noise octaves (fractalNoise-like), tileable.
+            val octaves = listOf(4 to 0.55f, 8 to 0.28f, 16 to 0.17f).map { (cells, amp) ->
+                Triple(cells, amp, FloatArray(cells * cells) { rnd() })
+            }
+            val px = IntArray(n * n)
+            for (y in 0 until n) for (x in 0 until n) {
+                var v = 0f
+                for ((cells, amp, grid) in octaves) {
+                    val fx = x.toFloat() / n * cells; val fy = y.toFloat() / n * cells
+                    val x0 = fx.toInt() % cells; val y0 = fy.toInt() % cells
+                    val x1 = (x0 + 1) % cells; val y1 = (y0 + 1) % cells
+                    var tx = fx - fx.toInt(); var ty = fy - fy.toInt()
+                    tx = tx * tx * (3 - 2 * tx); ty = ty * ty * (3 - 2 * ty)
+                    val top = grid[y0 * cells + x0] * (1 - tx) + grid[y0 * cells + x1] * tx
+                    val bot = grid[y1 * cells + x0] * (1 - tx) + grid[y1 * cells + x1] * tx
+                    v += amp * (top * (1 - ty) + bot * ty)
+                }
+                val g = (v.coerceIn(0f, 1f) * 255).toInt()
+                px[y * n + x] = android.graphics.Color.rgb(g, g, g)
+            }
+            Bitmap.createBitmap(px, n, n, Bitmap.Config.ARGB_8888).asImageBitmap()
         }
         Canvas(Modifier.fillMaxSize()) {
-            drawRect(Brush.linearGradient(
-                colorStops = bgStops,
-                start = Offset(0f, 0f), end = Offset(size.width, size.height)))
-            // Glow 1: palette colour B (Marigold / Burnt Amber / Crimson)
+            drawRect(Brush.verticalGradient(listOf(baseTop, baseBottom)))
             drawRect(Brush.radialGradient(
-                colors = listOf(palB.copy(alpha = if (isMocha) 0.38f else 0.34f), Color.Transparent),
-                center = Offset(size.width * 0.88f, size.height * 0.06f),
-                radius = size.width * 0.95f))
-            // Glow 2: palette colour C (Ice Silver / Champagne / Forest)
+                colors = listOf(palB.copy(alpha = if (isMocha) 0.14f else 0.20f), Color.Transparent),
+                center = Offset(size.width * 0.12f, size.height * -0.06f),
+                radius = size.width * 0.72f))
             drawRect(Brush.radialGradient(
-                colors = listOf(palC.copy(alpha = when { isMocha -> 0.50f; themeId == EditorThemeId.CABERNET -> 0.42f; else -> 0.18f }), Color.Transparent),
-                center = Offset(size.width * 0.05f, size.height * 0.96f),
-                radius = size.width * 0.85f))
+                colors = listOf(mix(palB, palC, 0.35f).copy(alpha = if (isMocha) 0.18f else 0.22f), Color.Transparent),
+                center = Offset(size.width * 0.96f, size.height * 1.08f),
+                radius = size.width * 0.88f))
             drawRect(Brush.radialGradient(
-                colors = listOf(palB.copy(alpha = if (isMocha) 0.22f else 0.16f), Color.Transparent),
-                center = Offset(size.width * 0.15f, size.height * 0.30f),
-                radius = size.width * 0.70f))
-            grain.forEachIndexed { i, (gx, gy, gr) ->
-                drawCircle(
-                    // Sir: green grain texture, no white particles/dots.
-                    color = if (i % 3 == 0) Color(0xFF6FAE22).copy(alpha = (if (isMocha) 0.10f else 0.07f) + gr * 0.09f)
-                            else Color(0xFF9BD93B).copy(alpha = (if (isMocha) 0.08f else 0.06f) + gr * 0.08f),
-                    radius = 0.9f + gr * 1.5f,
-                    center = Offset(gx * size.width, gy * size.height))
-            }
+                colors = listOf((if (isMocha) palC else palA).copy(alpha = if (isMocha) 0.34f else 0.28f), Color.Transparent),
+                center = Offset(size.width * 0.78f, size.height * 0.08f),
+                radius = size.width * 0.55f))
         }
-        // Theme wipe (similar type to reel dark-wipe, not copied): soft circle
-        // grows from the appearance button while token colours crossfade.
         if (themeWipe.value < 1f) {
             Canvas(Modifier.fillMaxSize()) {
                 val maxR = kotlin.math.hypot(size.width, size.height)
@@ -347,50 +398,59 @@ fun App() {
                     radius = maxR * themeWipe.value,
                     center = Offset(size.width - 36.dp.toPx(), 84.dp.toPx()))
                 drawCircle(
-                    color = Color(0xFFB7E332).copy(alpha = 0.10f * (1f - themeWipe.value)),
+                    color = t.accent.copy(alpha = 0.10f * (1f - themeWipe.value)),
                     radius = maxR * themeWipe.value * 0.72f,
                     center = Offset(size.width - 36.dp.toPx(), 84.dp.toPx()))
             }
         }
-        if (!onboarded) {
-            val edgePulse = if (reducedMotion) 0.75f else {
-                val tr = rememberInfiniteTransition(label = "edgeGlow")
-                val v by tr.animateFloat(0.45f, 0.95f,
-                    infiniteRepeatable(tween(1500, easing = FastOutSlowInEasing), RepeatMode.Reverse),
-                    label = "edgeGlowAlpha")
-                v
+        // Edge glow: strong on onboarding, subtle on home. Drawn over the
+        // background, under content column below? No: luminous edge sits
+        // above everything at the very perimeter, intercepts no touches.
+        EdgeGlow(primary = if (isMocha) palB else t.accent, secondary = palC, strength = if (!onboarded) 1f else 0.42f, reduced = reducedMotion)
+        Canvas(Modifier.fillMaxSize()) {
+            val tile = 160.dp.toPx().toInt()
+            var ty = 0
+            while (ty < size.height) {
+                var tx = 0
+                while (tx < size.width) {
+                    drawImage(grainTile, dstOffset = PxOffset(tx, ty),
+                        dstSize = PxSize(tile, tile), alpha = 0.05f, blendMode = BlendMode.Overlay)
+                    tx += tile
+                }
+                ty += tile
             }
-            Box(Modifier.fillMaxSize().graphicsLayer { alpha = edgePulse }.border(3.dp, Brush.linearGradient(
-                if (isMocha) listOf(Color.White, palB.copy(alpha = 0.75f), palC.copy(alpha = 0.85f), Color.White)
-                else listOf(palB.copy(alpha = 0.65f), palC.copy(alpha = 0.35f), palB.copy(alpha = 0.45f))),
-                androidx.compose.ui.graphics.RectangleShape))
         }
         Column(Modifier.fillMaxSize().statusBarsPadding().padding(horizontal = 16.dp)
             .graphicsLayer { alpha = screenEnter.value; translationY = (1f - screenEnter.value) * 28f }) {
             if (!onboarded) {
                 // Smooth onboarding: one screen, no permissions, skip = start.
                 Spacer(Modifier.height(48.dp))
-                Box(Modifier.size(112.dp).clip(CircleShape).background(if (isMocha) Color.White.copy(alpha = 0.82f) else t.accent.copy(alpha = 0.18f)).border(1.dp, if (isMocha) Color.White else Color.Transparent, CircleShape), Alignment.Center) { Image(painterResource(R.drawable.logo), "Scanner logo", modifier = Modifier.size(88.dp)) }
+                Box(Modifier.size(112.dp).clip(CircleShape).background(when (themeId) { EditorThemeId.CARBON_LIME -> Color(0xFF3A0F34); EditorThemeId.CHARCOAL_AMBER -> Color(0xFF5B4632); EditorThemeId.CABERNET -> Color(0xFF171717) }).border(1.dp, t.accent.copy(alpha = 0.55f), CircleShape), Alignment.Center) { Image(painterResource(R.drawable.logo), "Scanner logo", modifier = Modifier.size(88.dp)) }
                 Spacer(Modifier.height(24.dp))
                 Text("Scanner", color = t.ink, fontSize = 42.sp, fontWeight = FontWeight.Bold, fontFamily = headlineFont)
                 Spacer(Modifier.height(8.dp))
                 Text("Scan a page, tidy it up, save it as a PDF. It all stays on your phone. No account, nothing sent anywhere.",
                     color = t.inkSoft, fontSize = 16.sp)
                 Spacer(Modifier.height(24.dp))
-                Text("Scan  ·  Crop  ·  PDF", color = t.accent, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf("Scan", "Crop", "PDF", "OCR").forEach { chip ->
+                        Box(Modifier.clip(RoundedCornerShape(999.dp)).background(t.panel)
+                            .border(1.dp, t.hairline, RoundedCornerShape(999.dp))
+                            .padding(horizontal = 14.dp, vertical = 7.dp)) {
+                            Text(chip, color = t.ink, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
                 Spacer(Modifier.weight(1f))
                 Box(Modifier.fillMaxWidth(), Alignment.Center) {
                     val startInteraction = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
                     val startPressed by startInteraction.collectIsPressedAsState()
-                    var startBurst by remember { mutableIntStateOf(0) }
-                    LaunchedEffect(startPressed) { if (startPressed) startBurst++ }
                     Button(onClick = { finishOnboarding() },
                         Modifier.fillMaxWidth().height(56.dp).pressScale(startInteraction),
                         interactionSource = startInteraction,
                         shape = RoundedCornerShape(20.dp), colors = ButtonDefaults.buttonColors(containerColor = t.accent, contentColor = t.onAccent)) {
                         Text("Get started", fontSize = 17.sp, fontWeight = FontWeight.Bold)
                     }
-                    ParticleBurst(startBurst, Color(0xFF7FBF2A), reducedMotion)
                 }
                 TextButton(onClick = { finishOnboarding() }, Modifier.fillMaxWidth()) {
                     Text("Skip", color = t.inkSoft)
@@ -651,16 +711,28 @@ fun App() {
                 "Widgets" -> Icons.Outlined.Widgets
                 else -> Icons.Outlined.Description
             }
-            fun toolColor(name: String): Color = when (name) {
-                "Smart Scan", "Scan", "Extract Text", "QR Code" -> Color(0xFFB7E332)
-                "PDF Tools", "Merge PDF", "Split PDF", "Import PDF", "Lock PDF" -> Color(0xFFFF7A59)
-                "Import Images", "Import", "Long Image", "ID Photo" -> Color(0xFF5EA8FF)
-                "Import Files", "Book", "Slides", "PPT" -> Color(0xFFFFB020)
-                "ID Cards", "Sign", "Stamp" -> Color(0xFF2FD4C4)
-                "Excel" -> Color(0xFF4ADE80)
-                "Watermark", "Erase", "Restore", "Whiteboard" -> Color(0xFFC8A97E)
-                "Formula", "Translate", "Widgets", "All Tools" -> Color(0xFFB79CFF)
-                else -> Color(0xFFB7E332)
+            // Theme-only icon tints: 3 pastel families derived from THIS
+            // theme's palette. No rainbow, no random hues (Sir 04:35).
+            fun toolTint(name: String): Pair<Color, Color> {
+                val group = when (name) {
+                    "Smart Scan", "Scan", "Extract Text", "QR Code", "ID Cards", "Sign", "Stamp" -> 0
+                    "PDF Tools", "Merge PDF", "Split PDF", "Import PDF", "Lock PDF", "Excel", "PPT", "Slides", "Book" -> 1
+                    else -> 2
+                }
+                return when (themeId) {
+                    EditorThemeId.CARBON_LIME -> listOf(
+                        Color(0xFF3D1E38) to Color(0xFFEAAA00),
+                        Color(0xFF34203E) to Color(0xFFDDE3E8),
+                        Color(0xFF2E1730) to Color(0xFFD8B4D0))[group]
+                    EditorThemeId.CHARCOAL_AMBER -> listOf(
+                        Color(0xFFFBEED3) to Color(0xFF9A5A1E),
+                        Color(0xFFF6E3C2) to Color(0xFF7A4A16),
+                        Color(0xFFF1E7D8) to Color(0xFF5B4632))[group]
+                    EditorThemeId.CABERNET -> listOf(
+                        Color(0xFF2A1D1D) to Color(0xFFFF7A72),
+                        Color(0xFF1E2A24) to Color(0xFF9FD8B4),
+                        Color(0xFF232627) to Color(0xFFDDE3E8))[group]
+                }
             }
             @Composable fun Quick(label: String, index: Int = 0, onClick: () -> Unit) {
                 val interaction = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
@@ -684,15 +756,15 @@ fun App() {
                         .clickable(interactionSource = interaction, indication = null) { onClick() }
                         .padding(vertical = 4.dp)) {
                     Box(Modifier.size(52.dp), Alignment.Center) {
+                        val (tintBg, tintFg) = toolTint(label)
                         Box(Modifier.size(52.dp).graphicsLayer { scaleX = 2f - squash; scaleY = squash }.clip(CircleShape)
-                            .background(if (isMocha) Color.White.copy(alpha = 0.92f) else toolColor(label).copy(alpha = 0.30f))
-                            .border(1.dp, if (isMocha) toolColor(label).copy(alpha = 0.65f) else Color.Transparent, CircleShape), Alignment.Center) {
-                            Icon(toolIcon(label), label, tint = if (isMocha) mix(toolColor(label), t.ink, 0.42f) else Color.White, modifier = Modifier.size(24.dp))
+                            .background(tintBg)
+                            .border(1.dp, t.hairline.copy(alpha = 0.55f), CircleShape), Alignment.Center) {
+                            Icon(toolIcon(label), label, tint = tintFg, modifier = Modifier.size(24.dp))
                         }
-                        ParticleBurst(burst, Color(0xFF7FBF2A), reducedMotion)
                     }
                     Spacer(Modifier.height(6.dp))
-                    Text(label, color = t.ink, fontSize = 11.sp, textAlign = TextAlign.Center, maxLines = 1)
+                    Text(label, color = t.ink, fontSize = 12.sp, textAlign = TextAlign.Center, maxLines = 1)
                 }
             }
 
@@ -726,7 +798,7 @@ fun App() {
                     Row(Modifier.fillMaxWidth().height(54.dp)
                         .offset { IntOffset(offsetX.value.roundToInt(), 0) }
                         .dragLift(dragging)
-                        .background(if (isMocha) Color.White.copy(alpha = 0.66f) else t.panel.copy(alpha = 0.45f))
+                        .background(t.panel)
                         .pointerInput(f.absolutePath) {
                             detectHorizontalDragGestures(
                                 onDragStart = { dragging = true },
@@ -770,7 +842,7 @@ fun App() {
                 Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
                     Spacer(Modifier.height(12.dp))
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.size(44.dp).clip(CircleShape).background(if (isMocha) Color.White.copy(alpha = 0.85f) else t.accent.copy(alpha = 0.18f)).border(1.dp, if (isMocha) Color.White else Color.Transparent, CircleShape), Alignment.Center) { Image(painterResource(R.drawable.logo), "Scanner logo", modifier = Modifier.size(34.dp)) }
+                        Box(Modifier.size(44.dp).clip(CircleShape).background(when (themeId) { EditorThemeId.CARBON_LIME -> Color(0xFF3A0F34); EditorThemeId.CHARCOAL_AMBER -> Color(0xFF5B4632); EditorThemeId.CABERNET -> Color(0xFF171717) }).border(1.dp, t.accent.copy(alpha = 0.45f), CircleShape), Alignment.Center) { Image(painterResource(R.drawable.logo), "Scanner logo", modifier = Modifier.size(34.dp)) }
                         Spacer(Modifier.width(10.dp))
                         Text("Scanner", color = t.ink, fontSize = 26.sp, fontWeight = FontWeight.Bold, fontFamily = headlineFont,
                             modifier = Modifier.weight(1f))
@@ -781,12 +853,12 @@ fun App() {
                     val searchScale by animateFloatAsState(if (searchFocused && !reducedMotion) 1.015f else 1f,
                         if (reducedMotion) tween(0) else spring(dampingRatio = 0.7f, stiffness = 500f), label = "searchExpand")
                     OutlinedTextField(query, { query = it }, placeholder = { Text("Search tools") },
-                        singleLine = true, shape = RoundedCornerShape(999.dp),
+                        singleLine = true, shape = RoundedCornerShape(14.dp),
                         modifier = Modifier.fillMaxWidth()
                             .graphicsLayer { scaleX = searchScale; scaleY = searchScale }
                             .onFocusChanged { searchFocused = it.isFocused },
-                        leadingIcon = { Icon(Icons.Outlined.Search, "Search", tint = if (searchFocused) t.accent else t.inkSoft) }, colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(focusedTextColor = t.ink, unfocusedTextColor = t.ink, focusedPlaceholderColor = t.inkSoft, unfocusedPlaceholderColor = t.inkSoft, focusedBorderColor = if (isMocha) Color.White else t.hairline, unfocusedBorderColor = if (isMocha) Color.White else t.hairline, focusedContainerColor = if (isMocha) Color.White.copy(alpha = 0.78f) else Color.Transparent, unfocusedContainerColor = if (isMocha) Color.White.copy(alpha = 0.78f) else Color.Transparent))
-                    if (status.isNotBlank()) {
+                        leadingIcon = { Icon(Icons.Outlined.Search, "Search", tint = if (searchFocused) t.accent else t.inkSoft) }, colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(focusedTextColor = t.ink, unfocusedTextColor = t.ink, focusedPlaceholderColor = t.inkSoft, unfocusedPlaceholderColor = t.inkSoft, focusedBorderColor = t.accent.copy(alpha = 0.65f), unfocusedBorderColor = t.hairline, focusedContainerColor = t.panel, unfocusedContainerColor = t.panel))
+                    if (status.isNotBlank() && status != "Scan a page, or bring one in from your files.") {
                         Spacer(Modifier.height(8.dp))
                         // Toast-stack similar: status pill slides/fades per message;
                         // success gets a drawn checkmark, work-in-progress pulses.
@@ -805,13 +877,13 @@ fun App() {
                                 v
                             } else 1f
                             Row(Modifier.clip(RoundedCornerShape(999.dp))
-                                .background(if (isMocha) Color.White.copy(alpha = 0.72f) else t.panel.copy(alpha = 0.55f))
-                                .border(1.dp, if (isMocha) Color.White else t.hairline, RoundedCornerShape(999.dp))
+                                .background(t.panel)
+                                .border(1.dp, t.hairline, RoundedCornerShape(999.dp))
                                 .padding(horizontal = 12.dp, vertical = 7.dp)
                                 .graphicsLayer { alpha = pulse },
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                                if (success) CheckmarkDraw(Color(0xFF6FAE22), "Done", 16.dp)
+                                if (success) CheckmarkDraw(t.accent, "Done", 16.dp)
                                 Text(msg, color = t.inkSoft, fontSize = 12.sp)
                             }
                         }
@@ -833,8 +905,11 @@ fun App() {
                                 Quick("All Tools", 7) { tab = "Tools" }
                             }
                             Spacer(Modifier.height(20.dp))
+                            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp))
+                                .background(t.surface).border(1.dp, t.hairline, RoundedCornerShape(20.dp))
+                                .padding(16.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text("Recents", color = t.ink, fontSize = 26.sp, fontWeight = FontWeight.Bold,
+                                Text("Recents", color = t.ink, fontSize = 20.sp, fontWeight = FontWeight.Bold,
                                     modifier = Modifier.weight(1f))
                                 TextButton(onClick = { tab = "Files" }) { Text("View All >", color = t.inkSoft, fontSize = 13.sp) }
                             }
@@ -842,7 +917,14 @@ fun App() {
                                 Core.dir(ctx).listFiles()?.sortedByDescending { it.lastModified() }?.take(5) ?: emptyList()
                             }
                             if (docs.isEmpty()) {
-                                Spacer(Modifier.height(32.dp))
+                                Spacer(Modifier.height(24.dp))
+                                Box(Modifier.fillMaxWidth(), Alignment.Center) {
+                                    Box(Modifier.size(64.dp).clip(CircleShape).background(t.panel)
+                                        .border(1.dp, t.hairline, CircleShape), Alignment.Center) {
+                                        Icon(Icons.Outlined.Description, null, tint = t.inkSoft, modifier = Modifier.size(30.dp))
+                                    }
+                                }
+                                Spacer(Modifier.height(12.dp))
                                 Text("Nothing scanned yet", color = t.inkSoft, fontSize = 15.sp,
                                     modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
                                 Spacer(Modifier.height(16.dp))
@@ -850,8 +932,6 @@ fun App() {
                                     Box(contentAlignment = Alignment.Center) {
                                     val scanDocInteraction = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
                                     val scanDocPressed by scanDocInteraction.collectIsPressedAsState()
-                                    var scanDocBurst by remember { mutableIntStateOf(0) }
-                                    LaunchedEffect(scanDocPressed) { if (scanDocPressed) scanDocBurst++ }
                                     OutlinedButton(onClick = { tool = "Scan"; camera.launch(null) },
                                         interactionSource = scanDocInteraction,
                                         shape = RoundedCornerShape(20.dp), modifier = Modifier.height(48.dp).pressScale(scanDocInteraction)
@@ -862,10 +942,10 @@ fun App() {
                                             contentColor = t.accent)) {
                                         Text("Scan new docs", color = if (isMocha) t.accent else Color.White, fontWeight = FontWeight.Bold)
                                     }
-                                    ParticleBurst(scanDocBurst, Color(0xFF7FBF2A), reducedMotion)
                                     }
                                 }
                             } else docs.forEachIndexed { i, f -> DocRow(f, i) }
+                            }
                         }
                         "Tools" -> {
                             Spacer(Modifier.height(16.dp))
@@ -926,21 +1006,23 @@ fun App() {
                     Spacer(Modifier.height(24.dp))
                 }
             }
-            // Bottom nav: Home / Files / Tools / Me
-            Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), Arrangement.SpaceAround, Alignment.CenterVertically) {
+            // Bottom nav: Home / Files / Tools / Me. navigationBarsPadding
+            // keeps it cleanly above the system gesture/button bar (Sir device
+            // shot 04:37: black system bar overlapped app nav).
+            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp))
+                .background(t.surface).border(1.dp, t.hairline, RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp))
+                .navigationBarsPadding().padding(vertical = 8.dp), Arrangement.SpaceAround, Alignment.CenterVertically) {
                 listOf("Home", "Files", "Scan", "Tools", "Me").forEach { name ->
                     if (name == "Scan") {
                         val fabInteraction = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
                         val fabPressed by fabInteraction.collectIsPressedAsState()
-                        var fabBurst by remember { mutableIntStateOf(0) }
-                        LaunchedEffect(fabPressed) { if (fabPressed) fabBurst++ }
                         val fabSquash by animateFloatAsState(if (fabPressed && !reducedMotion) 0.88f else 1f,
                             if (reducedMotion) tween(0) else spring(dampingRatio = 0.45f, stiffness = 600f), label = "fabSquash")
                         val ringScale by animateFloatAsState(if (fabPressed && !reducedMotion) 1.18f else 1f,
                             if (reducedMotion) tween(0) else tween(260, easing = FastOutSlowInEasing), label = "fabRing")
                         Box(Modifier.size(64.dp), Alignment.Center) {
                             Box(Modifier.size(64.dp).graphicsLayer { scaleX = ringScale; scaleY = ringScale; alpha = if (fabPressed) 0.55f else 0f }
-                                .border(2.dp, Color(0xFF7FBF2A), CircleShape))
+                                .border(2.dp, t.accent, CircleShape))
                             Box(Modifier.size(64.dp).graphicsLayer { scaleX = 2f - fabSquash; scaleY = fabSquash }
                                 .clip(CircleShape).background(t.accent)
                                 .border(4.dp, t.desk, CircleShape)
@@ -948,7 +1030,6 @@ fun App() {
                                 .clickable(interactionSource = fabInteraction, indication = null) { tool = "Scan"; camera.launch(null) }, Alignment.Center) {
                                 Icon(Icons.Outlined.PhotoCamera, "Camera Scan", tint = t.onAccent, modifier = Modifier.size(28.dp))
                             }
-                            ParticleBurst(fabBurst, Color(0xFF7FBF2A), reducedMotion)
                         }
                     } else {
                     val selected = tab == name
@@ -968,7 +1049,7 @@ fun App() {
                         AnimatedVisibility(selected,
                             enter = if (reducedMotion) fadeIn(tween(0)) else fadeIn(tween(180)) + scaleIn(tween(220), initialScale = 0.4f),
                             exit = fadeOut(tween(if (reducedMotion) 0 else 120))) {
-                            Box(Modifier.padding(top = 3.dp).size(5.dp).clip(CircleShape).background(Color(0xFF7FBF2A)))
+                            Box(Modifier.padding(top = 3.dp).size(5.dp).clip(CircleShape).background(t.accent))
                         }
                     }
                     }

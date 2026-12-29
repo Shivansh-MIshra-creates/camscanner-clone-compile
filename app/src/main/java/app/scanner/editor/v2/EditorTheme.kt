@@ -30,12 +30,12 @@ data class EditorTokens(val id:EditorThemeId,val desk:Color,val surface:Color,va
  val annotationColours get()=listOf(ink,accent,danger,Color(0xFF2F6FED),Color(0xFF1E9E6A),Color(0xFFF2A93B),Color(0xFF8A5CF6),page)
  val annotationCheckColours get()=listOf(desk,onAccent,desk,page,desk,desk,page,desk)
 }
-val CarbonLime=EditorTokens(EditorThemeId.CARBON_LIME,Color(0xFF2A0A26),Color(0xFF3A0F34),Color(0xFF47163F),Color(0xFFDDE3E8),Color(0xFFB9A8B5),Color(0xFF5C2A54),Color(0xFFEAAA00),Color(0xFF3A0F34),Color(0xFFFF7A6B),Color(0xFFFAFAF5))
+val CarbonLime=EditorTokens(EditorThemeId.CARBON_LIME,Color(0xFF150714),Color(0xFF24101F),Color(0xFF2E1730),Color(0xFFF2F4F7),Color(0xFFC9B8C6),Color(0xFF4A2A44),Color(0xFFEAAA00),Color(0xFF2A0A26),Color(0xFFFF7A6B),Color(0xFFFAFAF5))
 // Sir (30 Dec): Mocha = white instead of black. White desk/surface/panel,
 // mocha-brown ink (8.87:1 on white), soft ink 6.13:1, deep burnt-amber accent
 // (derived from palette #C8792C, darkened for text) 5.45:1 both ways with white.
-val CharcoalAmber=EditorTokens(EditorThemeId.CHARCOAL_AMBER,Color(0xFFFFFFFF),Color(0xFFFFFBF2),Color(0xFFFFFFFF),Color(0xFF5B4632),Color(0xFF7A5C3E),Color(0xFFE3CDA3),Color(0xFF9A5A1E),Color(0xFFFFFFFF),Color(0xFFB3261E),Color(0xFFFFFFFF))
-val Cabernet=EditorTokens(EditorThemeId.CABERNET,Color(0xFF06110C),Color(0xFF171717),Color(0xFF222222),Color(0xFFDDE3E8),Color(0xFFA9B3BA),Color(0xFF333333),Color(0xFFE5484D),Color(0xFFFFFFFF),Color(0xFFFF8A75),Color(0xFFFBF7F4))
+val CharcoalAmber=EditorTokens(EditorThemeId.CHARCOAL_AMBER,Color(0xFFFFF8EC),Color(0xFFFFFFFF),Color(0xFFFFF3DF),Color(0xFF3E2E20),Color(0xFF7A5C3E),Color(0xFFE8D5B5),Color(0xFF9A5A1E),Color(0xFFFFFFFF),Color(0xFFB3261E),Color(0xFFFFFFFF))
+val Cabernet=EditorTokens(EditorThemeId.CABERNET,Color(0xFF0A0C0B),Color(0xFF161817),Color(0xFF1F2221),Color(0xFFF2F4F3),Color(0xFFA9B3BA),Color(0xFF2E3331),Color(0xFFE5484D),Color(0xFF200607),Color(0xFFFF8A75),Color(0xFFFBF7F4))
 fun tokensFor(id:EditorThemeId)=when(id){EditorThemeId.CARBON_LIME->CarbonLime;EditorThemeId.CHARCOAL_AMBER->CharcoalAmber;EditorThemeId.CABERNET->Cabernet}
 val LocalEditorTokens=staticCompositionLocalOf<EditorTokens>{CarbonLime}
 @Composable fun EditorTheme(id:EditorThemeId,reducedMotion:Boolean?=null,content:@Composable ()->Unit){
