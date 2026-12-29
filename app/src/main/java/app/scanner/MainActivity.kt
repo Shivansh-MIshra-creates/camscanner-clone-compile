@@ -65,6 +65,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.graphics.asImageBitmap
@@ -169,7 +170,7 @@ fun App() {
             if (!onboarded) {
                 // Smooth onboarding: one screen, no permissions, skip = start.
                 Spacer(Modifier.height(48.dp))
-                Image(painterResource(R.drawable.logo), "Scanner logo", modifier = Modifier.size(96.dp))
+                Box(Modifier.size(112.dp).clip(CircleShape).background(t.accent.copy(alpha = 0.18f)), Alignment.Center) { Image(painterResource(R.drawable.logo), "Scanner logo", modifier = Modifier.size(88.dp)) }
                 Spacer(Modifier.height(24.dp))
                 Text("Scanner", color = t.ink, fontSize = 32.sp, fontWeight = FontWeight.ExtraBold)
                 Spacer(Modifier.height(8.dp))
@@ -428,7 +429,7 @@ fun App() {
                 Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
                     Spacer(Modifier.height(12.dp))
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Image(painterResource(R.drawable.logo), "Scanner logo", modifier = Modifier.size(40.dp))
+                        Box(Modifier.size(44.dp).clip(CircleShape).background(t.accent.copy(alpha = 0.18f)), Alignment.Center) { Image(painterResource(R.drawable.logo), "Scanner logo", modifier = Modifier.size(34.dp)) }
                         Spacer(Modifier.width(10.dp))
                         Text("Scanner", color = t.ink, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold,
                             modifier = Modifier.weight(1f))
