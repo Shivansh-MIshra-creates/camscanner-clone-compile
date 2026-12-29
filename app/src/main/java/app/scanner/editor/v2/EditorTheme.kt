@@ -10,7 +10,7 @@ import androidx.compose.ui.unit.*
  *  no shadow/elevation token exists; separation is tonal step + hairline (gate 6).
  *  Switching theme crossfades every token colour live (260ms, instant if reduced
  *  motion) via CompositionLocal, restyling every window. */
-enum class EditorThemeId(val label:String){ CARBON_LIME("Carbon + Lime"), CHARCOAL_AMBER("Charcoal + Amber"), CABERNET("Cabernet") }
+enum class EditorThemeId(val label:String){ CARBON_LIME("Aubergine + Marigold"), CHARCOAL_AMBER("Mocha + Champagne"), CABERNET("Charcoal + Crimson") }
 data class EditorTokens(val id:EditorThemeId,val desk:Color,val surface:Color,val panel:Color,val ink:Color,val inkSoft:Color,val hairline:Color,val accent:Color,val onAccent:Color,val danger:Color,val page:Color){
  val highlightFill get()=accent.copy(alpha=0.14f)
  // Symmetrical 4dp spacing scale, complete 1..8; every inset/gap in every
@@ -30,9 +30,9 @@ data class EditorTokens(val id:EditorThemeId,val desk:Color,val surface:Color,va
  val annotationColours get()=listOf(ink,accent,danger,Color(0xFF2F6FED),Color(0xFF1E9E6A),Color(0xFFF2A93B),Color(0xFF8A5CF6),page)
  val annotationCheckColours get()=listOf(desk,onAccent,desk,page,desk,desk,page,desk)
 }
-val CarbonLime=EditorTokens(EditorThemeId.CARBON_LIME,Color(0xFF101312),Color(0xFF171B19),Color(0xFF1E2421),Color(0xFFF2F4EF),Color(0xFFB9C2B8),Color(0xFF2E3631),Color(0xFFB7E332),Color(0xFF162006),Color(0xFFFF7A6B),Color(0xFFFAFAF5))
-val CharcoalAmber=EditorTokens(EditorThemeId.CHARCOAL_AMBER,Color(0xFF141210),Color(0xFF1C1916),Color(0xFF26211C),Color(0xFFF5EFE6),Color(0xFFC4B8A6),Color(0xFF3A332B),Color(0xFFF2A93B),Color(0xFF241503),Color(0xFFFF7A6B),Color(0xFFFBF8F1))
-val Cabernet=EditorTokens(EditorThemeId.CABERNET,Color(0xFF170F12),Color(0xFF21161B),Color(0xFF2B1D24),Color(0xFFF6EEF1),Color(0xFFC9B4BC),Color(0xFF43303A),Color(0xFFD65A78),Color(0xFF2A0A12),Color(0xFFFF8A75),Color(0xFFFBF7F4))
+val CarbonLime=EditorTokens(EditorThemeId.CARBON_LIME,Color(0xFF2A0A26),Color(0xFF3A0F34),Color(0xFF47163F),Color(0xFFDDE3E8),Color(0xFFB9A8B5),Color(0xFF5C2A54),Color(0xFFEAAA00),Color(0xFF3A0F34),Color(0xFFFF7A6B),Color(0xFFFAFAF5))
+val CharcoalAmber=EditorTokens(EditorThemeId.CHARCOAL_AMBER,Color(0xFF241A12),Color(0xFF332619),Color(0xFF5B4632),Color(0xFFF4D9A0),Color(0xFFD8BE96),Color(0xFF6B543C),Color(0xFFC8792C),Color(0xFF241A12),Color(0xFFFF7A6B),Color(0xFFFBF8F1))
+val Cabernet=EditorTokens(EditorThemeId.CABERNET,Color(0xFF06110C),Color(0xFF171717),Color(0xFF222222),Color(0xFFDDE3E8),Color(0xFFA9B3BA),Color(0xFF333333),Color(0xFFA31C1B),Color(0xFFFFFFFF),Color(0xFFFF8A75),Color(0xFFFBF7F4))
 fun tokensFor(id:EditorThemeId)=when(id){EditorThemeId.CARBON_LIME->CarbonLime;EditorThemeId.CHARCOAL_AMBER->CharcoalAmber;EditorThemeId.CABERNET->Cabernet}
 val LocalEditorTokens=staticCompositionLocalOf<EditorTokens>{CarbonLime}
 @Composable fun EditorTheme(id:EditorThemeId,reducedMotion:Boolean?=null,content:@Composable ()->Unit){
