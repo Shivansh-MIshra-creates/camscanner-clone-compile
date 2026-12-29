@@ -166,8 +166,8 @@ fun App() {
             if (!onboarded) {
                 // Smooth onboarding: one screen, no permissions, skip = start.
                 Spacer(Modifier.height(48.dp))
-                Box(Modifier.size(72.dp).clip(CircleShape).background(t.accent), Alignment.Center) {
-                    Icon(Icons.Filled.DocumentScanner, "Scanner", tint = t.onAccent, modifier = Modifier.size(36.dp))
+                Box(Modifier.size(72.dp).clip(RoundedCornerShape(20.dp)).background(t.accent), Alignment.Center) {
+                    Icon(Icons.Filled.DocumentScanner, "Scanner", tint = t.onAccent, modifier = Modifier.size(38.dp))
                 }
                 Spacer(Modifier.height(24.dp))
                 Text("Scanner", color = t.ink, fontSize = 32.sp, fontWeight = FontWeight.ExtraBold)
@@ -402,12 +402,22 @@ fun App() {
                 "Widgets" -> Icons.Filled.Widgets
                 else -> Icons.Filled.Description
             }
+            fun toolColor(name: String): Color = when (name) {
+                "Smart Scan", "Scan", "Extract Text", "QR Code" -> Color(0xFFB7E332)
+                "PDF Tools", "Merge PDF", "Split PDF", "Import PDF", "Lock PDF" -> Color(0xFFFF7A59)
+                "Import Images", "Import", "Long Image", "ID Photo" -> Color(0xFF5EA8FF)
+                "Import Files", "Book", "Slides", "PPT" -> Color(0xFFFFB020)
+                "ID Cards", "Sign", "Stamp" -> Color(0xFF2FD4C4)
+                "Excel" -> Color(0xFF4ADE80)
+                "Watermark", "Erase", "Restore", "Whiteboard" -> Color(0xFFC8A97E)
+                "Formula", "Translate", "Widgets", "All Tools" -> Color(0xFFB79CFF)
+                else -> Color(0xFFB7E332)
+            }
             @Composable fun Quick(label: String, onClick: () -> Unit) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally,
                     modifier = Modifier.width(80.dp).clip(RoundedCornerShape(16.dp)).clickable { onClick() }.padding(vertical = 4.dp)) {
-                    Box(Modifier.size(52.dp).clip(CircleShape).background(t.panel)
-                        .border(1.dp, t.hairline, CircleShape), Alignment.Center) {
-                        Icon(toolIcon(label), label, tint = t.accent, modifier = Modifier.size(22.dp))
+                    Box(Modifier.size(52.dp).clip(CircleShape).background(toolColor(label).copy(alpha = 0.16f)), Alignment.Center) {
+                        Icon(toolIcon(label), label, tint = toolColor(label), modifier = Modifier.size(22.dp))
                     }
                     Spacer(Modifier.height(6.dp))
                     Text(label, color = t.ink, fontSize = 12.sp, textAlign = TextAlign.Center, maxLines = 2)
@@ -417,6 +427,10 @@ fun App() {
                 Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
                     Spacer(Modifier.height(12.dp))
                     Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.size(36.dp).clip(RoundedCornerShape(10.dp)).background(t.accent), Alignment.Center) {
+                            Icon(Icons.Filled.DocumentScanner, "Scanner logo", tint = t.onAccent, modifier = Modifier.size(20.dp))
+                        }
+                        Spacer(Modifier.width(10.dp))
                         Text("Scanner", color = t.ink, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold,
                             modifier = Modifier.weight(1f))
                         AppearanceBox()
