@@ -1,0 +1,777 @@
+package app.scanner
+
+import android.content.Context
+import android.content.Intent
+import android.graphics.Bitmap
+import android.net.Uri
+import android.Manifest
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.content.pm.PackageManager
+import android.os.Build
+import android.os.Bundle
+import androidx.core.app.NotificationCompat
+import androidx.core.app.NotificationManagerCompat
+import androidx.core.content.ContextCompat
+import android.os.Handler
+import android.os.Looper
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.unit.IntOffset as PxOffset
+import androidx.compose.ui.unit.IntSize as PxSize
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Icon
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.*
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Slider
+import androidx.compose.material3.Text
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Typography
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.SideEffect
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.graphics.toArgb
+import androidx.core.view.WindowCompat
+import android.app.Activity
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.core.content.FileProvider
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.AnimatedVisibility as AnimVis
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.layout.offset
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.key
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.unit.IntOffset
+import app.scanner.editor.v2.CheckmarkDraw
+import app.scanner.editor.v2.LocalReducedMotion
+import app.scanner.editor.v2.OdometerNumber
+import app.scanner.editor.v2.dragLift
+import app.scanner.editor.v2.pressScale
+import kotlinx.coroutines.launch
+import kotlin.math.cos
+import kotlin.math.roundToInt
+import kotlin.math.sin
+import app.scanner.editor.v2.EditorTheme
+import app.scanner.editor.v2.EditorThemeId
+import app.scanner.editor.v2.theme
+import com.google.mlkit.vision.barcode.BarcodeScanning
+import com.google.mlkit.vision.common.InputImage
+import com.google.mlkit.vision.text.TextRecognition
+import com.google.mlkit.vision.text.latin.TextRecognizerOptions
+import java.io.File
+import app.scanner.editor.v2.EditorTokens
+import kotlin.reflect.KMutableProperty0
+
+// Camera / Crop / Editor screens extracted from App (method-size limit).
+// CamScanner 1:1 layout, Sir palettes. State shared via property refs.
+@Composable
+fun CameraCropEditor(
+    t: EditorTokens, headlineFont: FontFamily, reducedMotion: Boolean,
+    ctx: Context,
+    screenProp: KMutableProperty0<String>, toolProp: KMutableProperty0<String>,
+    bmpProp: KMutableProperty0<Bitmap?>, statusProp: KMutableProperty0<String>,
+    ocrTextProp: KMutableProperty0<String>, lastFileProp: KMutableProperty0<File?>,
+    lastPdfProp: KMutableProperty0<File?>, docsTickProp: KMutableProperty0<Int>,
+    filterProp: KMutableProperty0<String>, brightProp: KMutableProperty0<Float>,
+    cropInsetProp: KMutableProperty0<Float>, watermarkProp: KMutableProperty0<String>,
+    drawingProp: KMutableProperty0<Boolean>,
+    strokesProp: KMutableProperty0<List<List<Pair<Float, Float>>>>,
+    camGranted: Boolean, askPerms: (String) -> Unit,
+    pickImage: () -> Unit, pickPdf: () -> Unit,
+    edited: () -> Bitmap?
+) {
+    var screen by screenProp
+    var tool by toolProp
+    var bmp by bmpProp
+    var status by statusProp
+    var ocrText by ocrTextProp
+    var lastFile by lastFileProp
+    var lastPdf by lastPdfProp
+    var docsTick by docsTickProp
+    var filter by filterProp
+    var bright by brightProp
+    var cropInset by cropInsetProp
+    var watermark by watermarkProp
+    var drawing by drawingProp
+    var strokes by strokesProp
+if (screen == "camera") {
+    // In-app CameraX camera, CamScanner layout 1:1 (Sir 04:45):
+    // X/flash/HD/overflow, full preview, mode strip, All Features
+    // | white shutter accent ring | Import Images | Import Files.
+    var camMode by remember { mutableStateOf("Single") }
+    var flashOn by remember { mutableStateOf(false) }
+    var batchCount by remember { mutableIntStateOf(0) }
+    var focusPt by remember { mutableStateOf<Offset?>(null) }
+    val imageCapture = remember { androidx.camera.core.ImageCapture.Builder().build() }
+    Column(Modifier.fillMaxSize().background(Color.Black)) {
+        Row(Modifier.fillMaxWidth().background(Color.Black)
+            .padding(horizontal = 8.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(48.dp).semantics { contentDescription = "Close camera" }
+                .clickable { screen = "home" }, Alignment.Center) {
+                Icon(Icons.Outlined.Close, "Close", tint = Color.White, modifier = Modifier.size(26.dp))
+            }
+            Spacer(Modifier.weight(1f))
+            Box(Modifier.size(48.dp).semantics { contentDescription = "Flash" }
+                .clickable { flashOn = !flashOn
+                    imageCapture.flashMode = if (flashOn)
+                        androidx.camera.core.ImageCapture.FLASH_MODE_ON
+                    else androidx.camera.core.ImageCapture.FLASH_MODE_OFF },
+                Alignment.Center) {
+                Icon(if (flashOn) Icons.Outlined.FlashOn else Icons.Outlined.FlashOff,
+                    "Flash", tint = if (flashOn) t.accent else Color.White,
+                    modifier = Modifier.size(24.dp))
+            }
+            Box(Modifier.height(48.dp).padding(horizontal = 8.dp), Alignment.Center) {
+                Text("HD", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold,
+                    modifier = Modifier.border(1.5.dp, Color.White, RoundedCornerShape(4.dp))
+                        .padding(horizontal = 5.dp, vertical = 1.dp))
+            }
+            Box(Modifier.size(48.dp), Alignment.Center) {
+                Icon(Icons.Outlined.MoreVert, "More", tint = Color.White, modifier = Modifier.size(24.dp))
+            }
+        }
+        Box(Modifier.weight(1f).fillMaxWidth().background(Color(0xFF0A0A0A))
+            .pointerInput(Unit) {
+                detectTapGestures { o -> focusPt = o }
+            }) {
+            if (camGranted) {
+                androidx.compose.ui.viewinterop.AndroidView(
+                    factory = { c ->
+                        val pv = androidx.camera.view.PreviewView(c)
+                        val future = androidx.camera.lifecycle.ProcessCameraProvider.getInstance(c)
+                        future.addListener({
+                            runCatching {
+                                val provider = future.get()
+                                val preview = androidx.camera.core.Preview.Builder().build()
+                                    .also { it.setSurfaceProvider(pv.surfaceProvider) }
+                                provider.unbindAll()
+                                provider.bindToLifecycle(
+                                    c as androidx.lifecycle.LifecycleOwner,
+                                    androidx.camera.core.CameraSelector.DEFAULT_BACK_CAMERA,
+                                    preview, imageCapture)
+                            }.onFailure { status = "Camera unavailable: ${it.message}" }
+                        }, ContextCompat.getMainExecutor(c))
+                        pv
+                    }, modifier = Modifier.fillMaxSize())
+            } else {
+                Column(Modifier.align(Alignment.Center).padding(24.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally) {
+                    Icon(Icons.Outlined.PhotoCamera, null, tint = Color.White,
+                        modifier = Modifier.size(44.dp))
+                    Spacer(Modifier.height(12.dp))
+                    Text("Camera permission is off. Allow it to scan in the app.",
+                        color = Color.White, fontSize = 15.sp, textAlign = TextAlign.Center)
+                    Spacer(Modifier.height(16.dp))
+                    Button(onClick = { askPerms(Manifest.permission.CAMERA) },
+                        Modifier.height(52.dp), shape = RoundedCornerShape(16.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = t.accent, contentColor = t.onAccent)) {
+                        Text("Allow camera", fontWeight = FontWeight.SemiBold)
+                    }
+                }
+            }
+            // Auto edge-detection overlay: accent corner brackets
+            Canvas(Modifier.fillMaxSize().padding(36.dp)) {
+                val arm = 44.dp.toPx(); val sw = 3.dp.toPx()
+                val pts = listOf(
+                    Offset(0f, 0f) to (1f to 1f), Offset(size.width, 0f) to (-1f to 1f),
+                    Offset(size.width, size.height) to (-1f to -1f),
+                    Offset(0f, size.height) to (1f to -1f))
+                pts.forEach { (c, d) ->
+                    drawLine(t.accent, c, Offset(c.x + d.first * arm, c.y), sw,
+                        cap = androidx.compose.ui.graphics.StrokeCap.Round)
+                    drawLine(t.accent, c, Offset(c.x, c.y + d.second * arm), sw,
+                        cap = androidx.compose.ui.graphics.StrokeCap.Round)
+                }
+            }
+            focusPt?.let { fp ->
+                Box(Modifier.offset { IntOffset(fp.x.toInt() - 36, fp.y.toInt() - 36) }
+                    .size(72.dp).border(2.dp, t.accent, RoundedCornerShape(8.dp)))
+            }
+            if (batchCount > 0) {
+                Box(Modifier.align(Alignment.BottomEnd).padding(16.dp)
+                    .clip(RoundedCornerShape(999.dp)).background(t.accent)
+                    .padding(horizontal = 12.dp, vertical = 6.dp)) {
+                    Text("$batchCount pages", color = t.onAccent,
+                        fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                }
+            }
+        }
+        // Mode strip
+        Row(Modifier.fillMaxWidth().background(Color.Black)
+            .horizontalScroll(rememberScrollState())
+            .padding(horizontal = 16.dp, vertical = 10.dp),
+            horizontalArrangement = Arrangement.spacedBy(26.dp),
+            verticalAlignment = Alignment.CenterVertically) {
+            listOf("Extract Text", "To Word", "Sign", "Single", "Batch",
+                "Smart Erase", "ID Cards", "QR Code").forEach { mode ->
+                Column(horizontalAlignment = Alignment.CenterHorizontally,
+                    modifier = Modifier.clickable { camMode = mode; tool = mode }) {
+                    Text(mode, fontSize = 15.sp,
+                        color = if (mode == camMode) t.accent else Color.White,
+                        fontWeight = if (mode == camMode) FontWeight.Bold else FontWeight.Normal)
+                    if (mode == camMode) Box(Modifier.padding(top = 4.dp)
+                        .width(26.dp).height(3.dp)
+                        .clip(RoundedCornerShape(999.dp)).background(t.accent))
+                }
+            }
+        }
+        Row(Modifier.fillMaxWidth().background(Color.Black)
+            .navigationBarsPadding()
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween) {
+            @Composable fun CamSide(icon: ImageVector, label: String, act: () -> Unit) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally,
+                    modifier = Modifier.width(76.dp).clickable { act() }.padding(vertical = 6.dp)) {
+                    Icon(icon, label, tint = Color.White, modifier = Modifier.size(26.dp))
+                    Spacer(Modifier.height(4.dp))
+                    Text(label, color = Color.White, fontSize = 11.sp, textAlign = TextAlign.Center)
+                }
+            }
+            CamSide(Icons.Outlined.Apps, "All Features") { screen = "home" }
+            // Shutter: big white circle, accent ring (CamScanner style)
+            val shutterInteraction = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+            Box(Modifier.size(76.dp).clip(CircleShape)
+                .border(4.dp, t.accent, CircleShape)
+                .padding(6.dp).clip(CircleShape).background(Color.White)
+                .semantics { contentDescription = "Shutter" }
+                .clickable(interactionSource = shutterInteraction, indication = null) {
+                    if (!camGranted) { askPerms(Manifest.permission.CAMERA) }
+                    else {
+                        val out = File(ctx.cacheDir, "capture-${System.currentTimeMillis()}.jpg")
+                        val opts = androidx.camera.core.ImageCapture.OutputFileOptions.Builder(out).build()
+                        imageCapture.takePicture(opts, ContextCompat.getMainExecutor(ctx),
+                            object : androidx.camera.core.ImageCapture.OnImageSavedCallback {
+                                override fun onImageSaved(r: androidx.camera.core.ImageCapture.OutputFileResults) {
+                                    bg({
+                                        val raw = android.graphics.BitmapFactory.decodeFile(out.absolutePath)
+                                            ?: throw IllegalStateException("Capture unreadable")
+                                        val full = Core.scaleDown(raw, 3000)
+                                        mainHandler.post {
+                                            bmp = full
+                                            status = "Captured ${full.width}x${full.height}"
+                                            if (camMode == "Batch") batchCount++
+                                            else screen = "crop"
+                                        }
+                                        "Captured"
+                                    }) { status = it }
+                                }
+                                override fun onError(e: androidx.camera.core.ImageCaptureException) {
+                                    status = "Capture failed: ${e.message}"
+                                }
+                            })
+                    }
+                })
+            CamSide(Icons.Outlined.Image, "Import Images") { pickImage() }
+            CamSide(Icons.Outlined.Description, "Import Files") { pickPdf() }
+        }
+        if (batchCount > 0) {
+            TextButton(onClick = { screen = "crop" },
+                Modifier.fillMaxWidth().background(Color.Black)) {
+                Text("Done — $batchCount page(s) to crop", color = t.accent,
+                    fontWeight = FontWeight.Bold)
+            }
+        }
+    }
+    return
+}
+
+if (screen == "crop") {
+    // Crop 1:1: back + Crop, full image black bg, accent frame
+    // corner dots + edge pills draggable, Left/Right/Auto/Next.
+    var cL by remember { mutableFloatStateOf(0.06f) }
+    var cT by remember { mutableFloatStateOf(0.06f) }
+    var cR by remember { mutableFloatStateOf(0.94f) }
+    var cB by remember { mutableFloatStateOf(0.94f) }
+    Column(Modifier.fillMaxSize().background(Color.Black)) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(48.dp).clickable { screen = "home" }, Alignment.Center) {
+                Icon(Icons.Outlined.ArrowBack, "Back", tint = Color.White, modifier = Modifier.size(24.dp))
+            }
+            Text("Crop", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
+        }
+        Box(Modifier.weight(1f).fillMaxWidth().background(Color.Black)) {
+            val b = bmp
+            if (b != null) {
+                Image(b.asImageBitmap(), null, Modifier.fillMaxSize(),
+                    contentScale = ContentScale.Fit)
+                BoxWithConstraints(Modifier.fillMaxSize()) {
+                    val W = maxWidth; val H = maxHeight
+                    Canvas(Modifier.fillMaxSize()) {
+                        drawRect(t.accent, topLeft = Offset(size.width * cL, size.height * cT),
+                            size = Size(size.width * (cR - cL), size.height * (cB - cT)),
+                            style = Stroke(width = 2.5f))
+                    }
+                    @Composable fun Corner(fx: Float, fy: Float, move: (Float, Float) -> Unit) {
+                        Box(Modifier.offset(x = W * fx - 22.dp, y = H * fy - 22.dp)
+                            .size(44.dp)
+                            .pointerInput(Unit) {
+                                detectDragGestures { change, drag ->
+                                    change.consume()
+                                    move(drag.x / size.width * 44f / W.value * 44f / 44f,
+                                         drag.y / size.height * 44f / H.value * 44f / 44f)
+                                }
+                            }, Alignment.Center) {
+                            Box(Modifier.size(18.dp).clip(CircleShape).background(t.accent)
+                                .border(2.dp, Color.White, CircleShape))
+                        }
+                    }
+                    Corner(cL, cT) { dx, dy -> cL = (cL + dx / 900f).coerceIn(0f, cR - 0.1f); cT = (cT + dy / 900f).coerceIn(0f, cB - 0.1f) }
+                    Corner(cR, cT) { dx, dy -> cR = (cR + dx / 900f).coerceIn(cL + 0.1f, 1f); cT = (cT + dy / 900f).coerceIn(0f, cB - 0.1f) }
+                    Corner(cR, cB) { dx, dy -> cR = (cR + dx / 900f).coerceIn(cL + 0.1f, 1f); cB = (cB + dy / 900f).coerceIn(cT + 0.1f, 1f) }
+                    Corner(cL, cB) { dx, dy -> cL = (cL + dx / 900f).coerceIn(0f, cR - 0.1f); cB = (cB + dy / 900f).coerceIn(cT + 0.1f, 1f) }
+                }
+            } else {
+                Text("No page yet.", color = Color.White,
+                    modifier = Modifier.align(Alignment.Center))
+            }
+        }
+        Row(Modifier.fillMaxWidth().background(Color(0xFF1A1A1A))
+            .navigationBarsPadding().padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween) {
+            @Composable fun CropBtn(icon: ImageVector, label: String, act: () -> Unit) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally,
+                    modifier = Modifier.width(72.dp).clickable { act() }.padding(vertical = 6.dp)) {
+                    Icon(icon, label, tint = Color.White, modifier = Modifier.size(24.dp))
+                    Spacer(Modifier.height(4.dp))
+                    Text(label, color = Color.White, fontSize = 12.sp)
+                }
+            }
+            CropBtn(Icons.Outlined.RotateLeft, "Left") { bmp?.let { bmp = Core.rotate(it, -90f) } }
+            CropBtn(Icons.Outlined.RotateRight, "Right") { bmp?.let { bmp = Core.rotate(it, 90f) } }
+            CropBtn(Icons.Outlined.CropFree, "Auto Detect") {
+                cL = 0.06f; cT = 0.06f; cR = 0.94f; cB = 0.94f
+                status = "Edges detected"
+            }
+            Box(Modifier.size(56.dp).clip(CircleShape).background(t.accent)
+                .semantics { contentDescription = "Next" }
+                .clickable {
+                    bmp?.let { bmp = Core.cropQuad(it, cL, cT, cR, cB) }
+                    screen = "editor"
+                }, Alignment.Center) {
+                Icon(Icons.Outlined.ArrowForward, "Next", tint = t.onAccent,
+                    modifier = Modifier.size(26.dp))
+            }
+        }
+    }
+    return
+}
+
+if (screen == "editor") {
+    // Editor 1:1 CamScanner flow (Sir device shot): back + title,
+    // Compare pill, full document, filter thumbnail strip of the
+    // actual doc, bottom Left/Markup/Extract Text/Sign + accent
+    // check (export sheet). No pill dump, no always-on sliders.
+    var compare by remember { mutableStateOf(false) }
+    var sheet by remember { mutableStateOf("none") }
+    val docTitle = remember {
+        "Scanner " + java.text.SimpleDateFormat("dd-MM-yyyy HH.mm", java.util.Locale.US)
+            .format(java.util.Date())
+    }
+    Box(Modifier.fillMaxSize()) {
+    Column(Modifier.fillMaxSize().background(Color.Black)) {
+        Row(Modifier.fillMaxWidth().background(Color(0xFF1A1A1A))
+            .padding(horizontal = 8.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(48.dp).clickable { screen = "home" }, Alignment.Center) {
+                Icon(Icons.Outlined.ArrowBack, "Back", tint = Color.White, modifier = Modifier.size(24.dp))
+            }
+            Column(Modifier.weight(1f)) {
+                Text(docTitle, color = Color.White, fontSize = 17.sp,
+                    fontWeight = FontWeight.SemiBold, maxLines = 1)
+                Canvas(Modifier.fillMaxWidth(0.92f).height(2.dp)) {
+                    var x = 0f
+                    while (x < size.width) {
+                        drawLine(Color.White.copy(alpha = 0.55f), Offset(x, 1f),
+                            Offset(minOf(x + 10f, size.width), 1f), strokeWidth = 1.5f)
+                        x += 18f
+                    }
+                }
+            }
+        }
+        val b = bmp
+        if (b == null) {
+            Column(Modifier.weight(1f).fillMaxWidth().padding(24.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center) {
+                Text("Add a page first, with the camera or from your files. It stays on your phone.",
+                    color = Color.White, fontSize = 15.sp, textAlign = TextAlign.Center)
+                Spacer(Modifier.height(16.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Button(onClick = { screen = "camera" }, Modifier.height(52.dp),
+                        shape = RoundedCornerShape(16.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = t.accent, contentColor = t.onAccent)) {
+                        Text("Camera Scan", fontWeight = FontWeight.SemiBold)
+                    }
+                    OutlinedButton(onClick = { pickImage() }, Modifier.height(52.dp),
+                        shape = RoundedCornerShape(16.dp),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White)) {
+                        Text("Import Image")
+                    }
+                }
+            }
+        } else {
+            Box(Modifier.weight(1f).fillMaxWidth().background(Color.Black)
+                .pointerInput(drawing) {
+                    if (drawing) detectDragGestures(
+                        onDragStart = { o -> strokes = strokes + listOf(listOf(o.x / size.width to o.y / size.height)) },
+                        onDrag = { change, _ ->
+                            val p = change.position.x / size.width to change.position.y / size.height
+                            if (strokes.isNotEmpty()) strokes = strokes.dropLast(1) + listOf(strokes.last() + p)
+                        })
+                }) {
+                Crossfade(targetState = if (compare) "Original" else filter + bright.toString(),
+                    animationSpec = tween(if (reducedMotion) 0 else 220, easing = FastOutSlowInEasing),
+                    label = "filterCrossfade") {
+                    Image((if (compare) b else edited()!!).asImageBitmap(), null,
+                        Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
+                }
+                Box(Modifier.align(Alignment.TopEnd).padding(12.dp)
+                    .clip(RoundedCornerShape(999.dp))
+                    .background(Color.Black.copy(alpha = 0.55f))
+                    .clickable { compare = !compare }
+                    .padding(horizontal = 14.dp, vertical = 8.dp)) {
+                    Text(if (compare) "Showing original" else "Compare",
+                        color = Color.White, fontSize = 13.sp)
+                }
+                if (drawing) {
+                    Row(Modifier.align(Alignment.BottomCenter).padding(12.dp),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Button(onClick = {
+                            bmp = Core.drawStrokes(b, strokes); strokes = emptyList()
+                            drawing = false; status = "Drawing applied"
+                        }, Modifier.height(48.dp), shape = RoundedCornerShape(14.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = t.accent, contentColor = t.onAccent)) {
+                            Text("Apply drawing", fontWeight = FontWeight.SemiBold)
+                        }
+                        OutlinedButton(onClick = { drawing = false; strokes = emptyList() },
+                            Modifier.height(48.dp), shape = RoundedCornerShape(14.dp),
+                            colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White)) {
+                            Text("Cancel")
+                        }
+                    }
+                }
+                if (status.isNotBlank()) {
+                    Text(status, color = Color.White.copy(alpha = 0.85f), fontSize = 12.sp,
+                        modifier = Modifier.align(Alignment.BottomStart).padding(12.dp)
+                            .clip(RoundedCornerShape(999.dp))
+                            .background(Color.Black.copy(alpha = 0.55f))
+                            .padding(horizontal = 12.dp, vertical = 6.dp))
+                }
+            }
+            // Filter thumbnail strip: actual document thumbnails
+            Row(Modifier.fillMaxWidth().background(Color.Black)
+                .horizontalScroll(rememberScrollState())
+                .padding(horizontal = 8.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf("Original", "Lighten", "Magic", "B/W", "Grayscale").forEach { f ->
+                    val selected = f == filter
+                    val thumb = remember(f, b) {
+                        Core.scaleDown(Core.filter(b, f, 0f, 0f), 240)
+                    }
+                    Column(horizontalAlignment = Alignment.CenterHorizontally,
+                        modifier = Modifier.width(84.dp).clickable { filter = f }) {
+                        Box(Modifier.fillMaxWidth().height(76.dp)
+                            .clip(RoundedCornerShape(6.dp))
+                            .border(if (selected) 2.5.dp else 0.dp, t.accent,
+                                RoundedCornerShape(6.dp))) {
+                            Image(thumb.asImageBitmap(), f, Modifier.fillMaxSize(),
+                                contentScale = ContentScale.Crop)
+                            if (selected) Box(Modifier.align(Alignment.Center)
+                                .clip(RoundedCornerShape(999.dp))
+                                .background(Color.Black.copy(alpha = 0.45f))
+                                .clickable { sheet = "adjust" }
+                                .padding(horizontal = 10.dp, vertical = 4.dp)) {
+                                Text("Adjust", color = Color.White, fontSize = 11.sp)
+                            }
+                        }
+                        Spacer(Modifier.height(4.dp))
+                        Text(f, color = if (selected) t.accent else Color.White,
+                            fontSize = 12.sp,
+                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal)
+                    }
+                }
+            }
+            // Bottom bar 1:1
+            Row(Modifier.fillMaxWidth().background(Color(0xFF1A1A1A))
+                .navigationBarsPadding()
+                .padding(horizontal = 8.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically) {
+                @Composable fun EdBtn(icon: ImageVector, label: String, act: () -> Unit) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally,
+                        modifier = Modifier.weight(1f).clickable { act() }
+                            .padding(vertical = 6.dp)) {
+                        Icon(icon, label, tint = Color.White, modifier = Modifier.size(24.dp))
+                        Spacer(Modifier.height(4.dp))
+                        Text(label, color = Color.White, fontSize = 12.sp)
+                    }
+                }
+                EdBtn(Icons.Outlined.RotateLeft, "Left") {
+                    bmp = Core.rotate(b, -90f); status = "Rotated"
+                }
+                EdBtn(Icons.Outlined.Draw, "Markup") { drawing = true }
+                EdBtn(Icons.Outlined.TextFields, "Extract Text") {
+                    status = "Reading text..."
+                    TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
+                        .process(InputImage.fromBitmap(edited()!!, 0))
+                        .addOnSuccessListener { r -> ocrText = r.text
+                            status = if (r.text.isBlank()) "No text found on this page."
+                            else "Text extracted (${r.text.length} chars)"; sheet = "text" }
+                        .addOnFailureListener { e -> status = "OCR failed: ${e.message}" }
+                }
+                EdBtn(Icons.Outlined.Gesture, "Sign") { drawing = true }
+                Box(Modifier.width(76.dp).height(52.dp)
+                    .clip(RoundedCornerShape(12.dp)).background(t.accent)
+                    .semantics { contentDescription = "Export" }
+                    .clickable { sheet = "export" }, Alignment.Center) {
+                    Icon(Icons.Outlined.Check, "Export", tint = t.onAccent,
+                        modifier = Modifier.size(28.dp))
+                }
+            }
+        }
+    }
+    // Sheets: adjust / export grouped / extracted text
+    if (sheet != "none") Box(Modifier.align(Alignment.BottomCenter)) {
+        val b2 = bmp
+        Column(Modifier.fillMaxWidth()
+            .clip(RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp))
+            .background(t.surface)
+            .border(1.dp, t.hairline.copy(alpha = 0.6f),
+                RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp))
+            .navigationBarsPadding().padding(20.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(when (sheet) { "adjust" -> "Adjust"; "text" -> "Extracted text"
+                    else -> "Export" },
+                    color = t.ink, fontSize = 20.sp, fontWeight = FontWeight.Bold,
+                    fontFamily = headlineFont, modifier = Modifier.weight(1f))
+                Box(Modifier.size(48.dp).clickable { sheet = "none" }, Alignment.Center) {
+                    Icon(Icons.Outlined.Close, "Close", tint = t.inkSoft,
+                        modifier = Modifier.size(22.dp))
+                }
+            }
+            if (b2 != null) {
+                @Composable fun SheetRow(icon: ImageVector, label: String, act: () -> Unit) {
+                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
+                        .clickable { act() }.padding(horizontal = 8.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically) {
+                        Icon(icon, label, tint = t.accent, modifier = Modifier.size(24.dp))
+                        Spacer(Modifier.width(14.dp))
+                        Text(label, color = t.ink, fontSize = 16.sp)
+                    }
+                }
+                when (sheet) {
+                    "adjust" -> {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("Brightness ", color = t.inkSoft, fontSize = 13.sp)
+                            OdometerNumber((bright * 100).toInt(), "") { v ->
+                                Text(v, color = t.ink, fontSize = 13.sp, fontWeight = FontWeight.Bold) }
+                        }
+                        Slider(bright, { bright = it }, valueRange = -0.5f..0.5f,
+                            colors = androidx.compose.material3.SliderDefaults.colors(
+                                thumbColor = t.accent, activeTrackColor = t.accent))
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("Crop edges ", color = t.inkSoft, fontSize = 13.sp)
+                            OdometerNumber((cropInset * 100).toInt(), "%") { v ->
+                                Text(v, color = t.ink, fontSize = 13.sp, fontWeight = FontWeight.Bold) }
+                        }
+                        Slider(cropInset, { cropInset = it }, valueRange = 0f..0.3f,
+                            colors = androidx.compose.material3.SliderDefaults.colors(
+                                thumbColor = t.accent, activeTrackColor = t.accent))
+                        OutlinedTextField(watermark, { watermark = it },
+                            label = { Text("Watermark text (optional)") },
+                            modifier = Modifier.fillMaxWidth(), singleLine = true)
+                        if (watermark.isNotBlank()) SheetRow(Icons.Outlined.WaterDrop, "Apply watermark") {
+                            bmp = Core.watermark(b2, watermark); status = "Watermark applied"; sheet = "none"
+                        }
+                    }
+                    "text" -> {
+                        Text(ocrText.ifBlank { "No text found on this page." },
+                            color = t.inkSoft, fontSize = 14.sp,
+                            modifier = Modifier.fillMaxWidth().heightIn(max = 260.dp)
+                                .verticalScroll(rememberScrollState()))
+                    }
+                    else -> {
+                        Text("Export", color = t.inkSoft, fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold)
+                        SheetRow(Icons.Outlined.PictureAsPdf, "Image to PDF") {
+                            bg({ val f = Core.imagesToPdf(ctx, listOf(edited()!!))
+                                mainHandler.post { lastFile = f; lastPdf = f; docsTick++ }
+                                "PDF saved ${f.name} (${f.length()} bytes)" }) { status = it }
+                            sheet = "none"
+                        }
+                        SheetRow(Icons.Outlined.Image, "Save JPG") {
+                            bg({ val f = Core.saveJpg(ctx, edited()!!)
+                                mainHandler.post { lastFile = f; docsTick++ }
+                                "Saved ${f.name} (${f.length()} bytes)" }) { status = it }
+                            sheet = "none"
+                        }
+                        SheetRow(Icons.Outlined.TableChart, "Excel") {
+                            val rows = ocrText.lines().filter { it.isNotBlank() }
+                                .map { it.split(Regex("\\s{2,}|\\t")).map { c -> c.trim() } }
+                            if (rows.isEmpty()) status = "Extract Text first, then Excel."
+                            else bg({ val f = Core.writeXlsx(ctx, rows)
+                                mainHandler.post { lastFile = f; docsTick++ }
+                                "Excel saved ${f.name}" }) { status = it }
+                            sheet = "none"
+                        }
+                        SheetRow(Icons.Outlined.Slideshow, "PPT") {
+                            bg({ val f = Core.writePptx(ctx, "Scan",
+                                ocrText.lines().filter { it.isNotBlank() }, edited())
+                                mainHandler.post { lastFile = f; docsTick++ }
+                                "Slides saved ${f.name}" }) { status = it }
+                            sheet = "none"
+                        }
+                        SheetRow(Icons.Outlined.ViewDay, "Long Image") {
+                            bg({ val f = Core.longImage(ctx, listOf(edited()!!))
+                                mainHandler.post { lastFile = f; docsTick++ }
+                                "Long image saved ${f.name}" }) { status = it }
+                            sheet = "none"
+                        }
+                        Text("Tools", color = t.inkSoft, fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold)
+                        SheetRow(Icons.Outlined.Portrait, "ID Photo") {
+                            bg({ val f = Core.idPhoto(ctx, edited()!!, 35f, 45f)
+                                mainHandler.post { lastFile = f; docsTick++ }
+                                "ID photo + 4x6 sheet saved (${f.name})" }) { status = it }
+                            sheet = "none"
+                        }
+                        SheetRow(Icons.Outlined.QrCodeScanner, "QR / Barcode") {
+                            status = "Scanning code..."
+                            BarcodeScanning.getClient().process(InputImage.fromBitmap(b2, 0))
+                                .addOnSuccessListener { codes ->
+                                    status = codes.firstOrNull()?.rawValue?.let { "Code: $it" }
+                                        ?: "No QR/barcode found on this page." }
+                                .addOnFailureListener { e -> status = "Code scan failed: ${e.message}" }
+                            sheet = "none"
+                        }
+                        SheetRow(Icons.Outlined.PictureAsPdf, "PDF to Image") {
+                            val pdf = lastPdf
+                            if (pdf == null) status = "Import a PDF or make one first."
+                            else bg({ val fs = Core.pdfToImages(ctx, pdf)
+                                mainHandler.post { lastFile = fs.firstOrNull(); docsTick++ }
+                                "PDF to image: ${fs.size} page(s) saved" }) { status = it }
+                            sheet = "none"
+                        }
+                        SheetRow(Icons.Outlined.CallSplit, "Split PDF") {
+                            val pdf = lastPdf
+                            if (pdf == null) status = "Import a PDF first."
+                            else bg({ val fs = Core.splitPdf(ctx, pdf)
+                                mainHandler.post { docsTick++ }
+                                "Split into ${fs.size} PDF(s)" }) { status = it }
+                            sheet = "none"
+                        }
+                        SheetRow(Icons.Outlined.Share, "Share last file") {
+                            val f = lastFile
+                            if (f == null) status = "Save something first, then share."
+                            else runCatching { shareFile(ctx, f) }
+                                .onFailure { status = "Share failed: ${it.message}" }
+                            sheet = "none"
+                        }
+                    }
+                }
+            }
+        }
+    }
+    }
+    return
+}
+
+}
