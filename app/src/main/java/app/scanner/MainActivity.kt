@@ -496,7 +496,7 @@ fun App() {
                 var tx = 0
                 while (tx < size.width) {
                     drawImage(grainTile, dstOffset = PxOffset(tx, ty),
-                        dstSize = PxSize(tile, tile), alpha = if (!grainOn) 0f else if (isMocha) 0.05f else 0.08f, blendMode = BlendMode.Overlay)
+                        dstSize = PxSize(tile, tile), alpha = if (!grainOn) 0f else if (isMocha) 0.07f else 0.14f, blendMode = BlendMode.Overlay)
                     tx += tile
                 }
                 ty += tile
@@ -1446,6 +1446,7 @@ fun App() {
                                 }
                             }
                         }
+                    }
                 }
             }
             fun toolIcon(name: String): ImageVector = when (name) {
@@ -1976,5 +1977,4 @@ fun App() {
         }
         }
     }
-}
 }
