@@ -172,9 +172,27 @@ fun App() {
         val headlineFont = FontFamily(Font(R.font.oswald_bold, FontWeight.Bold))
         Box(Modifier.fillMaxSize()) {
         // Sir: gradient background (not solid) + grain + glow, all 3 themes.
-        // Diagonal theme gradient desk -> surface -> panel, two soft accent
-        // radial glows, deterministic fine grain. Subtle, never overpowering;
-        // drawn behind content, intercepts no touches.
+        // Each theme mixes ALL THREE of its palette colours into the
+        // background gradient + glows (blended dark enough for text contrast):
+        //  Aubergine: Ice Silver #DDE3E8 + Deep Aubergine #3A0F34 + Marigold #EAAA00
+        //  Mocha:     Mocha #5B4632 + Champagne #F4D9A0 + Burnt Amber #C8792C
+        //  Charcoal:  Charcoal #171717 + Forest #06110C + Crimson #A31C1B
+        // Subtle, never overpowering; behind content, intercepts no touches.
+        fun mix(a: Color, b: Color, f: Float) = androidx.compose.ui.graphics.lerp(a, b, f)
+        val (palA, palB, palC) = when (themeId) {
+            EditorThemeId.CARBON_LIME -> Triple(Color(0xFF3A0F34), Color(0xFFEAAA00), Color(0xFFDDE3E8))
+            EditorThemeId.CHARCOAL_AMBER -> Triple(Color(0xFF5B4632), Color(0xFFC8792C), Color(0xFFF4D9A0))
+            EditorThemeId.CABERNET -> Triple(Color(0xFF171717), Color(0xFFA31C1B), Color(0xFF06110C))
+        }
+        val bgStops = arrayOf(
+            0.00f to mix(palA, Color.Black, 0.45f),
+            0.36f to palA,
+            0.64f to mix(palA, palB, 0.34f),
+            0.86f to mix(palA, palC, when (themeId) {
+                EditorThemeId.CABERNET -> 0.55f
+                EditorThemeId.CHARCOAL_AMBER -> 0.16f
+                else -> 0.24f }),
+            1.00f to mix(palA, Color.Black, 0.38f))
         val grain = remember {
             var seed = 0x2F6E2B1L
             fun rnd(): Float { seed = seed * 6364136223846793005L + 1442695040888963407L
@@ -183,18 +201,20 @@ fun App() {
         }
         Canvas(Modifier.fillMaxSize()) {
             drawRect(Brush.linearGradient(
-                colors = listOf(t.desk, t.surface, t.panel, t.desk),
+                colorStops = bgStops,
                 start = Offset(0f, 0f), end = Offset(size.width, size.height)))
+            // Glow 1: palette colour B (Marigold / Burnt Amber / Crimson)
             drawRect(Brush.radialGradient(
-                colors = listOf(t.accent.copy(alpha = 0.26f), Color.Transparent),
+                colors = listOf(palB.copy(alpha = 0.30f), Color.Transparent),
                 center = Offset(size.width * 0.88f, size.height * 0.06f),
                 radius = size.width * 0.95f))
+            // Glow 2: palette colour C (Ice Silver / Champagne / Forest)
             drawRect(Brush.radialGradient(
-                colors = listOf(t.accent.copy(alpha = 0.13f), Color.Transparent),
+                colors = listOf(palC.copy(alpha = if (themeId == EditorThemeId.CABERNET) 0.35f else 0.16f), Color.Transparent),
                 center = Offset(size.width * 0.05f, size.height * 0.96f),
                 radius = size.width * 0.85f))
             drawRect(Brush.radialGradient(
-                colors = listOf(t.ink.copy(alpha = 0.07f), Color.Transparent),
+                colors = listOf(palB.copy(alpha = 0.12f), Color.Transparent),
                 center = Offset(size.width * 0.15f, size.height * 0.30f),
                 radius = size.width * 0.70f))
             grain.forEachIndexed { i, (gx, gy, gr) ->
@@ -207,7 +227,7 @@ fun App() {
         }
         if (!onboarded) {
             Box(Modifier.fillMaxSize().border(3.dp, Brush.linearGradient(
-                listOf(t.accent.copy(alpha = 0.55f), Color.Transparent, t.accent.copy(alpha = 0.35f))),
+                listOf(palB.copy(alpha = 0.65f), palC.copy(alpha = 0.35f), palB.copy(alpha = 0.45f))),
                 androidx.compose.ui.graphics.RectangleShape))
         }
         Column(Modifier.fillMaxSize().statusBarsPadding().padding(horizontal = 16.dp)) {
