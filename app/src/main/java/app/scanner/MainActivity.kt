@@ -185,13 +185,13 @@ fun App() {
             EditorThemeId.CABERNET -> Triple(Color(0xFF171717), Color(0xFFA31C1B), Color(0xFF06110C))
         }
         val bgStops = arrayOf(
-            0.00f to mix(palA, Color.Black, 0.45f),
-            0.36f to palA,
-            0.64f to mix(palA, palB, 0.34f),
+            0.00f to mix(palA, Color.Black, 0.50f),
+            0.36f to mix(palA, Color.Black, 0.12f),
+            0.64f to mix(mix(palA, Color.Black, 0.10f), palB, 0.26f),
             0.86f to mix(palA, palC, when (themeId) {
                 EditorThemeId.CABERNET -> 0.55f
-                EditorThemeId.CHARCOAL_AMBER -> 0.16f
-                else -> 0.24f }),
+                EditorThemeId.CHARCOAL_AMBER -> 0.12f
+                else -> 0.16f }),
             1.00f to mix(palA, Color.Black, 0.38f))
         val grain = remember {
             var seed = 0x2F6E2B1L
@@ -205,16 +205,16 @@ fun App() {
                 start = Offset(0f, 0f), end = Offset(size.width, size.height)))
             // Glow 1: palette colour B (Marigold / Burnt Amber / Crimson)
             drawRect(Brush.radialGradient(
-                colors = listOf(palB.copy(alpha = 0.30f), Color.Transparent),
+                colors = listOf(palB.copy(alpha = 0.20f), Color.Transparent),
                 center = Offset(size.width * 0.88f, size.height * 0.06f),
                 radius = size.width * 0.95f))
             // Glow 2: palette colour C (Ice Silver / Champagne / Forest)
             drawRect(Brush.radialGradient(
-                colors = listOf(palC.copy(alpha = if (themeId == EditorThemeId.CABERNET) 0.35f else 0.16f), Color.Transparent),
+                colors = listOf(palC.copy(alpha = if (themeId == EditorThemeId.CABERNET) 0.30f else 0.10f), Color.Transparent),
                 center = Offset(size.width * 0.05f, size.height * 0.96f),
                 radius = size.width * 0.85f))
             drawRect(Brush.radialGradient(
-                colors = listOf(palB.copy(alpha = 0.12f), Color.Transparent),
+                colors = listOf(palB.copy(alpha = 0.08f), Color.Transparent),
                 center = Offset(size.width * 0.15f, size.height * 0.30f),
                 radius = size.width * 0.70f))
             grain.forEachIndexed { i, (gx, gy, gr) ->
@@ -508,7 +508,7 @@ fun App() {
                     }
                     Spacer(Modifier.height(12.dp))
                     OutlinedTextField(query, { query = it }, placeholder = { Text("Search tools") },
-                        singleLine = true, shape = RoundedCornerShape(999.dp), modifier = Modifier.fillMaxWidth(), leadingIcon = { Icon(Icons.Filled.Search, "Search", tint = t.inkSoft) })
+                        singleLine = true, shape = RoundedCornerShape(999.dp), modifier = Modifier.fillMaxWidth(), leadingIcon = { Icon(Icons.Filled.Search, "Search", tint = t.inkSoft) }, colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(focusedTextColor = t.ink, unfocusedTextColor = t.ink, focusedPlaceholderColor = t.inkSoft, unfocusedPlaceholderColor = t.inkSoft, focusedBorderColor = t.hairline, unfocusedBorderColor = t.hairline))
                     if (status.isNotBlank()) {
                         Spacer(Modifier.height(8.dp))
                         Text(status, color = t.inkSoft, fontSize = 12.sp)
