@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Post-compile emulator walk: counted steps, screenshots, honest FAILs."""
 import subprocess, time, xml.etree.ElementTree as ET, os, sys, struct, zlib
-PKG="app.scanner.clone"; OUT="shots"; os.makedirs(OUT,exist_ok=True)
+PKG="app.scanner.clone"; OUT=os.path.join(os.environ.get("GITHUB_WORKSPACE",os.getcwd()),"shots"); os.makedirs(OUT,exist_ok=True)
 results=[]
 def sh(*a): return subprocess.run(a,capture_output=True,text=True,timeout=120)
 def shot(name):
@@ -41,8 +41,8 @@ def sample_png(path):
     def chunk(t,d): return struct.pack(">I",len(d))+t+d+struct.pack(">I",zlib.crc32(t+d)&0xffffffff)
     png=b"\x89PNG\r\n\x1a\n"+chunk(b"IHDR",struct.pack(">IIBBBBB",w,h,8,2,0,0,0))+chunk(b"IDAT",zlib.compress(raw))+chunk(b"IEND",b"")
     open(path,"wb").write(png)
-sample_png("sample-doc.png")
-sh("adb","push","sample-doc.png","/sdcard/Pictures/sample-doc.png")
+sample_png(os.path.join(os.environ.get("GITHUB_WORKSPACE",os.getcwd()),"sample-doc.png"))
+sh("adb","push",os.path.join(os.environ.get("GITHUB_WORKSPACE",os.getcwd()),"sample-doc.png"),"/sdcard/Pictures/sample-doc.png")
 sh("adb","shell","am","broadcast","-a","android.intent.action.MEDIA_SCANNER_SCAN_FILE","-d","file:///sdcard/Pictures/sample-doc.png")
 step("install",lambda: "Success" in sh("adb","install","-r","app/build/outputs/apk/debug/app-debug.apk").stdout)
 sh("adb","shell","pm","clear",PKG)
