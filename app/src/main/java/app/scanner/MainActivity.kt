@@ -26,6 +26,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -110,6 +111,7 @@ import androidx.compose.ui.unit.sp
 import androidx.core.content.FileProvider
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.AnimatedVisibility as AnimVis
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
@@ -821,7 +823,7 @@ fun App() {
                     }
                     Box(Modifier.weight(1f).fillMaxWidth().background(Color(0xFF0A0A0A))
                         .pointerInput(Unit) {
-                            androidx.compose.foundation.gestures.detectTapGestures { o -> focusPt = o }
+                            detectTapGestures { o -> focusPt = o }
                         }) {
                         if (camGranted) {
                             androidx.compose.ui.viewinterop.AndroidView(
@@ -1222,7 +1224,7 @@ fun App() {
                     }
                 }
                 // Sheets: adjust / export grouped / extracted text
-                AnimatedVisibility(sheet != "none",
+                AnimVis(sheet != "none",
                     enter = if (reducedMotion) fadeIn(tween(0))
                         else fadeIn(tween(200)) + slideInVertically(tween(260, easing = FastOutSlowInEasing)) { it },
                     exit = fadeOut(tween(if (reducedMotion) 0 else 160)) +
@@ -1979,4 +1981,5 @@ fun App() {
         }
         }
     }
+}
 }
