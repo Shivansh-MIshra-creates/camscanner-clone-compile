@@ -35,7 +35,7 @@ class MainActivity : ComponentActivity() {
 }
 fun savePdf(ctx: android.content.Context, bmp: Bitmap): File {
  val doc = PdfDocument(); val page = doc.startPage(PdfDocument.PageInfo.Builder(595, 842, 1).create())
- val dst = RectF(24f, 24f, 571f, 818f); page.canvas.drawBitmap(bmp, null, dst, Paint(Paint.FILTER_BITMAP_FLAG))
+ val dst = android.graphics.RectF(24f, 24f, 571f, 818f); page.canvas.drawBitmap(bmp, null, dst, android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG))
  doc.finishPage(page); val f = File(ctx.getExternalFilesDir(null), "scan.pdf")
  FileOutputStream(f).use { doc.writeTo(it) }; doc.close(); return f
 }
@@ -68,7 +68,7 @@ fun pdfToImage(ctx: android.content.Context, pdf: File): File {
      Text(w.label, color = t.ink, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold)
      Text(status, color = t.accent)
      bmp?.let { b ->
-      val m = ColorMatrix(floatArrayOf(1f,0f,0f,0f,bright, 0f,1f,0f,0f,bright, 0f,0f,1f,0f,bright, 0f,0f,0f,1f,0f))
+      val m = androidx.compose.ui.graphics.ColorMatrix(floatArrayOf(1f,0f,0f,0f,bright, 0f,1f,0f,0f,bright, 0f,0f,1f,0f,bright, 0f,0f,0f,1f,0f))
       Image(b.asImageBitmap(), null, Modifier.fillMaxWidth().height(360.dp).clip(RoundedCornerShape(12.dp))
        .pointerInput(Unit) { detectDragGestures { _, d -> crop = (crop + d.x / 2000f).coerceIn(0.5f, 1f) } },
        contentScale = ContentScale.Crop, colorFilter = ColorFilter.colorMatrix(m))
