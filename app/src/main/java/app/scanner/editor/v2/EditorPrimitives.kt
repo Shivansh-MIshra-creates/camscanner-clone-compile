@@ -1,4 +1,5 @@
 package app.scanner.editor.v2
+import androidx.compose.ui.unit.dp
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility

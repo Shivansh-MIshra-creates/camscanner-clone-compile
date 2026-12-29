@@ -64,7 +64,7 @@ fun WatermarkWindow(
                     ),
                 )
             }
-            ValueSlider("Opacity", spec.opacity, 0.05f..0.9f, { v -> "${(v * 100).toInt()}%" }) {
+            ValueSlider("Opacity", spec.opacity, 0.05f .. 0.9f, { v -> "${(v * 100).toInt()}%" }) {
                 onSpec(spec.copy(opacity = it))
             }
             ToggleRow("Repeat across page", spec.tiled) { onSpec(spec.copy(tiled = it)) }

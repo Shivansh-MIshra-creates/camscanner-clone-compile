@@ -51,7 +51,7 @@ fun EraseWindow(
                 "Brush over marks, stamps or handwriting to remove them.",
                 style = bodyStyle(), color = t.inkSoft,
             )
-            ValueSlider("Brush width", width, 0.01f..0.12f, { v -> "${(v * 100).toInt()}%" }) { width = it }
+            ValueSlider("Brush width", width, 0.01f .. 0.12f, { v -> "${(v * 100).toInt()}%" }) { width = it }
             androidx.compose.animation.AnimatedVisibility(
                 visible = FeatureLogic.eraseNeedsConfirm(coverage),
                 enter = expandVertically(motionTween(Motion.STANDARD_MS)) + fadeIn(motionTween(Motion.STANDARD_MS)),

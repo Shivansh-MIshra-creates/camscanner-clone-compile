@@ -74,7 +74,7 @@ object FeatureLogic {
         (size.widthMm / 25.4f * dpi).roundToInt() to (size.heightMm / 25.4f * dpi).roundToInt()
     fun idAspect(size: IdSize): Float = size.widthMm / size.heightMm
     /** Head height must sit in the usual 70–80% of frame height band. */
-    fun headInBand(headFraction: Float): Boolean = headFraction in 0.70f..0.80f
+    fun headInBand(headFraction: Float): Boolean = headFraction in 0.70f .. 0.80f
 
     // ---- Formula ----
     /** Normalize a typed formula: trim, collapse spaces, map symbols. */
