@@ -19,6 +19,10 @@ jobs:
       cp app/build/outputs/apk/debug/app-debug.apk ScannerClone-0.1.0-debug.apk
       ls -lh ScannerClone-0.1.0-debug.apk; sha256sum ScannerClone-0.1.0-debug.apk | tee apk.sha256
       gh release create "apk-${{ github.run_number }}" ScannerClone-0.1.0-debug.apk apk.sha256 --title "ScannerClone APK ${{ github.run_number }}" --notes "Compile+unit tests passed run ${{ github.run_id }}. Post-compile emulator walk follows." || gh release upload "apk-${{ github.run_number }}" ScannerClone-0.1.0-debug.apk apk.sha256 --clobber
+   - name: Enable KVM
+     run: |
+      echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+      sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm
    - name: Post-compile emulator walk (onboarding/home/import/convert)
      continue-on-error: true
      timeout-minutes: 15
