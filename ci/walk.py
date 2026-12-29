@@ -48,10 +48,11 @@ step("install",lambda: "Success" in sh("adb","install","-r","app/build/outputs/a
 sh("adb","shell","pm","clear",PKG)
 step("launch",lambda: sh("adb","shell","am","start","-n",f"{PKG}/app.scanner.MainActivity").returncode==0 and (time.sleep(5) or True))
 shot("01-onboarding")
+open(f"{OUT}/logcat.txt","w").write(sh("adb","logcat","-d","-t","300").stdout)
 step("onboarding-visible",lambda: has("Get started"))
 step("onboarding-skip-or-start",lambda: tap("Get started",3))
 shot("02-home")
-step("home-clean",lambda: has("Camera Scan") and has("Import Image") and has("Tools"))
+step("home-clean",lambda: has("Smart Scan") and has("Import Images") and has("Tools"))
 step("theme-switch",lambda: tap("Appearance",2) and tap("Charcoal",2))
 shot("03-home-theme-amber")
 step("theme-cabernet",lambda: tap("Appearance",2) and tap("Cabernet",2)); shot("03b-home-theme-cabernet")
@@ -62,9 +63,9 @@ step("me-appearance",lambda: tap("Me",2) and has("Appearance")); shot("03f-me-ap
 step("home-tab",lambda: tap("Home",2) and has("Recents")); shot("03g-home-final")
 step("tool-extract-opens-editor",lambda: tap("Extract Text",3) and has("Add a page first"))
 shot("04-editor-empty")
-step("back-home",lambda: tap("Home",2) and has("Camera Scan"))
+step("back-home",lambda: tap("Home",2) and has("Smart Scan"))
 def import_doc():
-    if not tap("Import Image",3): return False
+    if not tap("Import Images",3): return False
     time.sleep(2); shot("05-picker")
     for label in ["sample-doc","Pictures","Downloads","Recent"]:
         if tap(label,3): break
