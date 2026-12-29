@@ -172,7 +172,7 @@ fun SheetEntrance(content: @Composable () -> Unit) {
     var entered by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { entered = true }
     val reduced = LocalReducedMotion.current
-    AnimatedVisibility(
+    androidx.compose.animation.AnimatedVisibility(
         visible = entered,
         enter = if (reduced) fadeIn(motionTween(0))
         else fadeIn(motionTween(Motion.STANDARD_MS)) +
@@ -224,7 +224,7 @@ fun Panel(content: @Composable ColumnScope.() -> Unit) {
 @Composable
 fun ExpandingSection(visible: Boolean, content: @Composable () -> Unit) {
     val reduced = LocalReducedMotion.current
-    AnimatedVisibility(
+    androidx.compose.animation.AnimatedVisibility(
         visible = visible,
         enter = if (reduced) fadeIn(motionTween(0))
         else expandVertically(motionTween(Motion.STANDARD_MS)) + fadeIn(motionTween(Motion.STANDARD_MS)),

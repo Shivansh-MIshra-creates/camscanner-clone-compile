@@ -45,7 +45,7 @@ fun AnnotateWindow(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Segmented(listOf("Text", "Brush", "Erase"), tool) { tool = it }
-                AnimatedVisibility(
+                androidx.compose.animation.AnimatedVisibility(
                     visible = feedback != null,
                     enter = fadeIn(motionTween(Motion.STANDARD_MS)) +
                         slideInVertically(motionTween(Motion.STANDARD_MS)) { it / 2 },
@@ -72,7 +72,7 @@ fun AnnotateWindow(
                             .clickable(interactionSource = source, indication = ripple()) { colour = i },
                         contentAlignment = Alignment.Center,
                     ) {
-                        AnimatedVisibility(
+                        androidx.compose.animation.AnimatedVisibility(
                             visible = i == colour,
                             enter = fadeIn(motionTween(Motion.MICRO_MS)) +
                                 scaleIn(motionTween(Motion.MICRO_MS), initialScale = 0.6f),

@@ -45,7 +45,7 @@ fun EditorShell(
                 ToolButton(PhosphorIcon.ARROW_LEFT, "Back") { onBack() }
                 Column(Modifier.weight(1f)) {
                     Text(title, style = titleStyle(), color = t.ink, maxLines = 1)
-                    AnimatedVisibility(
+                    androidx.compose.animation.AnimatedVisibility(
                         visible = dirty,
                         enter = fadeIn(motionTween(Motion.STANDARD_MS)),
                         exit = fadeOut(motionTween(Motion.MICRO_MS)),

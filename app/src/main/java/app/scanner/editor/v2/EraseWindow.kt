@@ -52,7 +52,7 @@ fun EraseWindow(
                 style = bodyStyle(), color = t.inkSoft,
             )
             ValueSlider("Brush width", width, 0.01f..0.12f, { v -> "${(v * 100).toInt()}%" }) { width = it }
-            AnimatedVisibility(
+            androidx.compose.animation.AnimatedVisibility(
                 visible = FeatureLogic.eraseNeedsConfirm(coverage),
                 enter = expandVertically(motionTween(Motion.STANDARD_MS)) + fadeIn(motionTween(Motion.STANDARD_MS)),
                 exit = shrinkVertically(motionTween(Motion.MICRO_MS)) + fadeOut(motionTween(Motion.MICRO_MS)),

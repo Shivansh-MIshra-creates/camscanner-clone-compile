@@ -37,7 +37,7 @@ fun IdWindow(
                 "${size.widthMm.toInt()} × ${size.heightMm.toInt()} mm, $pxW × $pxH px",
                 style = numericStyle(), color = t.ink,
             )
-            AnimatedVisibility(
+            androidx.compose.animation.AnimatedVisibility(
                 visible = !headOk,
                 enter = fadeIn(motionTween(Motion.STANDARD_MS)),
                 exit = fadeOut(motionTween(Motion.MICRO_MS)),

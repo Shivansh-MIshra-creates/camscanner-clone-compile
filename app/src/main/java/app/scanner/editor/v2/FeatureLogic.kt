@@ -77,7 +77,7 @@ object FeatureLogic {
     fun headInBand(headFraction: Float): Boolean = headFraction in 0.70f..0.80f
 
     // ---- Formula ----
-    /** Normalize a typed formula: trim, collapse spaces, map ×/÷ to */. */
+    /** Normalize a typed formula: trim, collapse spaces, map symbols. */
     fun normalizeFormula(raw: String): String =
         raw.trim().replace(Regex("\\s+"), " ").replace('×', '*').replace('÷', '/')
     fun formulaBalanced(s: String): Boolean {

@@ -58,10 +58,8 @@ object Motion {
     const val THEME_MS = 260
 }
 
-@Composable
-fun motionMs(base: Int): Int = if (LocalReducedMotion.current) 0 else base
+fun motionMs(base: Int): Int = base
 
-@Composable
 fun <T> motionTween(baseMs: Int) =
     tween<T>(durationMillis = motionMs(baseMs), easing = FastOutSlowInEasing)
 

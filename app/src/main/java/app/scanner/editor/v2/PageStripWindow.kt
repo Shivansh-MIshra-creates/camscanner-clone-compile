@@ -71,7 +71,7 @@ fun PageStripWindow(
                 val ring = animatedColor(if (i == current) t.accent else t.hairline, "pageRing")
                 val numberColor = animatedColor(if (i == current) t.ink else t.inkSoft, "pageNumber")
                 val lift = animatedFloat(if (draggingId == p.id) 1.06f else 1f, "pageLift")
-                AnimatedVisibility(
+                androidx.compose.animation.AnimatedVisibility(
                     visible = collapsingId != p.id,
                     enter = expandHorizontally(motionTween(Motion.STANDARD_MS)) +
                         fadeIn(motionTween(Motion.STANDARD_MS)),
@@ -147,7 +147,7 @@ fun PageStripWindow(
                 }
             }
         }
-        AnimatedVisibility(
+        androidx.compose.animation.AnimatedVisibility(
             visible = removed != null,
             enter = expandVertically(motionTween(Motion.STANDARD_MS)) +
                 fadeIn(motionTween(Motion.STANDARD_MS)),

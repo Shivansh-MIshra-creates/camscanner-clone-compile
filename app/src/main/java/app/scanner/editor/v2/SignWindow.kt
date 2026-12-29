@@ -81,7 +81,7 @@ fun SignWindow(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 PanelTitle("Sign")
-                AnimatedVisibility(
+                androidx.compose.animation.AnimatedVisibility(
                     visible = feedback != null,
                     enter = fadeIn(motionTween(Motion.STANDARD_MS)) +
                         slideInVertically(motionTween(Motion.STANDARD_MS)) { it / 2 },
@@ -142,7 +142,7 @@ fun SignWindow(
                 } else {
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(t.space3)) {
                         items(templates, key = { it.id }) { a ->
-                          AnimatedVisibility(
+                          androidx.compose.animation.AnimatedVisibility(
                             visible = collapsingId != a.id,
                             enter = expandHorizontally(motionTween(Motion.STANDARD_MS)) +
                                 fadeIn(motionTween(Motion.STANDARD_MS)),

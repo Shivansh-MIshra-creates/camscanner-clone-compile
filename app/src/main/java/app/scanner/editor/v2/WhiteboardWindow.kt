@@ -31,7 +31,7 @@ fun WhiteboardWindow(
         }
         Panel {
             PanelTitle("Whiteboard")
-            AnimatedVisibility(
+            androidx.compose.animation.AnimatedVisibility(
                 visible = FeatureLogic.glareWarning(glare),
                 enter = fadeIn(motionTween(Motion.STANDARD_MS)),
                 exit = fadeOut(motionTween(Motion.MICRO_MS)),

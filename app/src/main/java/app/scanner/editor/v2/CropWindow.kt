@@ -1,4 +1,5 @@
 package app.scanner.editor.v2
+import androidx.compose.ui.unit.dp
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
@@ -111,7 +112,7 @@ fun CropWindow(
                 }
             }
         }
-        AnimatedVisibility(
+        androidx.compose.animation.AnimatedVisibility(
             visible = !quad.isValid(),
             enter = expandVertically(motionTween(Motion.STANDARD_MS)) + fadeIn(motionTween(Motion.STANDARD_MS)),
             exit = shrinkVertically(motionTween(Motion.STANDARD_MS)) + fadeOut(motionTween(Motion.MICRO_MS)),

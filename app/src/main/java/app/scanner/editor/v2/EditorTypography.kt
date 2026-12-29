@@ -5,7 +5,6 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.font.FontFeatureSettings
 import androidx.compose.ui.unit.sp
 
 /** Type contract (L-CAM-03): Sora bold headings + Manrope body, clean luxurious.
@@ -36,14 +35,14 @@ val LocalEditorFonts = staticCompositionLocalOf { EditorFonts.FALLBACK }
 
 @Composable fun labelStyle(): TextStyle =
     TextStyle(fontFamily = LocalEditorFonts.current.body, fontSize = 13.sp, lineHeight = 18.sp, fontWeight = FontWeight.Medium,
-        fontFeatureSettings = FontFeatureSettings("tnum"))
+        fontFeatureSettings = "tnum")
 
 @Composable fun captionStyle(): TextStyle =
     TextStyle(fontFamily = LocalEditorFonts.current.body, fontSize = 12.sp, lineHeight = 16.sp,
-        fontFeatureSettings = FontFeatureSettings("tnum"))
+        fontFeatureSettings = "tnum")
 
 /** Every count/dimension/percentage uses this: tabular numerals (gate 19),
  *  so digits never jitter or change width as values change. */
 @Composable fun numericStyle(): TextStyle =
     TextStyle(fontFamily = LocalEditorFonts.current.body, fontSize = 13.sp, lineHeight = 18.sp,
-        fontWeight = FontWeight.Medium, fontFeatureSettings = FontFeatureSettings("tnum"))
+        fontWeight = FontWeight.Medium, fontFeatureSettings = "tnum")

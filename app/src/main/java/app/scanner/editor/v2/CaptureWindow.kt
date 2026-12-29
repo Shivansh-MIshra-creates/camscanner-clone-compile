@@ -30,7 +30,7 @@ fun CaptureWindow(
     Column(Modifier.fillMaxSize().background(t.desk)) {
         Box(Modifier.weight(1f).fillMaxWidth().padding(t.gutter)) {
             previewContent()
-            AnimatedVisibility(
+            androidx.compose.animation.AnimatedVisibility(
                 visible = true, enter = fadeIn(motionTween(Motion.STANDARD_MS)),
                 exit = fadeOut(motionTween(Motion.MICRO_MS)),
                 modifier = Modifier.align(Alignment.TopStart),

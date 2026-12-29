@@ -35,7 +35,7 @@ fun FormulaWindow(
                     focusedTextColor = t.ink, unfocusedTextColor = t.ink,
                 ),
             )
-            AnimatedVisibility(
+            androidx.compose.animation.AnimatedVisibility(
                 visible = text.isNotBlank() && !ready,
                 enter = fadeIn(motionTween(Motion.STANDARD_MS)),
                 exit = fadeOut(motionTween(Motion.MICRO_MS)),
