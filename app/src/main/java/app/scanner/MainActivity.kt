@@ -205,8 +205,8 @@ fun App() {
                         Text("Add a page first — camera or import. Your file stays on this phone.", color = t.inkSoft)
                         Spacer(Modifier.height(12.dp))
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Button(onClick = { camera.launch(null) }, shape = RoundedCornerShape(20.dp)) { Text("Camera Scan") }
-                            OutlinedButton(onClick = { pickImage.launch("image/*") }, shape = RoundedCornerShape(20.dp)) { Text("Import Image") }
+                            Button(onClick = { camera.launch(null) }, shape = RoundedCornerShape(20.dp), colors = ButtonDefaults.buttonColors(containerColor = t.accent, contentColor = t.onAccent)) { Text("Camera Scan") }
+                            OutlinedButton(onClick = { pickImage.launch("image/*") }, shape = RoundedCornerShape(20.dp), colors = ButtonDefaults.outlinedButtonColors(contentColor = t.accent)) { Text("Import Image") }
                         }
                     } else {
                         Box(Modifier.fillMaxWidth().height(340.dp).clip(RoundedCornerShape(20.dp))
