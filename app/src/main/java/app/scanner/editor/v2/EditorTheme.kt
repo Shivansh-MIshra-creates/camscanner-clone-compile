@@ -16,7 +16,7 @@ data class EditorTokens(val id:EditorThemeId,val desk:Color,val surface:Color,va
  // Exact Sir palette accent for fills (crimson A31C1B etc.); accent above
  // is the readable text/icon tint derived from it. White on crimson 7.67:1.
  val accentFill get()=when(id){EditorThemeId.CARBON_LIME->Color(0xFFEAAA00);EditorThemeId.CHARCOAL_AMBER->Color(0xFFC8792C);EditorThemeId.CABERNET->Color(0xFFA31C1B)}
- val onAccentFill get()=when(id){EditorThemeId.CARBON_LIME->Color(0xFF2A0A26);else->Color(0xFFFFFFFF)}
+ val onAccentFill get()=when(id){EditorThemeId.CARBON_LIME->Color(0xFF2A0A26);EditorThemeId.CHARCOAL_AMBER->Color(0xFF3E2E20);EditorThemeId.CABERNET->Color(0xFFFFFFFF)}
  val palA get()=when(id){EditorThemeId.CARBON_LIME->Color(0xFF3A0F34);EditorThemeId.CHARCOAL_AMBER->Color(0xFF5B4632);EditorThemeId.CABERNET->Color(0xFF171717)}
  val palB get()=accentFill
  val palC get()=when(id){EditorThemeId.CARBON_LIME->Color(0xFFDDE3E8);EditorThemeId.CHARCOAL_AMBER->Color(0xFFF4D9A0);EditorThemeId.CABERNET->Color(0xFF06110C)}
