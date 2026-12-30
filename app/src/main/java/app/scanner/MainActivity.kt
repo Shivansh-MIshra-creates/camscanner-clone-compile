@@ -301,11 +301,15 @@ private fun EdgeGlow(primary: Color, secondary: Color, strength: Float, reduced:
 fun App() {
     val ctx = LocalContext.current
     val prefs = remember { ctx.getSharedPreferences("scanner", Context.MODE_PRIVATE) }
+    val intent = (ctx as? Activity)?.intent
     var themeId by remember {
-        mutableStateOf(runCatching { EditorThemeId.valueOf(prefs.getString("theme", "") ?: "") }
+        mutableStateOf(runCatching { EditorThemeId.valueOf(
+            intent?.getStringExtra("theme") ?: prefs.getString("theme", "") ?: "") }
             .getOrDefault(EditorThemeId.CARBON_LIME))
     }
-    var onboarded by remember { mutableStateOf(prefs.getBoolean("onboarded", false)) }
+    var onboarded by remember { mutableStateOf(
+        if (intent?.hasExtra("onboarded") == true) intent.getBooleanExtra("onboarded", false)
+        else prefs.getBoolean("onboarded", false)) }
     val screenState = remember { mutableStateOf("home") }
     var screen by screenState
     val toolState = remember { mutableStateOf("Scan") }
@@ -966,7 +970,7 @@ fun App() {
                         }
                     }
                     Spacer(Modifier.height(6.dp))
-                    Text(label, color = t.ink, fontSize = 12.sp, textAlign = TextAlign.Center, maxLines = 1)
+                    Text(label, color = t.ink, fontSize = 12.sp, textAlign = TextAlign.Center, maxLines = 2, modifier = Modifier.height(30.dp))
                 }
             }
 

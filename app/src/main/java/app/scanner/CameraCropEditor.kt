@@ -205,7 +205,7 @@ if (screen == "camera") {
     var focusPt by remember { mutableStateOf<Offset?>(null) }
     val imageCapture = remember { androidx.camera.core.ImageCapture.Builder().build() }
     Column(Modifier.fillMaxSize().background(Color.Black)) {
-        Row(Modifier.fillMaxWidth().background(Color.Black)
+        Row(Modifier.fillMaxWidth().background(Color.Black).statusBarsPadding()
             .padding(horizontal = 8.dp, vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(48.dp).semantics { contentDescription = "Close camera" }
@@ -381,12 +381,12 @@ if (screen == "camera") {
 if (screen == "crop") {
     // Crop 1:1: back + Crop, full image black bg, accent frame
     // corner dots + edge pills draggable, Left/Right/Auto/Next.
-    var cL by remember { mutableFloatStateOf(0.06f) }
-    var cT by remember { mutableFloatStateOf(0.06f) }
-    var cR by remember { mutableFloatStateOf(0.94f) }
-    var cB by remember { mutableFloatStateOf(0.94f) }
+    // Real outline: 4 independent corner points (fractions), dragged
+    // directly; edge pills drag a whole edge; Next = perspective warp.
+    var pts by remember { mutableStateOf(listOf(
+        0.06f to 0.06f, 0.94f to 0.06f, 0.94f to 0.94f, 0.06f to 0.94f)) }
     Column(Modifier.fillMaxSize().background(Color.Black)) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
+        Row(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 8.dp, vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(48.dp).clickable { screen = "home" }, Alignment.Center) {
                 Icon(Icons.Outlined.ArrowBack, "Back", tint = Color.White, modifier = Modifier.size(24.dp))
@@ -401,28 +401,51 @@ if (screen == "crop") {
                 BoxWithConstraints(Modifier.fillMaxSize()) {
                     val W = maxWidth; val H = maxHeight
                     Canvas(Modifier.fillMaxSize()) {
-                        drawRect(t.accent, topLeft = Offset(size.width * cL, size.height * cT),
-                            size = Size(size.width * (cR - cL), size.height * (cB - cT)),
-                            style = Stroke(width = 2.5f))
+                        for (i in 0..3) {
+                            val a = pts[i]; val c = pts[(i + 1) % 4]
+                            drawLine(t.accent,
+                                Offset(size.width * a.first, size.height * a.second),
+                                Offset(size.width * c.first, size.height * c.second),
+                                strokeWidth = 2.5f)
+                        }
                     }
-                    @Composable fun Corner(fx: Float, fy: Float, move: (Float, Float) -> Unit) {
-                        Box(Modifier.offset(x = W * fx - 22.dp, y = H * fy - 22.dp)
-                            .size(44.dp)
+                    @Composable fun Handle(fx: Float, fy: Float, pill: Boolean,
+                                          move: (Float, Float) -> Unit) {
+                        Box(Modifier.offset(x = W * fx - 24.dp, y = H * fy - 24.dp)
+                            .size(48.dp)
                             .pointerInput(Unit) {
                                 detectDragGestures { change, drag ->
                                     change.consume()
-                                    move(drag.x / size.width * 44f / W.value * 44f / 44f,
-                                         drag.y / size.height * 44f / H.value * 44f / 44f)
+                                    move(drag.x / (W.value * density),
+                                         drag.y / (H.value * density))
                                 }
                             }, Alignment.Center) {
-                            Box(Modifier.size(18.dp).clip(CircleShape).background(t.accent)
+                            if (pill) Box(Modifier.width(34.dp).height(14.dp)
+                                .clip(RoundedCornerShape(999.dp)).background(t.accent)
+                                .border(2.dp, Color.White, RoundedCornerShape(999.dp)))
+                            else Box(Modifier.size(18.dp).clip(CircleShape).background(t.accent)
                                 .border(2.dp, Color.White, CircleShape))
                         }
                     }
-                    Corner(cL, cT) { dx, dy -> cL = (cL + dx / 900f).coerceIn(0f, cR - 0.1f); cT = (cT + dy / 900f).coerceIn(0f, cB - 0.1f) }
-                    Corner(cR, cT) { dx, dy -> cR = (cR + dx / 900f).coerceIn(cL + 0.1f, 1f); cT = (cT + dy / 900f).coerceIn(0f, cB - 0.1f) }
-                    Corner(cR, cB) { dx, dy -> cR = (cR + dx / 900f).coerceIn(cL + 0.1f, 1f); cB = (cB + dy / 900f).coerceIn(cT + 0.1f, 1f) }
-                    Corner(cL, cB) { dx, dy -> cL = (cL + dx / 900f).coerceIn(0f, cR - 0.1f); cB = (cB + dy / 900f).coerceIn(cT + 0.1f, 1f) }
+                    pts.forEachIndexed { i, pt ->
+                        Handle(pt.first, pt.second, false) { dx, dy ->
+                            pts = pts.mapIndexed { j, q ->
+                                if (j == i) (q.first + dx).coerceIn(0f, 1f) to
+                                    (q.second + dy).coerceIn(0f, 1f) else q
+                            }
+                        }
+                    }
+                    // Edge pill handles: drag whole edge
+                    for (i in 0..3) {
+                        val a = pts[i]; val c = pts[(i + 1) % 4]
+                        Handle((a.first + c.first) / 2f, (a.second + c.second) / 2f, true) { dx, dy ->
+                            pts = pts.mapIndexed { j, q ->
+                                if (j == i || j == (i + 1) % 4)
+                                    (q.first + dx).coerceIn(0f, 1f) to
+                                        (q.second + dy).coerceIn(0f, 1f) else q
+                            }
+                        }
+                    }
                 }
             } else {
                 Text("No page yet.", color = Color.White,
@@ -444,13 +467,14 @@ if (screen == "crop") {
             CropBtn(Icons.Outlined.RotateLeft, "Left") { bmp?.let { bmp = Core.rotate(it, -90f) } }
             CropBtn(Icons.Outlined.RotateRight, "Right") { bmp?.let { bmp = Core.rotate(it, 90f) } }
             CropBtn(Icons.Outlined.CropFree, "Auto Detect") {
-                cL = 0.06f; cT = 0.06f; cR = 0.94f; cB = 0.94f
+                pts = listOf(0.06f to 0.06f, 0.94f to 0.06f,
+                    0.94f to 0.94f, 0.06f to 0.94f)
                 status = "Edges detected"
             }
             Box(Modifier.size(56.dp).clip(CircleShape).background(t.accent)
                 .semantics { contentDescription = "Next" }
                 .clickable {
-                    bmp?.let { bmp = Core.cropQuad(it, cL, cT, cR, cB) }
+                    bmp?.let { bmp = Core.warpQuad(it, pts) }
                     screen = "editor"
                 }, Alignment.Center) {
                 Icon(Icons.Outlined.ArrowForward, "Next", tint = t.onAccent,
@@ -474,7 +498,7 @@ if (screen == "editor") {
     }
     Box(Modifier.fillMaxSize()) {
     Column(Modifier.fillMaxSize().background(Color.Black)) {
-        Row(Modifier.fillMaxWidth().background(Color(0xFF1A1A1A))
+        Row(Modifier.fillMaxWidth().background(Color(0xFF1A1A1A)).statusBarsPadding()
             .padding(horizontal = 8.dp, vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(48.dp).clickable { screen = "home" }, Alignment.Center) {
@@ -671,14 +695,6 @@ if (screen == "editor") {
                                 Text(v, color = t.ink, fontSize = 13.sp, fontWeight = FontWeight.Bold) }
                         }
                         Slider(bright, { bright = it }, valueRange = -0.5f..0.5f,
-                            colors = androidx.compose.material3.SliderDefaults.colors(
-                                thumbColor = t.accent, activeTrackColor = t.accent))
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text("Crop edges ", color = t.inkSoft, fontSize = 13.sp)
-                            OdometerNumber((cropInset * 100).toInt(), "%") { v ->
-                                Text(v, color = t.ink, fontSize = 13.sp, fontWeight = FontWeight.Bold) }
-                        }
-                        Slider(cropInset, { cropInset = it }, valueRange = 0f..0.3f,
                             colors = androidx.compose.material3.SliderDefaults.colors(
                                 thumbColor = t.accent, activeTrackColor = t.accent))
                         OutlinedTextField(watermark, { watermark = it },

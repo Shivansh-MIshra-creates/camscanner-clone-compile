@@ -56,6 +56,26 @@ object Core {
    val h = (b.height * kotlin.math.abs(bry - tly)).toInt().coerceIn(10, b.height - y)
    return Bitmap.createBitmap(b, x, y, w, h)
  }
+ // Perspective warp: quad corners (fractions) -> rectangle, CamScanner Next.
+ fun warpQuad(b: Bitmap, pts: List<Pair<Float, Float>>): Bitmap {
+   val src = floatArrayOf(
+     pts[0].first * b.width, pts[0].second * b.height,
+     pts[1].first * b.width, pts[1].second * b.height,
+     pts[2].first * b.width, pts[2].second * b.height,
+     pts[3].first * b.width, pts[3].second * b.height)
+   fun dist(a: Int, c: Int): Float {
+     val dx = src[a * 2] - src[c * 2]; val dy = src[a * 2 + 1] - src[c * 2 + 1]
+     return kotlin.math.hypot(dx, dy)
+   }
+   val w = max(dist(0, 1), dist(3, 2)).toInt().coerceIn(10, b.width)
+   val h = max(dist(0, 3), dist(1, 2)).toInt().coerceIn(10, b.height)
+   val dst = floatArrayOf(0f, 0f, w.toFloat(), 0f, w.toFloat(), h.toFloat(), 0f, h.toFloat())
+   val m = Matrix(); m.setPolyToPoly(src, 0, dst, 0, 4)
+   val out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+   val canvas = android.graphics.Canvas(out)
+   canvas.drawBitmap(b, m, android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG or android.graphics.Paint.FILTER_BITMAP_FLAG))
+   return out
+ }
  fun filter(b: Bitmap, mode: String, brightness: Float = 0f, contrast: Float = 0f): Bitmap {
    val out = Bitmap.createBitmap(b.width, b.height, Bitmap.Config.ARGB_8888)
    val c = Canvas(out); val p = Paint()
