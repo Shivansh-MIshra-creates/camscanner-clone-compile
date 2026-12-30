@@ -220,7 +220,7 @@ def workflow_video():
     sh("adb","shell","input","tap",str(int(_w*0.16)),str(int(_h*0.635))); time.sleep(4)
     shot("12-workflow-crop")
     ok = tap("Next",3) and ok
-    tap("Magic",2); shot("12b-workflow-filter")
+    tap("Lighten",2); tap("Magic",2); shot("12b-workflow-filter")
     ok = tap("Export",2) and tap("Image to PDF",5) and has("PDF saved") and ok
     shot("12c-workflow-exported")
     try: proc.wait(timeout=35)
