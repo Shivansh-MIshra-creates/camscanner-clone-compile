@@ -1046,11 +1046,10 @@ fun App() {
             val contentScroll = rememberScrollState()
             var barVisible by remember { mutableStateOf(true) }
             LaunchedEffect(contentScroll) {
-                var last = 0
+                var anchor = 0
                 snapshotFlow { contentScroll.value }.collect { v ->
-                    if (v - last > 24 && v > 80) barVisible = false
-                    else if (last - v > 24 || v < 40) barVisible = true
-                    last = v
+                    if (v - anchor > 60 && v > 80) { barVisible = false; anchor = v }
+                    else if (anchor - v > 60 || v < 40) { barVisible = true; anchor = v }
                 }
             }
             Box(Modifier.weight(1f).fillMaxWidth()

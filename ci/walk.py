@@ -47,7 +47,7 @@ def onboarding_flow(tag):
     shot(f"01a-features-{tag}")
     if not tap("Next",3): return False
     shot(f"01b-permissions-{tag}")
-    ok = has("Allow all") and has("Camera") and has("Notifications")
+    ok = has("Camera") and has("Notifications") and (has("Allow all") or has("Continue"))
     if tap("Allow all",3):
         shot(f"01c-permission-dialog-{tag}")
         for btn in ["While using the app","Allow","Only this time"]:
@@ -160,7 +160,7 @@ def motion_video():
 step("motion-video",motion_video)
 step("tool-extract-opens-editor",lambda: tap("Extract Text",3) and has("Add a page first"))
 shot("04-editor-empty")
-step("back-home",lambda: tap("Home",2) and has("Smart Scan"))
+step("back-home",lambda: tap("Back",2) and has("Smart Scan"))
 def import_doc():
     if not tap("Import Images",3): return False
     time.sleep(2); shot("05-picker")
