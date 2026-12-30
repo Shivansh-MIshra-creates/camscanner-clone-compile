@@ -58,9 +58,10 @@ def picker_tap():
         time.sleep(1)
     _sz=sh("adb","shell","wm","size").stdout
     import re as _re; _m=_re.search(r"(\d+)x(\d+)",_sz); _w,_h=(int(_m.group(1)),int(_m.group(2))) if _m else (1080,2400)
-    sh("adb","shell","input","tap",str(int(_w*0.16)),str(int(_h*0.34))); time.sleep(4)
+    # picker may be half-sheet (thumbs ~0.62h) or full-screen (thumbs ~0.34h)
+    sh("adb","shell","input","tap",str(int(_w*0.16)),str(int(_h*0.62))); time.sleep(4)
     if has("Photos"):
-        sh("adb","shell","input","tap",str(int(_w*0.50)),str(int(_h*0.34))); time.sleep(4)
+        sh("adb","shell","input","tap",str(int(_w*0.16)),str(int(_h*0.34))); time.sleep(4)
 def onboarding_flow(tag):
     # welcome -> permissions page -> Allow all -> system dialogs -> Continue
     if not tap("Get started",3): return False
