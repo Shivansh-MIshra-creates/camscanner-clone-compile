@@ -1045,23 +1045,10 @@ fun App() {
                 }
             }
             val contentScroll = rememberScrollState()
-            var barVisible by remember { mutableStateOf(true) }
-            LaunchedEffect(contentScroll) {
-                var anchor = 0
-                snapshotFlow { contentScroll.value }.collect { v ->
-                    if (v - anchor > 60 && v > 80) { barVisible = false; anchor = v }
-                    else if (anchor - v > 60 || v < 40) { barVisible = true; anchor = v }
-                }
-            }
-            val barScrollConn = remember { object : androidx.compose.ui.input.nestedscroll.NestedScrollConnection {
-                override fun onPreScroll(available: Offset, source: androidx.compose.ui.input.nestedscroll.NestedScrollSource): Offset {
-                    if (available.y < -8f) barVisible = false
-                    else if (available.y > 8f) barVisible = true
-                    return Offset.Zero
-                }
-            } }
+            var barOverride by remember { mutableStateOf<Boolean?>(null) }
+            val barVisible = barOverride ?: (contentScroll.value < 160)
+            val barScope = rememberCoroutineScope()
             Box(Modifier.weight(1f).fillMaxWidth()
-                .nestedScroll(barScrollConn)
                 .graphicsLayer { translationX = (1f - tabEnter.value) * 36f }) {
                 Column(Modifier.fillMaxSize().verticalScroll(contentScroll)) {
                     Spacer(Modifier.height(12.dp))
@@ -1384,7 +1371,7 @@ fun App() {
                     Box(Modifier.width(56.dp).height(24.dp).clip(RoundedCornerShape(999.dp))
                         .background(t.surface).border(1.dp, t.hairline.copy(alpha = 0.6f), RoundedCornerShape(999.dp))
                         .semantics { contentDescription = "Show bottom bar" }
-                        .clickable { barVisible = true }, Alignment.Center) {
+                        .clickable { barOverride = true; barScope.launch { contentScroll.animateScrollTo(0) } }, Alignment.Center) {
                         Box(Modifier.width(28.dp).height(4.dp).clip(RoundedCornerShape(999.dp)).background(t.inkSoft))
                     }
                 }
