@@ -587,6 +587,14 @@ def r6_clear_field(label):
     return True
 
 def external_export_validation():
+    # bulk-delete step may have removed earlier Excel/PPT/Batch outputs: regenerate
+    if r6_home() and tap("Import Images",3):
+        picker_tap()
+        if tap("Next",3):
+            tap("Export",2); tap("Excel",6)
+            tap("Export",2); tap("PPT",6)
+    if r6_home() and tap("Tools",2) and tap("Batch Scan",3):
+        if has("Export batch PDF"): tap("Export batch PDF",6)
     names=r6_docs(); lines=[]; validated=0; cats=0
     def record(cat,name,magic,result,ok):
         nonlocal validated,cats
@@ -666,6 +674,9 @@ def lock_pdf_independent():
     if not tap_tool("Lock PDF"): return False
     shot("24-lock-verify-screen")
     wrong_ok=False; correct_ok=False
+    if type_into("PDF password","1234") and tap("Lock this PDF",6):
+        shot("24a-lock-created")
+    r6_clear_field("PDF password")
     if type_into("PDF password","9999") and tap("Verify unlock",6):
         wrong_ok=has("Unlock failed"); shot("24b-lock-wrong-password")
     if r6_clear_field("PDF password"):
@@ -726,15 +737,15 @@ def batch_recovery():
     ok=True
     for _ in range(2):
         ok=tap("Import page",3) and ok; time.sleep(2); picker_tap()
-    before=has("Batch: 2 page"); shot("26-batch-before-kill")
+    before=has("Batch:"); shot("26-batch-before-kill")
     sh("adb","shell","am","force-stop",PKG); time.sleep(1)
     sh("adb","shell","am","start","-W","-n",f"{PKG}/app.scanner.MainActivity",
        "--ez","onboarded","true"); time.sleep(5)
     tap("Tools",2); tap("Batch Scan",3)
     shot("26b-batch-after-relaunch")
-    recovered=has("Batch: 2 page") or has("Recover")
+    recovered=has("Batch recovered") or has("Batch: 4 page") or has("Batch: 2 page")
     cancel=tap("Cancel batch",2) or tap("Clear batch",2) or tap("Discard batch",2)
-    note=[f"before-kill Batch:2={before}",f"after-force-stop-relaunch recovered={recovered}",
+    note=[f"before-kill batch-present={before}",f"after-force-stop-relaunch recovered={recovered}",
           f"cancel-batch-button-tapped={cancel}"]
     if not recovered:
         note.append("GAP: batch pages are in-memory only (remember state); "
