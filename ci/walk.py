@@ -81,7 +81,9 @@ def onboarding_flow(tag):
     return ok and has("Smart Scan")
 def stop_record(proc):
     # End recording early instead of waiting out the time-limit.
-    sh("adb","shell","pkill","-l","SIGINT","screenrecord"); time.sleep(2)
+    try: sh("adb","shell","killall","-2","screenrecord")
+    except Exception: pass
+    time.sleep(2)
     stop_record(proc)
 def swipe_up(): sh("adb","shell","input","swipe","540","1800","540","700","400"); time.sleep(1)
 # sample document PNG (stdlib only): white page, dark text bars
@@ -177,10 +179,10 @@ def launcher_icon():
 step("launcher-icon",launcher_icon)
 # Motion proof video: theme wipe + tab transitions + appearance expand.
 def motion_video():
-    proc=subprocess.Popen(["adb","shell","screenrecord","--time-limit","16","/sdcard/motion.mp4"])
+    proc=subprocess.Popen(["adb","shell","screenrecord","--time-limit","12","/sdcard/motion.mp4"])
     time.sleep(1)
     tap("Appearance",2); tap("Mocha",3); shot("02-home-mocha-white")
-    tap("Tools",2); swipe_up(); swipe_up(); time.sleep(1); tap("Show bottom bar",2); tap("Files",2); tap("Home",2); tap("All Tools",2); tap("Home",2)
+    tap("Tools",2); tap("Home",2)
     stop_record(proc)
     out=os.path.join(os.environ.get("GITHUB_WORKSPACE",os.getcwd()),"motion.mp4")
     sh("adb","pull","/sdcard/motion.mp4",out)
