@@ -152,6 +152,7 @@ import kotlin.math.sin
 import app.scanner.editor.v2.EditorTheme
 import app.scanner.editor.v2.EditorThemeId
 import app.scanner.editor.v2.theme
+import app.scanner.editor.v2.tokensFor
 import com.google.mlkit.vision.barcode.BarcodeScanning
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.TextRecognition
@@ -423,25 +424,13 @@ fun App() {
             titleMedium = TextStyle(fontFamily = bodyFont))) {
         Box(Modifier.fillMaxSize()) {
         fun mix(a: Color, b: Color, f: Float) = androidx.compose.ui.graphics.lerp(a, b, f)
-        val (palA, palB, palC) = when (themeId) {
-            EditorThemeId.CARBON_LIME -> Triple(Color(0xFF3A0F34), Color(0xFFEAAA00), Color(0xFFDDE3E8))
-            EditorThemeId.CHARCOAL_AMBER -> Triple(Color(0xFF5B4632), Color(0xFFC8792C), Color(0xFFF4D9A0))
-            EditorThemeId.CABERNET -> Triple(Color(0xFF171717), Color(0xFFA31C1B), Color(0xFF06110C))
-        }
+        val palA=t.palA; val palB=t.palB; val palC=t.palC
         val isMocha = themeId == EditorThemeId.CHARCOAL_AMBER
         // Clean colour grading (Sir 04:35/04:36): near-solid professional base,
         // gradient ONLY as controlled glow pools. No muddy wash, no grain,
         // no particles/speckles anywhere in the background.
-        val baseTop = when (themeId) {
-            EditorThemeId.CARBON_LIME -> Color(0xFF220A20)
-            EditorThemeId.CHARCOAL_AMBER -> Color(0xFFFFFFFF)
-            EditorThemeId.CABERNET -> Color(0xFF101211)
-        }
-        val baseBottom = when (themeId) {
-            EditorThemeId.CARBON_LIME -> Color(0xFF150714)
-            EditorThemeId.CHARCOAL_AMBER -> Color(0xFFFFF8EC)
-            EditorThemeId.CABERNET -> Color(0xFF0A0C0B)
-        }
+        val baseTop=t.baseTop
+        val baseBottom=t.baseBottom
         val view = LocalView.current
         SideEffect {
             val window = (view.context as? Activity)?.window ?: return@SideEffect
@@ -493,23 +482,12 @@ fun App() {
                 center = Offset(size.width * 0.78f, size.height * 0.08f),
                 radius = size.width * 0.55f))
         }
-        if (themeWipe.value < 1f) {
-            Canvas(Modifier.fillMaxSize()) {
-                val maxR = kotlin.math.hypot(size.width, size.height)
-                drawCircle(
-                    color = t.desk.copy(alpha = 0.32f * (1f - themeWipe.value)),
-                    radius = maxR * themeWipe.value,
-                    center = Offset(size.width - 36.dp.toPx(), 84.dp.toPx()))
-                drawCircle(
-                    color = t.accent.copy(alpha = 0.10f * (1f - themeWipe.value)),
-                    radius = maxR * themeWipe.value * 0.72f,
-                    center = Offset(size.width - 36.dp.toPx(), 84.dp.toPx()))
-            }
-        }
+        // Theme change: token colours crossfade atomically (EditorTheme),
+        // no wipe overlay / low-contrast intermediate state.
         // Edge glow: strong on onboarding, subtle on home. Drawn over the
         // background, under content column below? No: luminous edge sits
         // above everything at the very perimeter, intercepts no touches.
-        EdgeGlow(primary = if (isMocha) palB else t.accent, secondary = palC, strength = if (!glowOn) 0f else if (!onboarded) 0.85f else if (status.endsWith("...")) 0.7f else 0.15f, reduced = reducedMotion)
+        EdgeGlow(primary = if (isMocha) palB else t.accent, secondary = palC, strength = if (!glowOn) 0f else if (!onboarded) 0.55f else if (status.endsWith("...")) 0.7f else 0.15f, reduced = reducedMotion)
         Canvas(Modifier.fillMaxSize()) {
             val tile = 128.dp.toPx().toInt()
             var ty = 0
@@ -570,7 +548,7 @@ fun App() {
                         else if (onAllow != null) {
                             Button(onClick = onAllow, Modifier.height(48.dp),
                                 shape = RoundedCornerShape(16.dp),
-                                colors = ButtonDefaults.buttonColors(containerColor = t.accent, contentColor = t.onAccent)) {
+                                colors = ButtonDefaults.buttonColors(containerColor = t.accentFill, contentColor = t.onAccentFill)) {
                                 Text("Allow", fontWeight = FontWeight.SemiBold)
                             }
                         }
@@ -597,7 +575,7 @@ fun App() {
                         if (!notifGranted && Build.VERSION.SDK_INT >= 33) want += Manifest.permission.POST_NOTIFICATIONS
                         if (want.isNotEmpty()) permLauncher.launch(want.toTypedArray())
                     }, Modifier.fillMaxWidth().height(56.dp), shape = RoundedCornerShape(20.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = t.accent, contentColor = t.onAccent)) {
+                        colors = ButtonDefaults.buttonColors(containerColor = t.accentFill, contentColor = t.onAccentFill)) {
                         Text("Allow all", fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
                     }
                     Spacer(Modifier.height(8.dp))
@@ -632,10 +610,10 @@ fun App() {
                 }
                 fun seg(from: Float, to: Float): Float =
                     ((stage.value - from) / (to - from)).coerceIn(0f, 1f)
-                Spacer(Modifier.height(20.dp))
+                Spacer(Modifier.height(8.dp))
                 if (onboardStep == 0) {
                     // --- Logo build: brackets + document + scan sweep ---
-                    Box(Modifier.fillMaxWidth().height(236.dp), Alignment.Center) {
+                    Box(Modifier.fillMaxWidth().height(208.dp), Alignment.Center) {
                         val docP = seg(0.18f, 0.45f)
                         val scanP = seg(0.42f, 0.78f)
                         Box(Modifier.size(216.dp)
@@ -651,14 +629,14 @@ fun App() {
                             Canvas(Modifier.fillMaxSize()) {
                                 val w = size.width; val h = size.height
                                 // soft shadow under document
-                                drawRoundRect(Color.Black.copy(alpha = 0.35f * docP),
+                                drawRoundRect(t.stage.copy(alpha = 0.35f * docP),
                                     topLeft = Offset(w * 0.30f, h * 0.86f),
                                     size = Size(w * 0.42f, h * 0.05f),
                                     cornerRadius = CornerRadius(20f, 20f))
                                 // document page
                                 val dx = w * 0.31f; val dy = h * 0.16f
                                 val dw = w * 0.38f; val dh = h * 0.68f
-                                drawRoundRect(if (isMocha) Color.White else Color(0xFFDDE3E8),
+                                drawRoundRect(t.page,
                                     topLeft = Offset(dx, dy), size = Size(dw, dh),
                                     cornerRadius = CornerRadius(10f, 10f))
                                 // page lines reveal under scan line
@@ -708,7 +686,7 @@ fun App() {
                             }
                         }
                     }
-                    Spacer(Modifier.height(16.dp))
+                    Spacer(Modifier.height(8.dp))
                     // Heading letters cascade with 3D flip
                     Row {
                         "Scanner".forEachIndexed { i, ch ->
@@ -738,7 +716,7 @@ fun App() {
                                     val sc = 0.7f + cp * 0.3f; scaleX = sc; scaleY = sc }
                                 .clip(RoundedCornerShape(999.dp)).background(t.panel)
                                 .border(1.dp, t.hairline.copy(alpha = 0.6f), RoundedCornerShape(999.dp))
-                                .padding(horizontal = 12.dp, vertical = 8.dp)) {
+                                .height(36.dp).padding(horizontal = 12.dp)) {
                                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                     Icon(chipIcon, null, tint = t.accent, modifier = Modifier.size(16.dp))
                                     Text(chip, color = t.ink, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
@@ -746,9 +724,9 @@ fun App() {
                             }
                         }
                     }
-                    Spacer(Modifier.height(18.dp))
+                    Spacer(Modifier.height(14.dp))
                     listOf("Edges find the page for you", "Filters clean shadows and light", "Exports stay on this phone").forEach { line ->
-                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = 5.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.height(28.dp)) {
                             CheckmarkDraw(t.accent, "Included", 18.dp)
                             Spacer(Modifier.width(10.dp))
                             Text(line, color = t.inkSoft, fontSize = 14.sp)
@@ -804,7 +782,7 @@ fun App() {
                             if (reducedMotion) tween(0) else spring(dampingRatio = 0.6f, stiffness = 500f),
                             label = "dotStretch")
                         Box(Modifier.width(wDot.dp).height(10.dp).clip(RoundedCornerShape(999.dp))
-                            .background(if (i == onboardStep) t.accent else t.inkSoft.copy(alpha = 0.65f)))
+                            .background(if (i == onboardStep) t.accentFill else t.inkSoft.copy(alpha = 0.65f)))
                         if (i < 2) Spacer(Modifier.width(8.dp))
                     }
                 }
@@ -814,7 +792,7 @@ fun App() {
                     Button(onClick = { onboardStep = if (onboardStep == 0) 1 else 2 },
                         Modifier.fillMaxWidth().height(52.dp).pressScale(startInteraction),
                         interactionSource = startInteraction,
-                        shape = RoundedCornerShape(20.dp), colors = ButtonDefaults.buttonColors(containerColor = t.accent, contentColor = t.onAccent)) {
+                        shape = RoundedCornerShape(20.dp), colors = ButtonDefaults.buttonColors(containerColor = t.accentFill, contentColor = t.onAccentFill)) {
                         Text(if (onboardStep == 0) "Get started" else "Next",
                             fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
                     }
@@ -890,9 +868,7 @@ fun App() {
                             .border(1.dp, t.hairline, RoundedCornerShape(20.dp)).padding(6.dp),
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
                             verticalAlignment = Alignment.CenterVertically) {
-                            val dots = listOf(EditorThemeId.CARBON_LIME to Color(0xFFEAAA00),
-                                EditorThemeId.CHARCOAL_AMBER to Color(0xFFC8792C),
-                                EditorThemeId.CABERNET to Color(0xFFA31C1B))
+                            val dots = EditorThemeId.values().map { it to tokensFor(it).accentFill }
                             dots.forEach { (id, c) ->
                                 Box(Modifier.size(40.dp).clip(CircleShape)
                                     .semantics { contentDescription = id.label }
@@ -941,20 +917,7 @@ fun App() {
                     "PDF Tools", "Merge PDF", "Split PDF", "Import PDF", "Lock PDF", "Excel", "PPT", "Slides", "Book" -> 1
                     else -> 2
                 }
-                return when (themeId) {
-                    EditorThemeId.CARBON_LIME -> listOf(
-                        Color(0xFF3D1E38) to Color(0xFFEAAA00),
-                        Color(0xFF34203E) to Color(0xFFDDE3E8),
-                        Color(0xFF2E1730) to Color(0xFFD8B4D0))[group]
-                    EditorThemeId.CHARCOAL_AMBER -> listOf(
-                        Color(0xFFFBEED3) to Color(0xFF9A5A1E),
-                        Color(0xFFF6E3C2) to Color(0xFF7A4A16),
-                        Color(0xFFF1E7D8) to Color(0xFF5B4632))[group]
-                    EditorThemeId.CABERNET -> listOf(
-                        Color(0xFF2A1D1D) to Color(0xFFFF7A72),
-                        Color(0xFF1E2A24) to Color(0xFF9FD8B4),
-                        Color(0xFF232627) to Color(0xFFDDE3E8))[group]
-                }
+                return listOf(t.panel to t.accent, t.surface to t.ink, t.panel to t.inkSoft)[group]
             }
             @Composable fun Quick(label: String, index: Int = 0, onClick: () -> Unit) {
                 val interaction = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
@@ -973,7 +936,7 @@ fun App() {
                     }
                 }
                 Column(horizontalAlignment = Alignment.CenterHorizontally,
-                    modifier = Modifier.width(80.dp).clip(RoundedCornerShape(20.dp))
+                    modifier = Modifier.width(84.dp).clip(RoundedCornerShape(20.dp))
                         .graphicsLayer { alpha = enter.value; translationY = (1f - enter.value) * 18f }
                         .clickable(interactionSource = interaction, indication = null) { onClick() }
                         .padding(vertical = 4.dp)) {
@@ -986,7 +949,7 @@ fun App() {
                         }
                     }
                     Spacer(Modifier.height(6.dp))
-                    Text(label, color = t.ink, fontSize = 13.sp, textAlign = TextAlign.Center, maxLines = 2, modifier = Modifier.height(32.dp))
+                    Text(label, color = t.ink, fontSize = 12.sp, textAlign = TextAlign.Center, maxLines = 1, modifier = Modifier.height(18.dp))
                 }
             }
 
@@ -1011,13 +974,13 @@ fun App() {
                         f.delete(); docsTick++; status = "Deleted"
                     }
                 }
-                Box(Modifier.fillMaxWidth().height((54f * collapse.value).dp)
+                Box(Modifier.fillMaxWidth().height((60f * collapse.value).dp)
                     .graphicsLayer { alpha = enter.value * collapse.value; translationY = (1f - enter.value) * 16f }
                     .clip(RoundedCornerShape(16.dp))
                     .background(t.danger.copy(alpha = (-offsetX.value / 180f).coerceIn(0f, 0.85f)))) {
-                    Text("Delete", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold,
+                    Text("Delete", color = t.page, fontSize = 13.sp, fontWeight = FontWeight.Bold,
                         modifier = Modifier.align(Alignment.CenterEnd).padding(end = 16.dp))
-                    Row(Modifier.fillMaxWidth().height(54.dp)
+                    Row(Modifier.fillMaxWidth().height(60.dp)
                         .offset { IntOffset(offsetX.value.roundToInt(), 0) }
                         .dragLift(dragging)
                         .background(t.panel)
@@ -1041,8 +1004,24 @@ fun App() {
                         }
                         .padding(horizontal = 12.dp),
                         verticalAlignment = Alignment.CenterVertically) {
-                        Text("${f.name}  (${f.length() / 1024} KB)", color = t.ink, fontSize = 14.sp,
-                            modifier = Modifier.weight(1f).clickable { selectedDoc = f })
+                        var picked by remember(f.absolutePath) { mutableStateOf(false) }
+                        Box(Modifier.size(48.dp).semantics { contentDescription = "Select document" }
+                            .clickable { picked = !picked }, Alignment.Center) {
+                            Box(Modifier.size(24.dp).clip(CircleShape)
+                                .background(if (picked) t.accentFill else t.surface)
+                                .border(1.5.dp, if (picked) t.accentFill else t.hairline, CircleShape),
+                                Alignment.Center) {
+                                if (picked) Icon(Icons.Outlined.Check, "Selected", tint = t.onAccentFill, modifier = Modifier.size(16.dp))
+                            }
+                        }
+                        Icon(if (f.extension.equals("pdf", true)) Icons.Outlined.PictureAsPdf else Icons.Outlined.Image,
+                            null, tint = t.accent, modifier = Modifier.size(26.dp))
+                        Spacer(Modifier.width(10.dp))
+                        Column(Modifier.weight(1f).clickable { selectedDoc = f }) {
+                            Text(f.name, color = t.ink, fontSize = 14.sp, maxLines = 1)
+                            Text("${f.length() / 1024} KB · " + java.text.SimpleDateFormat("dd MMM", java.util.Locale.US).format(java.util.Date(f.lastModified())),
+                                color = t.inkSoft, fontSize = 12.sp)
+                        }
                         TextButton(onClick = { deleting = true }) {
                             Text("Delete", color = t.danger, fontSize = 12.sp)
                         }
@@ -1130,8 +1109,8 @@ fun App() {
                                     Column(Modifier.weight(1f).clip(RoundedCornerShape(16.dp))
                                         .background(t.surface)
                                         .border(1.dp, t.hairline.copy(alpha = 0.6f), RoundedCornerShape(16.dp))
-                                        .padding(12.dp)) {
-                                        Icon(Icons.Outlined.Folder, label, tint = t.accent, modifier = Modifier.size(24.dp))
+                                        .padding(10.dp)) {
+                                        Icon(Icons.Outlined.Folder, label, tint = t.accent, modifier = Modifier.size(20.dp))
                                         Spacer(Modifier.height(6.dp))
                                         Text(label, color = t.ink, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
                                         Text("$count file(s)", color = t.inkSoft, fontSize = 12.sp)
@@ -1143,8 +1122,8 @@ fun App() {
                             Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp))
                                 .background(t.surface)
                                 .border(1.dp, t.hairline.copy(alpha = 0.6f), RoundedCornerShape(20.dp))
-                                .padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                                Box(Modifier.size(64.dp).clip(CircleShape).background(t.panel), Alignment.Center) {
+                                .padding(18.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                                Box(Modifier.size(52.dp).clip(CircleShape).background(t.panel), Alignment.Center) {
                                     Icon(Icons.Outlined.Description, null, tint = t.accent, modifier = Modifier.size(30.dp))
                                 }
                                 Spacer(Modifier.height(12.dp))
@@ -1155,7 +1134,7 @@ fun App() {
                                 Spacer(Modifier.height(16.dp))
                                 Button(onClick = { tool = "Scan"; screen = "camera" },
                                     Modifier.height(52.dp), shape = RoundedCornerShape(16.dp),
-                                    colors = ButtonDefaults.buttonColors(containerColor = t.accent, contentColor = t.onAccent)) {
+                                    colors = ButtonDefaults.buttonColors(containerColor = t.accentFill, contentColor = t.onAccentFill)) {
                                     Text("Scan document", fontWeight = FontWeight.SemiBold)
                                 }
                                 TextButton(onClick = { pickPdf.launch("application/pdf") }) {
@@ -1202,7 +1181,7 @@ fun App() {
                             Spacer(Modifier.height(24.dp))
                             Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp))
                                 .background(t.surface).border(1.dp, t.hairline.copy(alpha = 0.6f), RoundedCornerShape(20.dp))
-                                .padding(16.dp)) {
+                                .padding(14.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text("Recents", color = t.ink, fontSize = 20.sp, fontWeight = FontWeight.Bold, fontFamily = headlineFont,
                                     modifier = Modifier.weight(1f))
@@ -1214,9 +1193,9 @@ fun App() {
                             if (docs.isEmpty()) {
                                 Spacer(Modifier.height(12.dp))
                                 Box(Modifier.fillMaxWidth(), Alignment.Center) {
-                                    Box(Modifier.size(52.dp).clip(CircleShape).background(t.panel)
+                                    Box(Modifier.size(44.dp).clip(CircleShape).background(t.panel)
                                         .border(1.dp, t.hairline, CircleShape), Alignment.Center) {
-                                        Icon(Icons.Outlined.Description, null, tint = t.inkSoft, modifier = Modifier.size(26.dp))
+                                        Icon(Icons.Outlined.Description, null, tint = t.inkSoft, modifier = Modifier.size(22.dp))
                                     }
                                 }
                                 Spacer(Modifier.height(12.dp))
@@ -1229,13 +1208,13 @@ fun App() {
                                     val scanDocPressed by scanDocInteraction.collectIsPressedAsState()
                                     OutlinedButton(onClick = { tool = "Scan"; screen = "camera" },
                                         interactionSource = scanDocInteraction,
-                                        shape = RoundedCornerShape(20.dp), modifier = Modifier.height(56.dp).pressScale(scanDocInteraction)
-                                            .border(2.dp, Color.White, RoundedCornerShape(20.dp)),
-                                        border = androidx.compose.foundation.BorderStroke(1.5.dp, if (isMocha) t.accent else Color.White),
+                                        shape = RoundedCornerShape(20.dp), modifier = Modifier.height(52.dp).pressScale(scanDocInteraction)
+                                            .border(2.dp, t.ink, RoundedCornerShape(20.dp)),
+                                        border = androidx.compose.foundation.BorderStroke(1.5.dp, t.ink),
                                         colors = ButtonDefaults.outlinedButtonColors(
-                                            containerColor = if (isMocha) Color.White else Color.Transparent,
+                                            containerColor = t.surface,
                                             contentColor = t.accent)) {
-                                        Text("Scan new docs", color = if (isMocha) t.accent else Color.White, fontWeight = FontWeight.Bold)
+                                        Text("Scan new docs", color = t.ink, fontWeight = FontWeight.Bold)
                                     }
                                     }
                                 }
@@ -1263,12 +1242,13 @@ fun App() {
                                     shown.chunked(4).forEach { row ->
                                         Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
                                             row.forEach { name -> Quick(name, toolIndex++) { openTool(name) } }
-                                            repeat(4 - row.size) { Spacer(Modifier.width(80.dp)) }
+                                            repeat(4 - row.size) { Spacer(Modifier.width(84.dp)) }
                                         }
                                         Spacer(Modifier.height(8.dp))
                                     }
                                 }
                             }
+                            Spacer(Modifier.height(16.dp))
                             // Keep primary actions reachable for walk + users.
                             Spacer(Modifier.height(8.dp))
                             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -1276,7 +1256,7 @@ fun App() {
                                 Button(onClick = { tool = "Scan"; screen = "camera" },
                                     Modifier.weight(1f).height(56.dp).pressScale(camInteraction), interactionSource = camInteraction,
                                     shape = RoundedCornerShape(20.dp),
-                                    colors = ButtonDefaults.buttonColors(containerColor = t.accent, contentColor = t.onAccent)) {
+                                    colors = ButtonDefaults.buttonColors(containerColor = t.accentFill, contentColor = t.onAccentFill)) {
                                     Text("Camera Scan", fontWeight = FontWeight.Bold)
                                 }
                                 val impInteraction = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
@@ -1296,12 +1276,12 @@ fun App() {
                                 Text("Files", color = t.ink, fontSize = 26.sp, fontWeight = FontWeight.Bold, fontFamily = headlineFont,
                                     modifier = Modifier.weight(1f))
                                 TextButton(onClick = { sortMode = when (sortMode) { "Date" -> "Name"; "Name" -> "Size"; else -> "Date" } }) {
-                                    Text("Sort: $sortMode", color = t.accent, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                                    Text("Sort: $sortMode ↓", color = t.accent, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.clip(RoundedCornerShape(999.dp)).background(t.panel).border(1.dp, t.hairline, RoundedCornerShape(999.dp)).padding(horizontal = 10.dp, vertical = 6.dp))
                                 }
                                 Box(Modifier.size(48.dp).semantics { contentDescription = if (gridMode) "List view" else "Grid view" }
                                     .clickable { gridMode = !gridMode }, Alignment.Center) {
                                     Icon(if (gridMode) Icons.Outlined.ViewList else Icons.Outlined.GridView,
-                                        if (gridMode) "List view" else "Grid view", tint = t.inkSoft, modifier = Modifier.size(24.dp))
+                                        if (gridMode) "List view" else "Grid view", tint = if (gridMode) t.accent else t.inkSoft, modifier = Modifier.size(24.dp))
                                 }
                             }
                             FilesBody(sortMode, gridMode)
@@ -1317,14 +1297,11 @@ fun App() {
                             Spacer(Modifier.height(16.dp))
                             Text("Settings", color = t.ink, fontSize = 26.sp, fontWeight = FontWeight.Bold, fontFamily = headlineFont)
                             Spacer(Modifier.height(8.dp))
-                            Text("Appearance", color = t.ink, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                            Text("Appearance", color = t.ink, fontSize = 18.sp, fontWeight = FontWeight.Bold, fontFamily = headlineFont)
                             Text("Pick a palette. The whole app changes right away.", color = t.inkSoft, fontSize = 14.sp)
                             Spacer(Modifier.height(12.dp))
                             Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp)) {
-                                val cards = listOf(
-                                    Triple(EditorThemeId.CARBON_LIME, Color(0xFF220A20), Color(0xFFEAAA00)),
-                                    Triple(EditorThemeId.CHARCOAL_AMBER, Color(0xFFFFFFFF), Color(0xFFC8792C)),
-                                    Triple(EditorThemeId.CABERNET, Color(0xFF101211), Color(0xFFA31C1B)))
+                                val cards = EditorThemeId.values().map { Triple(it, tokensFor(it).baseTop, tokensFor(it).accentFill) }
                                 cards.forEach { (id, base, accent) ->
                                     val selected = id == themeId
                                     Column(Modifier.weight(1f).clip(RoundedCornerShape(20.dp))
@@ -1344,7 +1321,7 @@ fun App() {
                                             Column(Modifier.align(Alignment.BottomStart).padding(10.dp),
                                                 verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                                 Box(Modifier.width(44.dp).height(6.dp).clip(RoundedCornerShape(999.dp))
-                                                    .background(if (id == EditorThemeId.CHARCOAL_AMBER) Color(0xFF5B4632) else Color(0xFFDDE3E8)))
+                                                    .background(tokensFor(id).ink))
                                                 Box(Modifier.width(30.dp).height(6.dp).clip(RoundedCornerShape(999.dp))
                                                     .background(accent))
                                             }
@@ -1355,14 +1332,14 @@ fun App() {
                                         Spacer(Modifier.height(8.dp))
                                         Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                                             listOf(base, accent,
-                                                if (id == EditorThemeId.CHARCOAL_AMBER) Color(0xFF5B4632) else Color(0xFFDDE3E8))
+                                                tokensFor(id).ink)
                                                 .forEach { dot ->
                                                     Box(Modifier.size(14.dp).clip(CircleShape).background(dot)
                                                         .border(1.dp, t.hairline, CircleShape))
                                                 }
                                         }
                                         Spacer(Modifier.height(6.dp))
-                                        Text(id.label.substringBefore(" +"), color = t.ink,
+                                        Text(when (id) { EditorThemeId.CARBON_LIME -> "Deep Aubergine"; EditorThemeId.CHARCOAL_AMBER -> "Mocha"; EditorThemeId.CABERNET -> "Charcoal" }, color = t.ink,
                                             fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                                     }
                                 }
@@ -1396,17 +1373,20 @@ fun App() {
                                     }
                                 }
                             }
-                            Spacer(Modifier.height(16.dp))
+                            Spacer(Modifier.height(20.dp))
+                            Text("Motion", color = t.ink, fontSize = 18.sp, fontWeight = FontWeight.Bold, fontFamily = headlineFont)
                             SettingToggle("Animations", "Micro-animations and transitions.", animOn) {
                                 animOn = it; prefs.edit().putBoolean("animOn", it).apply() }
+                            Text("Effects", color = t.ink, fontSize = 18.sp, fontWeight = FontWeight.Bold, fontFamily = headlineFont)
                             SettingToggle("Edge glow", "The soft light around the screen edge.", glowOn) {
                                 glowOn = it; prefs.edit().putBoolean("glowOn", it).apply() }
                             SettingToggle("Film grain", "Crunchy texture over the background.", grainOn) {
                                 grainOn = it; prefs.edit().putBoolean("grainOn", it).apply() }
+                            Text("Export", color = t.ink, fontSize = 18.sp, fontWeight = FontWeight.Bold, fontFamily = headlineFont)
                             SettingToggle("Export alerts", "Notify when an export finishes.", notifOn) {
                                 notifOn = it; prefs.edit().putBoolean("notifOn", it).apply() }
                             Spacer(Modifier.height(16.dp))
-                            Text("Permissions", color = t.ink, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                            Text("Permissions", color = t.ink, fontSize = 18.sp, fontWeight = FontWeight.Bold, fontFamily = headlineFont)
                             Text("Turning one off opens Android system settings — apps can't switch their own permissions off.",
                                 color = t.inkSoft, fontSize = 14.sp)
                             Spacer(Modifier.height(12.dp))
@@ -1437,7 +1417,7 @@ fun App() {
                                     } else {
                                         Button(onClick = onAllow, Modifier.height(48.dp),
                                             shape = RoundedCornerShape(16.dp),
-                                            colors = ButtonDefaults.buttonColors(containerColor = t.accent, contentColor = t.onAccent)) {
+                                            colors = ButtonDefaults.buttonColors(containerColor = t.accentFill, contentColor = t.onAccentFill)) {
                                             Text("Allow", fontWeight = FontWeight.SemiBold)
                                         }
                                     }
@@ -1454,7 +1434,7 @@ fun App() {
                             Text("No account needed. Your files stay on this phone.", color = t.inkSoft, fontSize = 14.sp)
                         }
                     }
-                    Spacer(Modifier.height(24.dp))
+                    Spacer(Modifier.height(120.dp))
                 }
             }
             // Document view: preview + pages/metadata + actions
@@ -1498,7 +1478,7 @@ fun App() {
                         if (preview != null) Button(onClick = {
                             bmp = preview; selectedDoc = null; screen = "editor"
                         }, Modifier.weight(1f).height(52.dp), shape = RoundedCornerShape(16.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = t.accent, contentColor = t.onAccent)) {
+                            colors = ButtonDefaults.buttonColors(containerColor = t.accentFill, contentColor = t.onAccentFill)) {
                             Text("Open in editor", fontWeight = FontWeight.SemiBold)
                         }
                         OutlinedButton(onClick = {
@@ -1526,16 +1506,16 @@ fun App() {
                         if (reducedMotion) tween(0) else spring(dampingRatio = 0.45f, stiffness = 600f), label = "fabSquash")
                     Row(Modifier.height(56.dp)
                         .graphicsLayer { scaleX = 2f - fabSquash; scaleY = fabSquash }
-                        .clip(RoundedCornerShape(999.dp)).background(t.accent)
+                        .clip(RoundedCornerShape(999.dp)).background(t.accentFill)
                         .semantics { contentDescription = "Camera Scan" }
                         .clickable(interactionSource = fabInteraction, indication = null) {
                             tool = "Scan"; screen = "camera" }
                         .padding(horizontal = 20.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Icon(Icons.Outlined.PhotoCamera, "Camera Scan", tint = t.onAccent,
+                        Icon(Icons.Outlined.PhotoCamera, "Camera Scan", tint = t.onAccentFill,
                             modifier = Modifier.size(26.dp))
-                        Text("Scan", color = t.onAccent, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                        Text("Scan", color = t.onAccentFill, fontSize = 16.sp, fontWeight = FontWeight.Bold)
                     }
                 }
             }
@@ -1582,7 +1562,7 @@ fun App() {
                         AnimatedVisibility(selected,
                             enter = if (reducedMotion) fadeIn(tween(0)) else fadeIn(tween(180)) + scaleIn(tween(220), initialScale = 0.4f),
                             exit = fadeOut(tween(if (reducedMotion) 0 else 120))) {
-                            Box(Modifier.padding(top = 3.dp).size(5.dp).clip(CircleShape).background(t.accent))
+                            Box(Modifier.padding(top = 3.dp).size(5.dp).clip(CircleShape).background(t.accentFill))
                         }
                     }
                 }

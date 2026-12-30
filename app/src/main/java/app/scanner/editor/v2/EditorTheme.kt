@@ -13,6 +13,17 @@ import androidx.compose.ui.unit.*
 enum class EditorThemeId(val label:String){ CARBON_LIME("Aubergine + Marigold"), CHARCOAL_AMBER("Mocha + Champagne"), CABERNET("Charcoal + Crimson") }
 data class EditorTokens(val id:EditorThemeId,val desk:Color,val surface:Color,val panel:Color,val ink:Color,val inkSoft:Color,val hairline:Color,val accent:Color,val onAccent:Color,val danger:Color,val page:Color){
  val highlightFill get()=accent.copy(alpha=0.14f)
+ // Exact Sir palette accent for fills (crimson A31C1B etc.); accent above
+ // is the readable text/icon tint derived from it. White on crimson 7.67:1.
+ val accentFill get()=when(id){EditorThemeId.CARBON_LIME->Color(0xFFEAAA00);EditorThemeId.CHARCOAL_AMBER->Color(0xFFC8792C);EditorThemeId.CABERNET->Color(0xFFA31C1B)}
+ val onAccentFill get()=when(id){EditorThemeId.CARBON_LIME->Color(0xFF2A0A26);else->Color(0xFFFFFFFF)}
+ val palA get()=when(id){EditorThemeId.CARBON_LIME->Color(0xFF3A0F34);EditorThemeId.CHARCOAL_AMBER->Color(0xFF5B4632);EditorThemeId.CABERNET->Color(0xFF171717)}
+ val palB get()=accentFill
+ val palC get()=when(id){EditorThemeId.CARBON_LIME->Color(0xFFDDE3E8);EditorThemeId.CHARCOAL_AMBER->Color(0xFFF4D9A0);EditorThemeId.CABERNET->Color(0xFF06110C)}
+ val baseTop get()=when(id){EditorThemeId.CARBON_LIME->Color(0xFF220A20);EditorThemeId.CHARCOAL_AMBER->Color(0xFFFFFFFF);EditorThemeId.CABERNET->Color(0xFF101211)}
+ val baseBottom get()=when(id){EditorThemeId.CARBON_LIME->Color(0xFF150714);EditorThemeId.CHARCOAL_AMBER->Color(0xFFFFF8EC);EditorThemeId.CABERNET->Color(0xFF0A0C0B)}
+ // Camera/crop/editor stage is black in CamScanner 1:1, all themes.
+ val stage get()=Color(0xFF000000); val stageBar get()=Color(0xFF1A1A1A); val onStage get()=Color(0xFFFFFFFF)
  // Symmetrical 4dp spacing scale, complete 1..8; every inset/gap in every
  // window is one of these (gate 11). gutter = canvas/panel edge, aligned.
  val space1=4.dp;val space2=8.dp;val space3=12.dp;val space4=16.dp;val space5=20.dp;val space6=24.dp;val space8=32.dp

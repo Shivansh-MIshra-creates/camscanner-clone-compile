@@ -206,13 +206,13 @@ if (screen == "camera") {
     var cameraReady by remember { mutableStateOf(false) }
     var cameraFailed by remember { mutableStateOf(false) }
     val imageCapture = remember { androidx.camera.core.ImageCapture.Builder().build() }
-    Column(Modifier.fillMaxSize().background(Color.Black)) {
-        Row(Modifier.fillMaxWidth().background(Color.Black).statusBarsPadding()
+    Column(Modifier.fillMaxSize().background(t.stage)) {
+        Row(Modifier.fillMaxWidth().background(t.stage).statusBarsPadding()
             .padding(horizontal = 8.dp, vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(48.dp).semantics { contentDescription = "Close camera" }
                 .clickable { screen = "home" }, Alignment.Center) {
-                Icon(Icons.Outlined.Close, "Close", tint = Color.White, modifier = Modifier.size(26.dp))
+                Icon(Icons.Outlined.Close, "Close", tint = t.onStage, modifier = Modifier.size(26.dp))
             }
             Spacer(Modifier.weight(1f))
             Box(Modifier.size(48.dp).semantics { contentDescription = "Flash" }
@@ -222,19 +222,19 @@ if (screen == "camera") {
                     else androidx.camera.core.ImageCapture.FLASH_MODE_OFF },
                 Alignment.Center) {
                 Icon(if (flashOn) Icons.Outlined.FlashOn else Icons.Outlined.FlashOff,
-                    "Flash", tint = if (flashOn) t.accent else Color.White,
+                    "Flash", tint = if (flashOn) t.accent else t.onStage,
                     modifier = Modifier.size(24.dp))
             }
             Box(Modifier.height(48.dp).padding(horizontal = 8.dp), Alignment.Center) {
-                Text("HD", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold,
-                    modifier = Modifier.border(1.5.dp, Color.White, RoundedCornerShape(4.dp))
+                Text("HD", color = t.onStage, fontSize = 13.sp, fontWeight = FontWeight.Bold,
+                    modifier = Modifier.border(1.5.dp, t.onStage, RoundedCornerShape(4.dp))
                         .padding(horizontal = 5.dp, vertical = 1.dp))
             }
             Box(Modifier.size(48.dp), Alignment.Center) {
-                Icon(Icons.Outlined.MoreVert, "More", tint = Color.White, modifier = Modifier.size(24.dp))
+                Icon(Icons.Outlined.MoreVert, "More", tint = t.onStage, modifier = Modifier.size(24.dp))
             }
         }
-        Box(Modifier.weight(1f).fillMaxWidth().background(Color(0xFF0A0A0A))
+        Box(Modifier.weight(1f).fillMaxWidth().background(t.stage)
             .pointerInput(Unit) {
                 detectTapGestures { o -> focusPt = o }
             }) {
@@ -261,15 +261,17 @@ if (screen == "camera") {
             } else {
                 Column(Modifier.align(Alignment.Center).padding(24.dp),
                     horizontalAlignment = Alignment.CenterHorizontally) {
-                    Icon(Icons.Outlined.PhotoCamera, null, tint = Color.White,
+                    Icon(Icons.Outlined.PhotoCamera, null, tint = t.onStage,
                         modifier = Modifier.size(44.dp))
                     Spacer(Modifier.height(12.dp))
-                    Text("Camera permission is off. Allow it to scan in the app.",
-                        color = Color.White, fontSize = 15.sp, textAlign = TextAlign.Center)
+                    Text("Camera permission is off", color = t.onStage, fontSize = 17.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+                    Spacer(Modifier.height(6.dp))
+                    Text("Allow it to scan in the app, or import a page instead.",
+                        color = t.onStage, fontSize = 15.sp, textAlign = TextAlign.Center)
                     Spacer(Modifier.height(16.dp))
                     Button(onClick = { askPerms(Manifest.permission.CAMERA) },
                         Modifier.height(52.dp), shape = RoundedCornerShape(16.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = t.accent, contentColor = t.onAccent)) {
+                        colors = ButtonDefaults.buttonColors(containerColor = t.accentFill, contentColor = t.onAccentFill)) {
                         Text("Allow camera", fontWeight = FontWeight.SemiBold)
                     }
                 }
@@ -277,28 +279,30 @@ if (screen == "camera") {
             if (camGranted && cameraFailed) {
                 Column(Modifier.align(Alignment.Center).padding(24.dp),
                     horizontalAlignment = Alignment.CenterHorizontally) {
-                    Icon(Icons.Outlined.PhotoCamera, null, tint = Color.White, modifier = Modifier.size(44.dp))
+                    Icon(Icons.Outlined.PhotoCamera, null, tint = t.onStage, modifier = Modifier.size(44.dp))
                     Spacer(Modifier.height(12.dp))
-                    Text("No camera found on this device. Import a page instead.",
-                        color = Color.White, fontSize = 15.sp, textAlign = TextAlign.Center)
+                    Text("No camera on this device", color = t.onStage, fontSize = 17.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+                    Spacer(Modifier.height(6.dp))
+                    Text("Import a page instead — everything else works the same.",
+                        color = t.onStage, fontSize = 15.sp, textAlign = TextAlign.Center)
                     Spacer(Modifier.height(16.dp))
                     Button(onClick = { pickImage() }, Modifier.height(52.dp),
                         shape = RoundedCornerShape(16.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = t.accent, contentColor = t.onAccent)) {
+                        colors = ButtonDefaults.buttonColors(containerColor = t.accentFill, contentColor = t.onAccentFill)) {
                         Text("Import Images", fontWeight = FontWeight.SemiBold)
                     }
                 }
             }
             if (camGranted && !cameraFailed) {
                 Box(Modifier.align(Alignment.TopCenter).padding(top = 14.dp)
-                    .clip(RoundedCornerShape(999.dp)).background(Color.Black.copy(alpha = 0.55f))
+                    .clip(RoundedCornerShape(999.dp)).background(t.stage.copy(alpha = 0.55f))
                     .padding(horizontal = 14.dp, vertical = 7.dp)) {
-                    Text("Align document within frame", color = Color.White, fontSize = 13.sp)
+                    Text("Align document within frame", color = t.onStage, fontSize = 13.sp)
                 }
             }
             // Auto edge-detection overlay: complete frame + accent corners
             Canvas(Modifier.fillMaxSize().padding(36.dp)) {
-                drawRect(Color.White.copy(alpha = 0.35f), style = Stroke(width = 1.5f))
+                drawRect(t.onStage.copy(alpha = 0.35f), style = Stroke(width = 1.5f))
                 val arm = 44.dp.toPx(); val sw = 3.dp.toPx()
                 val pts = listOf(
                     Offset(0f, 0f) to (1f to 1f), Offset(size.width, 0f) to (-1f to 1f),
@@ -317,7 +321,7 @@ if (screen == "camera") {
             }
             if (batchCount > 0) {
                 Box(Modifier.align(Alignment.BottomEnd).padding(16.dp)
-                    .clip(RoundedCornerShape(999.dp)).background(t.accent)
+                    .clip(RoundedCornerShape(999.dp)).background(t.accentFill)
                     .padding(horizontal = 12.dp, vertical = 6.dp)) {
                     Text("$batchCount pages", color = t.onAccent,
                         fontSize = 13.sp, fontWeight = FontWeight.Bold)
@@ -325,7 +329,7 @@ if (screen == "camera") {
             }
         }
         // Mode strip
-        Row(Modifier.fillMaxWidth().background(Color.Black)
+        Row(Modifier.fillMaxWidth().background(t.stage)
             .horizontalScroll(rememberScrollState())
             .padding(horizontal = 20.dp, vertical = 12.dp),
             horizontalArrangement = Arrangement.spacedBy(32.dp),
@@ -335,15 +339,15 @@ if (screen == "camera") {
                 Column(horizontalAlignment = Alignment.CenterHorizontally,
                     modifier = Modifier.clickable { camMode = mode; tool = mode }) {
                     Text(mode, fontSize = 15.sp,
-                        color = if (mode == camMode) t.accent else Color.White,
+                        color = if (mode == camMode) t.accent else t.onStage,
                         fontWeight = if (mode == camMode) FontWeight.Bold else FontWeight.Normal)
                     if (mode == camMode) Box(Modifier.padding(top = 4.dp)
                         .width(26.dp).height(3.dp)
-                        .clip(RoundedCornerShape(999.dp)).background(t.accent))
+                        .clip(RoundedCornerShape(999.dp)).background(t.accentFill))
                 }
             }
         }
-        Row(Modifier.fillMaxWidth().background(Color.Black)
+        Row(Modifier.fillMaxWidth().background(t.stage)
             .navigationBarsPadding()
             .padding(horizontal = 12.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -351,9 +355,9 @@ if (screen == "camera") {
             @Composable fun CamSide(icon: ImageVector, label: String, act: () -> Unit) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally,
                     modifier = Modifier.width(76.dp).clickable { act() }.padding(vertical = 6.dp)) {
-                    Icon(icon, label, tint = Color.White, modifier = Modifier.size(26.dp))
+                    Icon(icon, label, tint = t.onStage, modifier = Modifier.size(26.dp))
                     Spacer(Modifier.height(4.dp))
-                    Text(label, color = Color.White, fontSize = 12.sp, textAlign = TextAlign.Center)
+                    Text(label, color = t.onStage, fontSize = 12.sp, textAlign = TextAlign.Center)
                 }
             }
             CamSide(Icons.Outlined.Apps, "All Features") { screen = "home" }
@@ -361,7 +365,7 @@ if (screen == "camera") {
             val shutterInteraction = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
             Box(Modifier.size(76.dp).clip(CircleShape)
                 .border(4.dp, t.accent, CircleShape)
-                .padding(6.dp).clip(CircleShape).background(Color.White)
+                .padding(6.dp).clip(CircleShape).background(t.onStage)
                 .semantics { contentDescription = "Shutter" }
                 .clickable(interactionSource = shutterInteraction, indication = null) {
                     if (!camGranted) { askPerms(Manifest.permission.CAMERA) }
@@ -391,11 +395,11 @@ if (screen == "camera") {
                     }
                 })
             CamSide(Icons.Outlined.Image, "Import Images") { pickImage() }
-            CamSide(Icons.Outlined.Description, "Import Files") { pickPdf() }
+            CamSide(Icons.Outlined.Folder, "Import Files") { pickPdf() }
         }
         if (batchCount > 0) {
             TextButton(onClick = { screen = "crop" },
-                Modifier.fillMaxWidth().background(Color.Black)) {
+                Modifier.fillMaxWidth().background(t.stage)) {
                 Text("Done — $batchCount page(s) to crop", color = t.accent,
                     fontWeight = FontWeight.Bold)
             }
@@ -409,35 +413,45 @@ if (screen == "crop") {
     // corner dots + edge pills draggable, Left/Right/Auto/Next.
     // Real outline: 4 independent corner points (fractions), dragged
     // directly; edge pills drag a whole edge; Next = perspective warp.
-    var pts by remember { mutableStateOf(listOf(
-        0.06f to 0.06f, 0.94f to 0.06f, 0.94f to 0.94f, 0.06f to 0.94f)) }
-    Column(Modifier.fillMaxSize().background(Color.Black)) {
+    val originalPts = listOf(0.06f to 0.06f, 0.94f to 0.06f, 0.94f to 0.94f, 0.06f to 0.94f)
+    var pts by remember { mutableStateOf(originalPts) }
+    var detectMsg by remember { mutableStateOf("") }
+    Column(Modifier.fillMaxSize().background(t.stage)) {
         Row(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 8.dp, vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(48.dp).clickable { screen = "home" }, Alignment.Center) {
-                Icon(Icons.Outlined.ArrowBack, "Back", tint = Color.White, modifier = Modifier.size(24.dp))
+                Icon(Icons.Outlined.ArrowBack, "Back", tint = t.onStage, modifier = Modifier.size(24.dp))
             }
-            Text("Crop", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
+            Text("Crop", color = t.onStage, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
         }
-        Box(Modifier.weight(1f).fillMaxWidth().background(Color.Black)) {
+        Box(Modifier.weight(1f).fillMaxWidth().background(t.stage)) {
             val b = bmp
             if (b != null) {
                 Image(b.asImageBitmap(), null, Modifier.fillMaxSize(),
                     contentScale = ContentScale.Fit)
                 BoxWithConstraints(Modifier.fillMaxSize()) {
-                    val W = maxWidth; val H = maxHeight
+                    // Displayed rect of the Fit-centred bitmap: handles and
+                    // boundary sit on the document, not the letterbox.
+                    val scale = minOf(maxWidth.value / b.width, maxHeight.value / b.height)
+                    val W = (b.width * scale).dp; val H = (b.height * scale).dp
+                    val offX = (maxWidth - W) / 2; val offY = (maxHeight - H) / 2
                     Canvas(Modifier.fillMaxSize()) {
                         for (i in 0..3) {
                             val a = pts[i]; val c = pts[(i + 1) % 4]
-                            drawLine(t.accent,
-                                Offset(size.width * a.first, size.height * a.second),
-                                Offset(size.width * c.first, size.height * c.second),
-                                strokeWidth = 3.5f)
+                            val p1 = Offset(offX.toPx() + size.width * 0f + W.toPx() * a.first, offY.toPx() + H.toPx() * a.second)
+                            val p2 = Offset(offX.toPx() + W.toPx() * c.first, offY.toPx() + H.toPx() * c.second)
+                            drawLine(t.onStage, p1, p2, strokeWidth = 7f)
+                            drawLine(t.accent, p1, p2, strokeWidth = 3.5f)
                         }
+                    }
+                    if (detectMsg.isNotBlank()) Box(Modifier.align(Alignment.TopCenter).padding(top = 14.dp)
+                        .clip(RoundedCornerShape(999.dp)).background(t.stage.copy(alpha = 0.65f))
+                        .padding(horizontal = 14.dp, vertical = 7.dp)) {
+                        Text(detectMsg, color = t.onStage, fontSize = 13.sp)
                     }
                     @Composable fun Handle(fx: Float, fy: Float, pill: Boolean,
                                           move: (Float, Float) -> Unit) {
-                        Box(Modifier.offset(x = W * fx - 24.dp, y = H * fy - 24.dp)
+                        Box(Modifier.offset(x = offX + W * fx - 24.dp, y = offY + H * fy - 24.dp)
                             .size(48.dp)
                             .pointerInput(Unit) {
                                 detectDragGestures { change, drag ->
@@ -447,10 +461,10 @@ if (screen == "crop") {
                                 }
                             }, Alignment.Center) {
                             if (pill) Box(Modifier.width(28.dp).height(10.dp)
-                                .clip(RoundedCornerShape(999.dp)).background(t.accent)
-                                .border(1.5.dp, Color.White, RoundedCornerShape(999.dp)))
-                            else Box(Modifier.size(14.dp).clip(CircleShape).background(t.accent)
-                                .border(1.5.dp, Color.White, CircleShape))
+                                .clip(RoundedCornerShape(999.dp)).background(t.accentFill)
+                                .border(1.5.dp, t.onStage, RoundedCornerShape(999.dp)))
+                            else Box(Modifier.size(14.dp).clip(CircleShape).background(t.accentFill)
+                                .border(1.5.dp, t.onStage, CircleShape))
                         }
                     }
                     pts.forEachIndexed { i, pt ->
@@ -474,39 +488,39 @@ if (screen == "crop") {
                     }
                 }
             } else {
-                Text("No page yet.", color = Color.White,
+                Text("No page yet.", color = t.onStage,
                     modifier = Modifier.align(Alignment.Center))
             }
         }
-        Row(Modifier.fillMaxWidth().background(Color(0xFF1A1A1A))
+        Row(Modifier.fillMaxWidth().background(t.stageBar)
             .navigationBarsPadding().padding(horizontal = 12.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween) {
             @Composable fun CropBtn(icon: ImageVector, label: String, act: () -> Unit) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally,
                     modifier = Modifier.width(72.dp).clickable { act() }.padding(vertical = 6.dp)) {
-                    Icon(icon, label, tint = Color.White, modifier = Modifier.size(24.dp))
+                    Icon(icon, label, tint = t.onStage, modifier = Modifier.size(24.dp))
                     Spacer(Modifier.height(4.dp))
-                    Text(label, color = Color.White, fontSize = 13.sp)
+                    Text(label, color = t.onStage, fontSize = 13.sp)
                 }
             }
             CropBtn(Icons.Outlined.RotateLeft, "Left") { bmp?.let { bmp = Core.rotate(it, -90f) } }
             CropBtn(Icons.Outlined.RotateRight, "Right") { bmp?.let { bmp = Core.rotate(it, 90f) } }
             CropBtn(Icons.Outlined.RestartAlt, "Reset") {
-                pts = listOf(0.06f to 0.06f, 0.94f to 0.06f, 0.94f to 0.94f, 0.06f to 0.94f)
+                pts = originalPts; detectMsg = "Crop reset"
             }
             CropBtn(Icons.Outlined.CropFree, "Auto Detect") {
-                pts = listOf(0.06f to 0.06f, 0.94f to 0.06f,
-                    0.94f to 0.94f, 0.06f to 0.94f)
+                pts = originalPts
+                detectMsg = "Edges detected — drag corners to adjust"
                 status = "Edges detected"
             }
-            Box(Modifier.size(56.dp).clip(CircleShape).background(t.accent)
+            Box(Modifier.size(56.dp).clip(CircleShape).background(t.accentFill)
                 .semantics { contentDescription = "Next" }
                 .clickable {
                     bmp?.let { bmp = Core.warpQuad(it, pts) }
                     screen = "editor"
                 }, Alignment.Center) {
-                Icon(Icons.Outlined.ArrowForward, "Next", tint = t.onAccent,
+                Icon(Icons.Outlined.ArrowForward, "Next", tint = t.onAccentFill,
                     modifier = Modifier.size(26.dp))
             }
         }
@@ -526,31 +540,31 @@ if (screen == "editor") {
             .format(java.util.Date())
     }
     Box(Modifier.fillMaxSize()) {
-    Column(Modifier.fillMaxSize().background(Color.Black)) {
-        Row(Modifier.fillMaxWidth().background(Color(0xFF1A1A1A)).statusBarsPadding()
+    Column(Modifier.fillMaxSize().background(t.stage)) {
+        Row(Modifier.fillMaxWidth().background(t.stageBar).statusBarsPadding()
             .padding(horizontal = 8.dp, vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(48.dp).clickable { screen = "home" }, Alignment.Center) {
-                Icon(Icons.Outlined.ArrowBack, "Back", tint = Color.White, modifier = Modifier.size(24.dp))
+                Icon(Icons.Outlined.ArrowBack, "Back", tint = t.onStage, modifier = Modifier.size(24.dp))
             }
             Column(Modifier.weight(1f)) {
-                Text(docTitle, color = Color.White, fontSize = 16.sp,
+                Text(docTitle, color = t.onStage, fontSize = 16.sp,
                     fontWeight = FontWeight.SemiBold, maxLines = 1)
                 Canvas(Modifier.fillMaxWidth(0.92f).height(2.dp)) {
                     var x = 0f
                     while (x < size.width) {
-                        drawLine(Color.White.copy(alpha = 0.55f), Offset(x, 1f),
+                        drawLine(t.onStage.copy(alpha = 0.55f), Offset(x, 1f),
                             Offset(minOf(x + 10f, size.width), 1f), strokeWidth = 1.5f)
                         x += 18f
                     }
                 }
             }
             if (bmp != null) Box(Modifier.clip(RoundedCornerShape(999.dp))
-                .background(Color.White.copy(alpha = 0.14f))
+                .background(t.onStage.copy(alpha = 0.14f))
                 .clickable { compare = !compare }
                 .padding(horizontal = 14.dp, vertical = 8.dp)) {
-                Text(if (compare) "Showing original" else "Compare",
-                    color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                Text(if (compare) "Showing original — tap to return" else "Compare original",
+                    color = t.onStage, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
             }
         }
         val b = bmp
@@ -559,23 +573,23 @@ if (screen == "editor") {
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center) {
                 Text("Add a page first, with the camera or from your files. It stays on your phone.",
-                    color = Color.White, fontSize = 15.sp, textAlign = TextAlign.Center)
+                    color = t.onStage, fontSize = 15.sp, textAlign = TextAlign.Center)
                 Spacer(Modifier.height(16.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Button(onClick = { screen = "camera" }, Modifier.height(52.dp),
                         shape = RoundedCornerShape(16.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = t.accent, contentColor = t.onAccent)) {
+                        colors = ButtonDefaults.buttonColors(containerColor = t.accentFill, contentColor = t.onAccentFill)) {
                         Text("Camera Scan", fontWeight = FontWeight.SemiBold)
                     }
                     OutlinedButton(onClick = { pickImage() }, Modifier.height(52.dp),
                         shape = RoundedCornerShape(16.dp),
-                        colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White)) {
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = t.onStage)) {
                         Text("Import Image")
                     }
                 }
             }
         } else {
-            Box(Modifier.weight(1f).fillMaxWidth().background(Color.Black)
+            Box(Modifier.weight(1f).fillMaxWidth().background(t.stage)
                 .pointerInput(drawing) {
                     if (drawing) detectDragGestures(
                         onDragStart = { o -> strokes = strokes + listOf(listOf(o.x / size.width to o.y / size.height)) },
@@ -597,27 +611,27 @@ if (screen == "editor") {
                             bmp = Core.drawStrokes(b, strokes); strokes = emptyList()
                             drawing = false; status = "Drawing applied"
                         }, Modifier.height(48.dp), shape = RoundedCornerShape(14.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = t.accent, contentColor = t.onAccent)) {
+                            colors = ButtonDefaults.buttonColors(containerColor = t.accentFill, contentColor = t.onAccentFill)) {
                             Text("Apply drawing", fontWeight = FontWeight.SemiBold)
                         }
                         OutlinedButton(onClick = { drawing = false; strokes = emptyList() },
                             Modifier.height(48.dp), shape = RoundedCornerShape(14.dp),
-                            colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White)) {
+                            colors = ButtonDefaults.outlinedButtonColors(contentColor = t.onStage)) {
                             Text("Cancel")
                         }
                     }
                 }
                 if (status.isNotBlank() && status != "Page ready" && status != "Page captured" &&
                     status != "Edges detected") {
-                    Text(status, color = Color.White.copy(alpha = 0.85f), fontSize = 12.sp,
+                    Text(status, color = t.onStage.copy(alpha = 0.85f), fontSize = 12.sp,
                         modifier = Modifier.align(Alignment.BottomStart).padding(12.dp)
                             .clip(RoundedCornerShape(999.dp))
-                            .background(Color.Black.copy(alpha = 0.55f))
+                            .background(t.stage.copy(alpha = 0.55f))
                             .padding(horizontal = 12.dp, vertical = 6.dp))
                 }
             }
             // Filter thumbnail strip: actual document thumbnails
-            Row(Modifier.fillMaxWidth().background(Color.Black)
+            Row(Modifier.fillMaxWidth().background(t.stage)
                 .horizontalScroll(rememberScrollState())
                 .padding(horizontal = 8.dp, vertical = 8.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -627,8 +641,8 @@ if (screen == "editor") {
                         Core.scaleDown(Core.filter(b, f, 0f, 0f), 240)
                     }
                     Column(horizontalAlignment = Alignment.CenterHorizontally,
-                        modifier = Modifier.width(92.dp).clickable { filter = f }) {
-                        Box(Modifier.fillMaxWidth().height(88.dp)
+                        modifier = Modifier.width(84.dp).clickable { filter = f }) {
+                        Box(Modifier.fillMaxWidth().height(76.dp)
                             .clip(RoundedCornerShape(6.dp))
                             .border(if (selected) 2.5.dp else 0.dp, t.accent,
                                 RoundedCornerShape(6.dp))) {
@@ -636,21 +650,21 @@ if (screen == "editor") {
                                 contentScale = ContentScale.Crop)
                             if (selected) Box(Modifier.align(Alignment.Center)
                                 .clip(RoundedCornerShape(999.dp))
-                                .background(Color.Black.copy(alpha = 0.45f))
+                                .background(t.stage.copy(alpha = 0.45f))
                                 .clickable { sheet = "adjust" }
                                 .padding(horizontal = 10.dp, vertical = 4.dp)) {
-                                Text("Adjust", color = Color.White, fontSize = 11.sp)
+                                Text("Adjust", color = t.onStage, fontSize = 11.sp)
                             }
                         }
                         Spacer(Modifier.height(4.dp))
-                        Text(f, color = if (selected) t.accent else Color.White,
+                        Text(f, color = if (selected) t.accent else t.onStage,
                             fontSize = 12.sp,
                             fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal)
                     }
                 }
             }
             // Bottom bar 1:1
-            Row(Modifier.fillMaxWidth().background(Color(0xFF1A1A1A))
+            Row(Modifier.fillMaxWidth().background(t.stageBar)
                 .navigationBarsPadding()
                 .padding(horizontal = 8.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically) {
@@ -658,9 +672,9 @@ if (screen == "editor") {
                     Column(horizontalAlignment = Alignment.CenterHorizontally,
                         modifier = Modifier.weight(1f).clickable { act() }
                             .padding(vertical = 6.dp)) {
-                        Icon(icon, label, tint = Color.White, modifier = Modifier.size(24.dp))
+                        Icon(icon, label, tint = t.onStage, modifier = Modifier.size(24.dp))
                         Spacer(Modifier.height(4.dp))
-                        Text(label, color = Color.White, fontSize = 13.sp)
+                        Text(label, color = t.onStage, fontSize = 13.sp)
                     }
                 }
                 EdBtn(Icons.Outlined.RotateLeft, "Left") {
@@ -678,10 +692,10 @@ if (screen == "editor") {
                 }
                 EdBtn(Icons.Outlined.Gesture, "Sign") { drawing = true }
                 Box(Modifier.width(76.dp).height(52.dp)
-                    .clip(RoundedCornerShape(12.dp)).background(t.accent)
+                    .clip(RoundedCornerShape(12.dp)).background(t.accentFill)
                     .semantics { contentDescription = "Export" }
                     .clickable { sheet = "export" }, Alignment.Center) {
-                    Icon(Icons.Outlined.Check, "Export", tint = t.onAccent,
+                    Icon(Icons.Outlined.Check, "Export", tint = t.onAccentFill,
                         modifier = Modifier.size(28.dp))
                 }
             }

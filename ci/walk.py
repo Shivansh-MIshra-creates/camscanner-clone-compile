@@ -183,6 +183,17 @@ shot("09-ocr")
 step("excel-export",lambda: (tap("Close",2), tap("Export",2), tap("Excel",5), has("Excel saved"))[3])
 step("ppt-export",lambda: tap("Export",2) and tap("PPT",5) and has("Slides saved"))
 shot("10-exports")
+def files_populated():
+    tap("Back",3)
+    if not tap("Files",3): return False
+    shot("03e2-files-populated")
+    ok = has("Select document")
+    if tap(".pdf",3) or tap(".jpg",3):
+        shot("03e3-document-view")
+        ok = ok and has("Share")
+        tap("Close",2)
+    return ok
+step("files-populated-docview",files_populated)
 def motion_onboarding():
     sh("adb","shell","am","force-stop",PKG); time.sleep(1)
     proc=subprocess.Popen(["adb","shell","screenrecord","--time-limit","14","/sdcard/onboarding.mp4"])
