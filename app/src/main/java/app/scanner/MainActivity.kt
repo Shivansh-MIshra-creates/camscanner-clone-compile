@@ -635,10 +635,10 @@ fun App() {
                 Spacer(Modifier.height(20.dp))
                 if (onboardStep == 0) {
                     // --- Logo build: brackets + document + scan sweep ---
-                    Box(Modifier.fillMaxWidth().height(300.dp), Alignment.Center) {
+                    Box(Modifier.fillMaxWidth().height(236.dp), Alignment.Center) {
                         val docP = seg(0.18f, 0.45f)
                         val scanP = seg(0.42f, 0.78f)
-                        Box(Modifier.size(264.dp)
+                        Box(Modifier.size(216.dp)
                             .graphicsLayer {
                                 rotationX = (1f - docP) * 38f
                                 rotationY = (1f - docP) * -22f
@@ -731,7 +731,7 @@ fun App() {
                             alpha = subP; translationY = (1f - subP) * 18f })
                     Spacer(Modifier.height(24.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        listOf(Icons.Outlined.DocumentScanner to "Scan pages", Icons.Outlined.Crop to "Crop clean", Icons.Outlined.PictureAsPdf to "Save PDF", Icons.Outlined.TextFields to "Read text").forEachIndexed { i, (chipIcon, chip) ->
+                        listOf(Icons.Outlined.DocumentScanner to "Scan", Icons.Outlined.Crop to "Crop", Icons.Outlined.PictureAsPdf to "PDF", Icons.Outlined.TextFields to "OCR").forEachIndexed { i, (chipIcon, chip) ->
                             val cp = seg(0.84f + i * 0.04f, 1f)
                             Box(Modifier.graphicsLayer {
                                     alpha = cp
@@ -746,7 +746,7 @@ fun App() {
                             }
                         }
                     }
-                    Spacer(Modifier.height(28.dp))
+                    Spacer(Modifier.height(18.dp))
                     listOf("Edges find the page for you", "Filters clean shadows and light", "Exports stay on this phone").forEach { line ->
                         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = 5.dp)) {
                             CheckmarkDraw(t.accent, "Included", 18.dp)
@@ -822,6 +822,7 @@ fun App() {
                 TextButton(onClick = { finishOnboarding() }, Modifier.fillMaxWidth()) {
                     Text("Skip", color = t.inkSoft)
                 }
+                Spacer(Modifier.navigationBarsPadding())
                 return@Column
             }
 
