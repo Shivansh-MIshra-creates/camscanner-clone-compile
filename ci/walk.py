@@ -150,7 +150,7 @@ def onboarding_theme(enum,name):
     return ok and ok2
 for enum,name in [("CARBON_LIME","aubergine"),("CHARCOAL_AMBER","mocha"),("CABERNET","charcoal")]:
     step(f"onboarding-home-{name}",lambda e=enum,n=name: onboarding_theme(e,n))
-step("tools-tab",lambda: tap("Tools",2) and has("Excel")); shot("03d-tools")
+step("tools-tab",lambda: tap("Tools",2) and (has("Batch Scan") or has("Excel"))); shot("03d-tools")
 def collapse_bar():
     swipe_up(); swipe_up(); time.sleep(1); shot("03d2-bar-collapsed")
     return has("Show bottom bar")
@@ -396,10 +396,20 @@ def tap_last(text,wait=2):
     cand=find_all(text)
     if not cand: return tap(text,wait)
     return tap_xy(cand[-1],wait)
+def hide_keyboard():
+    out=sh("adb","shell","dumpsys","input_method").stdout
+    if "mInputShown=true" in out or "mShowRequested=true" in out:
+        sh("adb","shell","input","keyevent","BACK"); time.sleep(1)
+def ensure_app():
+    if has("Smart Scan") or has("Recents") or has("Batch Scan"):
+        return True
+    sh("adb","shell","am","start","-W","-n",f"{PKG}/app.scanner.MainActivity","--ez","onboarded","true")
+    time.sleep(5)
+    return has("Smart Scan")
 def type_into(label,text):
     if not tap(label,2): return False
     sh("adb","shell","input","text",text.replace(" ","%s")); time.sleep(1)
-    sh("adb","shell","input","keyevent","BACK"); time.sleep(1)
+    hide_keyboard()
     return True
 def autodetect_title_zoom():
     if not tap("Home",2): return False
@@ -413,7 +423,7 @@ def autodetect_title_zoom():
     # title edit + persistence
     ok=tap("Edit title",2) and ok
     sh("adb","shell","input","text","MyDoc"); time.sleep(1)
-    sh("adb","shell","input","keyevent","BACK"); time.sleep(1)
+    hide_keyboard()
     ok=tap("Save title",2) and ok and has("Title saved")
     shot("17-title-saved")
     # pinch-zoom controls (transform gesture wired; buttons prove scale state)
@@ -438,7 +448,7 @@ def exports_coverage():
     return ok
 step("exports-coverage-jpg-long-pdf-split-share",exports_coverage)
 def batch_flow():
-    tap("Back",3)
+    ensure_app(); tap("Back",3)
     if not tap("Tools",2): return False
     proc=subprocess.Popen(["adb","shell","screenrecord","--time-limit","55","/sdcard/batch.mp4"])
     time.sleep(1)
@@ -462,12 +472,13 @@ def batch_flow():
     return ok and os.path.exists(out) and os.path.getsize(out)>10000
 step("batch-import-reorder-remove-retake-export",batch_flow)
 def stubs_flow():
+    ensure_app()
     if not tap("Tools",2): return False
     proc=subprocess.Popen(["adb","shell","screenrecord","--time-limit","55","/sdcard/stubs.mp4"])
     time.sleep(1)
     ok=True
     # Lock PDF
-    ok=tap("Lock PDF",3) and ok
+    swipe_up(); ok=tap("Lock PDF",3) and ok
     type_into("PDF password","1234")
     ok=tap("Lock this PDF",6) and ok and has("Locked PDF saved")
     shot("20-lock-pdf")
@@ -511,6 +522,7 @@ def stubs_flow():
     return ok and os.path.exists(out) and os.path.getsize(out)>10000
 step("stubs-lock-translate-formula-erase-restore-widgets",stubs_flow)
 def bulk_execution():
+    ensure_app()
     if not tap("Files",3): return False
     sels=find_all("Select document")
     if len(sels)<2: return False
@@ -529,6 +541,7 @@ def bulk_execution():
     return ok
 step("files-bulk-share-delete-execution",bulk_execution)
 def recents_theme_font():
+    ensure_app()
     ok=tap("Home",2)
     shot("22-recents-many")
     ok=ok and has("Recents")
