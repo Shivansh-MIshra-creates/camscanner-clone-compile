@@ -451,19 +451,19 @@ def stubs_flow():
     swipe_up(); ok=tap("Lock PDF",3) and ok
     type_into("PDF password","1234")
     ok=tap("Lock this PDF",6) and ok and has("Locked PDF saved")
-    shot("20-lock-pdf")
+    print("STUB 20-lock-pdf",ok,flush=True); shot("20-lock-pdf")
     ok=tap("Verify unlock",6) and ok and has("Unlock verified")
-    shot("20b-unlock-verified")
+    print("STUB 20b-unlock-verified",ok,flush=True); shot("20b-unlock-verified")
     tap("Back",2)
     # Translate
     ok=tap("Tools",2) and tap("Translate",3) and ok
     ok=tap("Translate now",3) and ok and has("Hindi:")
-    shot("20c-translate")
+    print("STUB 20c-translate",ok,flush=True); shot("20c-translate")
     tap("Back",2)
     # Formula
     ok=tap("Tools",2) and tap("Formula",3) and ok
     ok=tap("Calculate",3) and ok and has("= 36")
-    shot("20d-formula")
+    print("STUB 20d-formula",ok,flush=True); shot("20d-formula")
     tap("Back",2)
     # Erase (bmp from earlier import) then Restore
     ok=tap("Tools",2) and ok; swipe_up(); swipe_up(); ok=tap("Erase",3) and ok
@@ -471,18 +471,18 @@ def stubs_flow():
         tap("Import page",3); time.sleep(2); picker_tap(); tap("Next",3); tap("Back",3)
         tap("Tools",2); tap("Erase",3)
     ok=tap("Smart Erase marks",5) and ok and has("Marks erased")
-    shot("20e-smart-erase")
+    print("STUB 20e-smart-erase",ok,flush=True); shot("20e-smart-erase")
     ok=tap("Apply erased page",2) and ok
     tap("Back",2)
     ok=tap("Tools",2) and ok; swipe_up(); swipe_up(); swipe_up(); ok=tap("Restore",3) and ok
     ok=tap("Restore original",3) and ok and has("Original restored")
-    shot("20f-restore")
+    print("STUB 20f-restore",ok,flush=True); shot("20f-restore")
     tap("Back",2)
     # Widgets
     ok=tap("Tools",2) and ok; swipe_up(); swipe_up(); swipe_up(); ok=tap("Widgets",3) and ok and has("2x2 widget preview")
-    shot("20g-widgets")
+    print("STUB 20g-widgets",ok,flush=True); shot("20g-widgets")
     ok=tap("Add widget",3) and ok
-    shot("20h-widget-add")
+    print("STUB 20h-widget-add",ok,flush=True); shot("20h-widget-add")
     sh("adb","shell","input","keyevent","BACK"); time.sleep(1)
     tap("Back",2)
     return ok
