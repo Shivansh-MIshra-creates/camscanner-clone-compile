@@ -676,10 +676,9 @@ if (screen == "editor") {
             Box(Modifier.weight(1f).fillMaxWidth().background(t.stage)
                 .pointerInput(drawing) {
                     if (!drawing) detectTransformGestures { centroid, pan, zoom, _ ->
-                        val newScale = (zoomScale * zoom).coerceIn(1f, 5f)
-                        zoomOffset = if (newScale <= 1f) Offset.Zero
-                            else zoomOffset + pan
-                        zoomScale = newScale
+                        val z = Engines.zoomTransform(zoomScale, zoom, pan.x, pan.y,
+                            zoomOffset.x, zoomOffset.y, centroid.x, centroid.y)
+                        zoomScale = z.scale; zoomOffset = Offset(z.offsetX, z.offsetY)
                     }
                 }
                 .pointerInput(drawing) {

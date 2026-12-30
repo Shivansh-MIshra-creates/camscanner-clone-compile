@@ -329,6 +329,58 @@ fun App() {
     val pageIndexState = remember { mutableIntStateOf(0) }
     val statusState = remember { mutableStateOf("Scan a page, or bring one in from your files.") }
     var status by statusState
+    // Fix round 6: batch recovery. Pages persist to filesDir/batch/
+    // page_N.jpg on every change (list order = export order) and are
+    // restored on launch; originals the pages came from are retained.
+    var batchLoaded by remember { mutableStateOf(false) }
+    var batchSkipPersist by remember { mutableStateOf(false) }
+    var batchConfirmCancel by remember { mutableStateOf(false) }
+    val batchGen = remember { java.util.concurrent.atomic.AtomicInteger(0) }
+    val batchLock = remember { Any() }
+    fun persistBatch(pages: List<Bitmap>) {
+        val gen = batchGen.incrementAndGet()
+        Thread {
+            synchronized(batchLock) {
+                if (gen == batchGen.get()) runCatching {
+                    val dir = File(ctx.filesDir, "batch").apply { mkdirs() }
+                    pages.forEachIndexed { i, pg ->
+                        val tmp = File(dir, Engines.batchPageName(i) + ".tmp")
+                        tmp.outputStream().use { pg.compress(Bitmap.CompressFormat.JPEG, 92, it) }
+                        val dst = File(dir, Engines.batchPageName(i))
+                        if (!tmp.renameTo(dst)) { tmp.copyTo(dst, overwrite = true); tmp.delete() }
+                    }
+                    dir.listFiles()?.forEach { f ->
+                        val idx = Engines.batchPageIndex(f.name)
+                        if ((idx != null && idx >= pages.size) || f.name.endsWith(".tmp")) f.delete()
+                    }
+                }
+            }
+        }.start()
+    }
+    LaunchedEffect(Unit) {
+        bg({
+            val dir = File(ctx.filesDir, "batch")
+            val files = dir.listFiles()
+                ?.filter { Engines.batchPageIndex(it.name) != null }
+                ?.sortedBy { Engines.batchPageIndex(it.name) } ?: emptyList()
+            val loaded = files.mapNotNull {
+                runCatching { android.graphics.BitmapFactory.decodeFile(it.absolutePath) }.getOrNull() }
+            mainHandler.post {
+                if (batchPages.isEmpty() && loaded.isNotEmpty()) {
+                    batchSkipPersist = true // already on disk; no re-encode
+                    batchPages = loaded; batchSel = 0
+                    status = "Batch recovered: ${loaded.size} page(s)"
+                }
+                batchLoaded = true
+            }
+            ""
+        }) { }
+    }
+    LaunchedEffect(batchPages, batchLoaded) {
+        if (batchLoaded) {
+            if (batchSkipPersist) batchSkipPersist = false else persistBatch(batchPages)
+        }
+    }
     val ocrTextState = remember { mutableStateOf("") }
     var ocrText by ocrTextState
     val lastFileState = remember { mutableStateOf<File?>(null) }
@@ -586,7 +638,9 @@ fun App() {
                     }
                 }
                 if (screen == "batch") {
-                    Text("Add pages in order, retake or remove any page, then export one PDF.",
+                    Text("Add pages in order, retake or remove any page, then export one PDF. " +
+                        "Pages are saved on this device as you go and recovered after a restart; " +
+                        "export order follows the page order below. Originals are retained.",
                         color = t.inkSoft, fontSize = 15.sp)
                     Spacer(Modifier.height(12.dp))
                     Text("Batch: ${batchPages.size} page(s)", color = t.ink,
@@ -647,6 +701,20 @@ fun App() {
                             bg({ val f = Core.imagesToPdf(ctx, pagesCopy, "Batch-${Core.stamp()}.pdf")
                                 mainHandler.post { lastFile = f; lastPdf = f; docsTick++ }
                                 "Batch PDF saved (${pagesCopy.size} page(s))" }) { status = it }
+                        }
+                        if (!batchConfirmCancel) {
+                            ToolBtn("Cancel batch", false) { batchConfirmCancel = true }
+                        } else {
+                            Text("Cancel this batch? ${batchPages.size} saved page(s) will be " +
+                                "removed from this device. Originals you imported from are retained.",
+                                color = t.inkSoft, fontSize = 15.sp)
+                            Spacer(Modifier.height(10.dp))
+                            ToolBtn("Confirm cancel batch") {
+                                batchPages = emptyList(); batchSel = 0
+                                batchConfirmCancel = false
+                                status = "Batch cancelled. Originals retained."
+                            }
+                            ToolBtn("Keep batch", false) { batchConfirmCancel = false }
                         }
                     }
                     OutText(status)
@@ -718,6 +786,11 @@ fun App() {
                     "Erase", "Restore" -> {
                         var erased by remember { mutableStateOf<Bitmap?>(null) }
                         var out by remember { mutableStateOf("") }
+                        // Fix round 6: user-defined erase region (bitmap
+                        // fractions x0,y0,x1,y1), padding slider, undo stack.
+                        var sel by remember { mutableStateOf<FloatArray?>(null) }
+                        var brush by remember { mutableFloatStateOf(0.02f) }
+                        var undoStack by remember { mutableStateOf<List<Bitmap?>>(emptyList()) }
                         val cur = bmp
                         if (cur == null) {
                             Text("Import a page first, then erase marks from it.",
@@ -726,17 +799,58 @@ fun App() {
                             ToolBtn("Import page") { pickImage.launch("image/*") }
                         } else {
                             Text(if (tool == "Erase")
-                                "Smart Erase removes the marked centre band and rebuilds the paper from its edges."
+                                "Drag on the Before page to select the marks, adjust the region " +
+                                "size, then erase. No selection erases the centre band. " +
+                                "Text outside the region is kept."
                                 else "Restore brings back the original page before edits.",
                                 color = t.inkSoft, fontSize = 15.sp)
                             Spacer(Modifier.height(12.dp))
                             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                 Column(Modifier.weight(1f)) {
                                     Text("Before", color = t.ink, fontWeight = FontWeight.Bold)
-                                    Image(cur.asImageBitmap(), "Before",
-                                        Modifier.fillMaxWidth().height(220.dp)
-                                            .clip(RoundedCornerShape(10.dp)),
-                                        contentScale = ContentScale.Fit)
+                                    // Fit letterboxes: map drag px -> bitmap
+                                    // fractions through the displayed rect.
+                                    fun toBmp(px: Float, py: Float, bw: Int, bh: Int): Pair<Float, Float> {
+                                        if (bw <= 0 || bh <= 0) return 0f to 0f
+                                        val sc = minOf(bw.toFloat() / cur.width, bh.toFloat() / cur.height)
+                                        val dw = cur.width * sc; val dh = cur.height * sc
+                                        return ((px - (bw - dw) / 2f) / dw).coerceIn(0f, 1f) to
+                                            ((py - (bh - dh) / 2f) / dh).coerceIn(0f, 1f)
+                                    }
+                                    Box(Modifier.fillMaxWidth().height(220.dp)
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .semantics { contentDescription = "Before - drag to select erase region" }
+                                        .pointerInput(tool, cur) {
+                                            if (tool == "Erase") detectDragGestures(
+                                                onDragStart = { off ->
+                                                    val p = toBmp(off.x, off.y, size.width, size.height)
+                                                    sel = floatArrayOf(p.first, p.second, p.first, p.second)
+                                                },
+                                                onDrag = { change, _ ->
+                                                    change.consume()
+                                                    val p = toBmp(change.position.x, change.position.y,
+                                                        size.width, size.height)
+                                                    sel = sel?.let { floatArrayOf(it[0], it[1], p.first, p.second) }
+                                                })
+                                        }) {
+                                        Image(cur.asImageBitmap(), "Before",
+                                            Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
+                                        sel?.let { s ->
+                                            Canvas(Modifier.fillMaxSize()) {
+                                                val sc = minOf(size.width / cur.width, size.height / cur.height)
+                                                val dw = cur.width * sc; val dh = cur.height * sc
+                                                val ox = (size.width - dw) / 2f; val oy = (size.height - dh) / 2f
+                                                val l = ox + minOf(s[0], s[2]) * dw
+                                                val tp = oy + minOf(s[1], s[3]) * dh
+                                                val rw = kotlin.math.abs(s[2] - s[0]) * dw
+                                                val rh = kotlin.math.abs(s[3] - s[1]) * dh
+                                                drawRect(t.accent.copy(alpha = 0.25f),
+                                                    Offset(l, tp), Size(rw, rh))
+                                                drawRect(t.accent, Offset(l, tp), Size(rw, rh),
+                                                    style = Stroke(width = 2.dp.toPx()))
+                                            }
+                                        }
+                                    }
                                 }
                                 Column(Modifier.weight(1f)) {
                                     Text("After", color = t.ink, fontWeight = FontWeight.Bold)
@@ -750,19 +864,43 @@ fun App() {
                             }
                             Spacer(Modifier.height(12.dp))
                             if (tool == "Erase") {
-                                ToolBtn("Smart Erase marks") {
-                                    bg({ val e = Engines.smartErase(cur, 0.06f, 0.30f, 0.88f, 0.22f)
+                                Text("Region size padding: ${(brush * 100).toInt()}%",
+                                    color = t.inkSoft, fontSize = 14.sp)
+                                Slider(value = brush, onValueChange = { brush = it },
+                                    valueRange = 0f..0.06f,
+                                    modifier = Modifier.fillMaxWidth()
+                                        .semantics { contentDescription = "Erase region size" },
+                                    colors = androidx.compose.material3.SliderDefaults.colors(
+                                        thumbColor = t.accent, activeTrackColor = t.accent,
+                                        inactiveTrackColor = t.hairline))
+                                if (sel != null) TextButton(onClick = { sel = null }) {
+                                    Text("Clear selection", color = t.accent, fontWeight = FontWeight.Bold)
+                                }
+                                ToolBtn("Erase selected region") {
+                                    val src = erased ?: cur
+                                    val rect = sel?.let {
+                                        Engines.normalizeEraseRect(it[0], it[1], it[2], it[3], brush)
+                                    } ?: Engines.EraseRect(0.06f, 0.30f, 0.88f, 0.22f)
+                                    undoStack = undoStack + erased
+                                    bg({ val e = Engines.smartErase(src, rect.fx, rect.fy, rect.fw, rect.fh)
                                         mainHandler.post { erased = e }
                                         "Marks erased" }) { out = it; status = it }
                                 }
+                                if (undoStack.isNotEmpty()) ToolBtn("Undo erase", false) {
+                                    erased = undoStack.last()
+                                    undoStack = undoStack.dropLast(1)
+                                    out = "Erase undone"; status = out
+                                }
                                 if (erased != null) ToolBtn("Apply erased page") {
-                                    bmp = erased; out = "Erased page applied"; status = out
+                                    bmp = erased; undoStack = emptyList(); sel = null
+                                    out = "Erased page applied"; status = out
                                 }
                             } else {
                                 ToolBtn("Restore original") {
                                     val orig = originalBmp
                                     if (orig != null) {
                                         bmp = orig; erased = null
+                                        undoStack = emptyList(); sel = null
                                         out = "Original restored"; status = out
                                     } else out = "No original saved for this page."
                                 }
@@ -1266,7 +1404,7 @@ fun App() {
 
             // Doc row: stagger enter + swipe-actions stretch + drag lift +
             // delete collapse (similar types, scored >=27; reduced = instant).
-            @Composable fun DocRow(f: File, index: Int) {
+            @Composable fun DocRow(f: File, index: Int, displayName: String = f.name) {
                 var deleting by remember(f.absolutePath) { mutableStateOf(false) }
                 var dragging by remember(f.absolutePath) { mutableStateOf(false) }
                 val collapse = remember(f.absolutePath) { Animatable(1f) }
@@ -1329,7 +1467,7 @@ fun App() {
                             null, tint = t.accent, modifier = Modifier.size(26.dp))
                         Spacer(Modifier.width(10.dp))
                         Column(Modifier.weight(1f).clickable { selectedDoc = f }) {
-                            Text(f.name, color = t.ink, fontSize = 14.sp, maxLines = 1)
+                            Text(displayName, color = t.ink, fontSize = 14.sp, maxLines = 1)
                             Text("${f.length() / 1024} KB · " + java.text.SimpleDateFormat("dd MMM", java.util.Locale.US).format(java.util.Date(f.lastModified())),
                                 color = t.inkSoft, fontSize = 12.sp)
                         }
@@ -1522,10 +1660,12 @@ fun App() {
                             }
                             Spacer(Modifier.height(10.dp))
                           }
+                          // Duplicate titles get a (2) suffix, display only.
+                          val docTitles = Engines.displayTitles(docs.map { it.name })
                           if (gridMode) {
-                            docs.chunked(2).forEach { row ->
+                            docs.indices.chunked(2).forEach { row ->
                                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                    row.forEach { f ->
+                                    row.forEach { di -> val f = docs[di]
                                         Column(Modifier.weight(1f).clip(RoundedCornerShape(16.dp))
                                             .background(t.surface)
                                             .border(1.dp, t.hairline.copy(alpha = 0.6f), RoundedCornerShape(16.dp))
@@ -1533,7 +1673,7 @@ fun App() {
                                             Icon(if (f.extension.equals("pdf", true)) Icons.Outlined.PictureAsPdf else Icons.Outlined.Image,
                                                 f.name, tint = t.accent, modifier = Modifier.size(30.dp))
                                             Spacer(Modifier.height(8.dp))
-                                            Text(f.name, color = t.ink, fontSize = 13.sp, maxLines = 2)
+                                            Text(docTitles[di], color = t.ink, fontSize = 13.sp, maxLines = 2)
                                             Text("${f.length() / 1024} KB", color = t.inkSoft, fontSize = 12.sp)
                                         }
                                     }
@@ -1541,7 +1681,7 @@ fun App() {
                                 }
                                 Spacer(Modifier.height(10.dp))
                             }
-                          } else docs.forEachIndexed { i, f -> DocRow(f, i) }
+                          } else docs.forEachIndexed { i, f -> DocRow(f, i, docTitles[i]) }
                         }
                     }
                     when (tab) {
@@ -1600,7 +1740,8 @@ fun App() {
                                     }
                                     }
                                 }
-                            } else docs.forEachIndexed { i, f -> DocRow(f, i) }
+                            } else { val recentTitles = Engines.displayTitles(docs.map { it.name })
+                                docs.forEachIndexed { i, f -> DocRow(f, i, recentTitles[i]) } }
                             }
                         }
                         "Tools" -> {

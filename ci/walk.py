@@ -477,7 +477,7 @@ def stubs_flow():
     if has("Import page"):
         tap("Import page",3); time.sleep(2); picker_tap(); tap("Next",3); tap("Back",3)
         tap("Tools",2); tap("Erase",3)
-    ok=tap("Smart Erase marks",5) and ok and has("Marks erased")
+    ok=tap("Erase selected region",5) and ok and has("Marks erased")
     print("STUB 20e-smart-erase",ok,flush=True); shot("20e-smart-erase")
     ok=tap("Apply erased page",2) and ok
     tap("Back",2)
@@ -533,6 +533,358 @@ def recents_theme_font():
     sh("adb","shell","settings","put","system","font_scale","1.0")
     return ok
 step("recents-theme-persistence-font16",recents_theme_font)
+# ---- fix round6 WALK/VALIDATION lane (appended; existing steps intact) ----
+import re as _r6re, zipfile as _r6zip, io as _r6io
+def r6_swipe_down(): sh("adb","shell","input","swipe","540","700","540","1800","400"); time.sleep(1)
+def r6_home():
+    ensure_app()
+    if has("Show bottom bar"): tap("Show bottom bar",2)
+    tap("Back",1)
+    if has("Show bottom bar"): tap("Show bottom bar",2)
+    tap("Home",2)
+    return has("Smart Scan")
+def r6_docs():
+    out=sh("adb","shell","run-as",PKG,"ls","-t","files/docs").stdout
+    names=[n.strip() for n in out.splitlines() if n.strip() and " " not in n.strip()]
+    if not names:
+        out=sh("adb","shell","ls",f"/sdcard/Android/data/{PKG}/files/docs").stdout
+        names=[n.strip() for n in out.splitlines() if n.strip() and " " not in n.strip()]
+    return names
+def r6_pull(name):
+    if not _r6re.fullmatch(r"[A-Za-z0-9._-]+",name or ""): return b""
+    r=subprocess.run(["adb","exec-out","run-as",PKG,"cat",f"files/docs/{name}"],
+                     capture_output=True,timeout=60)
+    return r.stdout if r.returncode==0 else b""
+def r6_jpeg_dims(d):
+    if len(d)<4 or d[:2]!=b"\xff\xd8": return None
+    i=2
+    while i+4<=len(d):
+        if d[i]!=0xFF: return None
+        m=d[i+1]
+        if m in (0xC0,0xC1,0xC2):
+            if i+9>len(d): return None
+            return (int.from_bytes(d[i+7:i+9],"big"),int.from_bytes(d[i+5:i+7],"big"))
+        if m==0xD8 or m==0x01 or 0xD0<=m<=0xD7: i+=2; continue
+        ln=int.from_bytes(d[i+2:i+4],"big")
+        if ln<2: return None
+        i+=2+ln
+    return None
+def r6_pdf_pages(d): return len(_r6re.findall(rb"/Type\s*/Page(?![s\w])",d))
+def r6_zip_text(d,member):
+    try:
+        z=_r6zip.ZipFile(_r6io.BytesIO(d)); names=z.namelist()
+        hit=[n for n in names if member in n]
+        if not hit: return names,""
+        raw=z.read(hit[0]).decode("utf-8","ignore")
+        return names,_r6re.sub(r"<[^>]+>"," ",raw).strip()
+    except Exception as e:
+        return [],f"zip-error:{e}"
+def r6_clear_field(label):
+    if not tap(label,1): return False
+    sh("adb","shell","input","keycombination","113","29"); time.sleep(1)  # Ctrl+A
+    sh("adb","shell","input","keyevent","123"); time.sleep(1)            # MOVE_END
+    sh("adb","shell","input","keyevent",*(["67"]*48)); time.sleep(1)     # DEL x48
+    return True
+
+def external_export_validation():
+    names=r6_docs(); lines=[]; validated=0; cats=0
+    def record(cat,name,magic,result,ok):
+        nonlocal validated,cats
+        cats+=1; validated+=1 if ok else 0
+        lines.append(f"{name or cat+'(missing)'}|{magic}|{result}")
+        print("EXPORT",cat,name,magic,result,"OK" if ok else "BAD",flush=True)
+    def first(pred):
+        return next((n for n in names if pred(n)),None)
+    # JPG (plain scan export, not long/ID/pdf-page)
+    n=first(lambda x:x.lower().endswith(".jpg") and not x.startswith(("LongImage","IDPhoto"))
+            and not _r6re.search(r"-p\d+\.jpg$",x))
+    d=r6_pull(n) if n else b""; dims=r6_jpeg_dims(d)
+    record("jpg",n,"FFD8" if d[:2]==b"\xff\xd8" else d[:4].hex(),
+           f"jpeg {dims[0]}x{dims[1]} {len(d)}B" if dims else "no SOF/dims",bool(dims))
+    # Long Image: portrait stack, height > width
+    n=first(lambda x:x.startswith("LongImage") and x.lower().endswith(".jpg"))
+    d=r6_pull(n) if n else b""; dims=r6_jpeg_dims(d)
+    record("long-image",n,"FFD8" if d[:2]==b"\xff\xd8" else d[:4].hex(),
+           f"jpeg {dims[0]}x{dims[1]} h>w={dims[1]>dims[0]}" if dims else "no SOF/dims",
+           bool(dims) and dims[1]>dims[0])
+    # PDF (main export; prefer the one with most pages among first 3 candidates)
+    cands=[x for x in names if x.lower().endswith(".pdf")
+           and not any(s in x for s in ("-locked","-part","Batch-","Merged-","Import-"))][:3]
+    best=(None,b"",0)
+    for c in cands:
+        d=r6_pull(c); p=r6_pdf_pages(d)
+        if d[:4]==b"%PDF" and p>best[2]: best=(c,d,p)
+    record("pdf",best[0],"%PDF" if best[1][:4]==b"%PDF" else best[1][:4].hex(),
+           f"{best[2]} page(s) {len(best[1])}B",best[1][:4]==b"%PDF" and best[2]>=1)
+    # Excel: zip + sheet XML carries OCR text
+    n=first(lambda x:x.lower().endswith(".xlsx")); d=r6_pull(n) if n else b""
+    zn,txt=r6_zip_text(d,"xl/worksheets/sheet1.xml")
+    record("excel",n,"PK" if d[:2]==b"PK" else d[:4].hex(),
+           f"entries={len(zn)} sheet-text={txt[:60]!r}",d[:2]==b"PK" and len(txt)>3)
+    # PPT: zip + slide XML carries text
+    n=first(lambda x:x.lower().endswith(".pptx")); d=r6_pull(n) if n else b""
+    zn,txt=r6_zip_text(d,"ppt/slides/slide1.xml")
+    record("ppt",n,"PK" if d[:2]==b"PK" else d[:4].hex(),
+           f"entries={len(zn)} slide-text={txt[:60]!r}",d[:2]==b"PK" and len(txt)>3)
+    # Split PDF parts: each a valid 1-page PDF
+    parts=[x for x in names if _r6re.search(r"-part\d+\.pdf$",x)][:5]; pok=0
+    for p in parts:
+        d=r6_pull(p); pg=r6_pdf_pages(d)
+        good=d[:4]==b"%PDF" and pg==1; pok+=1 if good else 0
+        lines.append(f"{p}|%PDF|split part pages={pg} {len(d)}B")
+    cats+=1; validated+=1 if parts and pok==len(parts) else 0
+    if not parts: lines.append("split-pdf(missing)|-|no *-partN.pdf in docs")
+    print("EXPORT split",parts,"ok",pok,flush=True)
+    # PDF-to-image page JPG + Batch PDF (bonus categories, counted honestly)
+    n=first(lambda x:bool(_r6re.search(r"-p\d+\.jpg$",x))); d=r6_pull(n) if n else b""
+    dims=r6_jpeg_dims(d)
+    record("pdf-to-image",n,"FFD8" if d[:2]==b"\xff\xd8" else d[:4].hex(),
+           f"jpeg {dims[0]}x{dims[1]}" if dims else "no SOF/dims",bool(dims))
+    n=first(lambda x:x.startswith("Batch-") and x.lower().endswith(".pdf"))
+    d=r6_pull(n) if n else b""; pg=r6_pdf_pages(d)
+    record("batch-pdf",n,"%PDF" if d[:4]==b"%PDF" else d[:4].hex(),
+           f"{pg} page(s) {len(d)}B",d[:4]==b"%PDF" and pg>=1)
+    # Share Last File chooser (fresh import+save: lastFile is in-memory only)
+    share_ok=False
+    if r6_home() and tap("Import Images",3):
+        picker_tap()
+        if tap("Next",3) and tap("Export",2) and tap("Save JPG",5):
+            if tap("Export",2) and tap("Share last file",3):
+                shot("23-share-last-chooser")
+                share_ok=has("Share")
+                sh("adb","shell","input","keyevent","BACK"); time.sleep(2)
+    lines.append(f"share-last-file|chooser|{'shown' if share_ok else 'NOT shown'}")
+    lines.append(f"count|validated={validated}/{cats}|need>=6 share={share_ok}")
+    open(f"{OUT}/export-matrix.txt","w").write("\n".join(lines)+"\n")
+    print("\n".join(lines),flush=True)
+    r6_home()
+    return validated>=6 and share_ok
+step("external-export-validation",external_export_validation)
+
+def lock_pdf_independent():
+    ensure_app()
+    if not tap_tool("Lock PDF"): return False
+    shot("24-lock-verify-screen")
+    wrong_ok=False; correct_ok=False
+    if type_into("PDF password","9999") and tap("Verify unlock",6):
+        wrong_ok=has("Unlock failed"); shot("24b-lock-wrong-password")
+    if r6_clear_field("PDF password"):
+        sh("adb","shell","input","text","1234"); time.sleep(1); hide_keyboard()
+        if tap("Verify unlock",6):
+            correct_ok=has("Unlock verified"); shot("24c-lock-correct-password")
+    names=r6_docs()
+    locked=next((n for n in names if "-locked" in n and n.lower().endswith(".pdf")),None)
+    d=r6_pull(locked) if locked else b""
+    enc=b"/Encrypt" in d; magic=d[:4]==b"%PDF"
+    twin=locked.replace("-locked.pdf",".pdf") if locked else None
+    twin_present=bool(twin and twin in names and twin!=locked)
+    lines=[f"{locked or 'locked(missing)'}|{'%PDF' if magic else d[:4].hex()}|"
+           f"encrypt={enc} bytes={len(d)}",
+           f"source-twin|{twin}|present={twin_present} "
+           "(lock makes an encrypted copy; source stays by design, recorded not hidden)",
+           f"ui-verify|wrong-password-rejected={wrong_ok}|correct-password-verified={correct_ok}"]
+    open(f"{OUT}/lock-matrix.txt","w").write("\n".join(lines)+"\n")
+    print("\n".join(lines),flush=True)
+    r6_home()
+    return bool(locked) and magic and enc and wrong_ok and correct_ok
+step("lock-pdf-independent",lock_pdf_independent)
+
+def widgets_launcher():
+    dumpw=sh("adb","shell","dumpsys","appwidget").stdout
+    prov=[ln.strip() for ln in dumpw.splitlines() if "ScannerWidget" in ln]
+    registered="ScannerWidget2x1" in dumpw and "ScannerWidget2x2" in dumpw
+    sh("adb","shell","input","keyevent","HOME"); time.sleep(2); shot("25-launcher-home")
+    sh("adb","shell","input","swipe","540","900","540","900","900"); time.sleep(2)
+    shot("25b-launcher-longpress")
+    picker=False
+    if tap("Widgets",3):
+        shot("25c-widgets-picker"); picker=True
+        sh("adb","shell","input","keyevent","BACK"); time.sleep(1)
+    sh("adb","shell","input","keyevent","HOME"); time.sleep(1)
+    ensure_app(); pin=False
+    if tap_tool("Widgets"):
+        shot("25d-widgets-tool")
+        if tap("Add widget",3):
+            shot("25e-widget-pin-request"); pin=has("Add") or has("Widget") or has("Scanner")
+            sh("adb","shell","input","keyevent","BACK"); time.sleep(1)
+    note=["providers-registered(dumpsys appwidget)="+str(registered),
+          "provider-lines="+(" ; ".join(prov[:4]) or "none"),
+          f"launcher-longpress-widgets-picker-reached={picker}",
+          f"in-app-pin-request-shown={pin}",
+          "LIMIT: dumpsys proves provider registration only. Placing a widget on the "
+          "CI emulator launcher home screen is not proven here (launcher pin support "
+          "varies; no placed-widget screenshot claimed)."]
+    open(f"{OUT}/widget-note.txt","w").write("\n".join(note)+"\n")
+    print("\n".join(note),flush=True)
+    r6_home()
+    return registered
+step("widgets-launcher",widgets_launcher)
+
+def batch_recovery():
+    if not r6_home(): return False
+    if not tap("Tools",2) or not tap("Batch Scan",3): return False
+    ok=True
+    for _ in range(2):
+        ok=tap("Import page",3) and ok; time.sleep(2); picker_tap()
+    before=has("Batch: 2 page"); shot("26-batch-before-kill")
+    sh("adb","shell","am","force-stop",PKG); time.sleep(1)
+    sh("adb","shell","am","start","-W","-n",f"{PKG}/app.scanner.MainActivity",
+       "--ez","onboarded","true"); time.sleep(5)
+    tap("Tools",2); tap("Batch Scan",3)
+    shot("26b-batch-after-relaunch")
+    recovered=has("Batch: 2 page") or has("Recover")
+    cancel=tap("Cancel batch",2) or tap("Clear batch",2) or tap("Discard batch",2)
+    note=[f"before-kill Batch:2={before}",f"after-force-stop-relaunch recovered={recovered}",
+          f"cancel-batch-button-tapped={cancel}"]
+    if not recovered:
+        note.append("GAP: batch pages are in-memory only (remember state); "
+                    "force-stop loses the batch, no recovery prompt shown.")
+    open(f"{OUT}/batch-recovery.txt","w").write("\n".join(note)+"\n")
+    print("\n".join(note),flush=True)
+    r6_home()
+    return before and recovered
+step("batch-recovery",batch_recovery)
+
+def recents_60_docs():
+    # tiny valid PNG seed (stdlib), pushed once, copied in-app via run-as
+    w,h=120,160; raw=b"".join(b"\x00"+bytes([250,250,245])*w for _ in range(h))
+    def chunk(t,dd): return struct.pack(">I",len(dd))+t+dd+struct.pack(">I",zlib.crc32(t+dd)&0xffffffff)
+    seed=b"\x89PNG\r\n\x1a\n"+chunk(b"IHDR",struct.pack(">IIBBBBB",w,h,8,2,0,0,0)) \
+         +chunk(b"IDAT",zlib.compress(raw))+chunk(b"IEND",b"")
+    sp=os.path.join(OUT,"seed-doc.png"); open(sp,"wb").write(seed)
+    sh("adb","push",sp,"/data/local/tmp/seed-doc.png")
+    sh("adb","shell",f"run-as {PKG} sh -c 'mkdir -p files/docs; "
+       "i=1; while [ $i -le 60 ]; do cp /data/local/tmp/seed-doc.png "
+       "files/docs/seed-$(printf %02d $i).png; i=$((i+1)); done'")
+    names=r6_docs(); seeded=sum(1 for n in names if n.startswith("seed-"))
+    if seeded<60:  # fallback: stream each file in via exec-in
+        for i in range(1,61):
+            subprocess.run(["adb","exec-in","run-as",PKG,"sh","-c",
+                            f"cat > files/docs/seed-{i:02d}.png"],
+                           input=seed,capture_output=True,timeout=30)
+        seeded=sum(1 for n in r6_docs() if n.startswith("seed-"))
+    print("RECENTS seeded",seeded,"total docs",len(r6_docs()),flush=True)
+    ok=r6_home() and tap("Files",3)
+    shot("27-files-60-docs")
+    sels=find_all("Select document")
+    if sels: tap_xy(sels[0],2)
+    selected=has("1 selected")
+    swipe_up(); swipe_up(); swipe_up(); shot("27b-files-60-scrolled")
+    r6_swipe_down(); r6_swipe_down(); r6_swipe_down()
+    survives=has("1 selected")
+    shot("27c-files-60-selection-survives")
+    tap("Clear",2)
+    if has("Show bottom bar"): tap("Show bottom bar",2)
+    home_ok=tap("Home",2) and has("Recents"); shot("27d-home-recents-60")
+    sh("adb","shell",f"run-as {PKG} sh -c 'rm -f files/docs/seed-*.png'")
+    print("RECENTS cleanup, seeds left",
+          sum(1 for n in r6_docs() if n.startswith("seed-")),flush=True)
+    return ok and seeded>=60 and selected and survives and home_ok
+step("recents-60-docs",recents_60_docs)
+
+def error_states():
+    sub={}
+    # a) empty tools search: message + Clear action
+    ensure_app(); tap("Tools",2)
+    if tap("Search tools",2):
+        sh("adb","shell","input","text","zzzz"); time.sleep(2); hide_keyboard()
+        shot("28a-error-empty-search")
+        sub["empty-search"]=has("No tools match") and has("Clear search")
+        tap("Clear search",2)
+    else: sub["empty-search"]=False
+    # b) empty folder: Files filtered to nothing -> message + Scan/Import actions
+    tap("Files",2)
+    if tap("Search tools",2):
+        sh("adb","shell","input","text","zzzz"); time.sleep(2); hide_keyboard()
+        shot("28b-error-empty-folder")
+        sub["empty-folder"]=has("Your documents will appear here") and \
+            (has("Scan document") or has("Import a file"))
+        tap("Clear search",2)
+    else: sub["empty-folder"]=False
+    # c) translate unknown words: 0/2 translated + action still offered
+    if tap_tool("Translate") and r6_clear_field("Text to translate"):
+        sh("adb","shell","input","text","zxqw%svbnm"); time.sleep(1); hide_keyboard()
+        tap("Translate now",3); shot("28c-error-translate-unknown")
+        sub["translate-unknown"]=has("0/2 words") and has("Translate now")
+        tap("Back",2)
+    else: sub["translate-unknown"]=False
+    # d) failed import: corrupt PDF via Import Files (picker filters by type,
+    #    so a non-image cannot be picked in the image picker at all)
+    broken=os.path.join(OUT,"broken-import.pdf")
+    open(broken,"wb").write(b"this is not a pdf at all, just text bytes")
+    sh("adb","push",broken,"/sdcard/Download/broken-import.pdf")
+    sh("adb","shell","cmd","media","scan","/sdcard/Download/broken-import.pdf")
+    note="picker-not-reached"; sub["failed-import"]=False
+    if r6_home() and tap("Import Files",3):
+        time.sleep(2); shot("28d-error-import-picker")
+        if tap("broken-import.pdf",4):
+            shot("28e-error-import-result")
+            if has("did not work") or has("not a readable") or has("Could not"):
+                sub["failed-import"]=True; note="error message shown"
+            elif has("PDF imported"):
+                note=("GAP: corrupt PDF accepted at import (copy-only, no validation); "
+                      "failure only surfaces later at PDF-to-Image/Split")
+            else: note="no message visible after picking corrupt PDF"
+        else:
+            note=("corrupt file not listed/tappable in picker; image picker is "
+                  "type-filtered (image/*) so non-images cannot be picked there")
+            sh("adb","shell","input","keyevent","BACK"); time.sleep(1)
+    lines=[f"{k}|{'PASS' if v else 'FAIL'}" for k,v in sub.items()]
+    lines.append(f"failed-import-note|{note}")
+    lines.append(f"count|{sum(sub.values())}/4|need>=3")
+    open(f"{OUT}/error-states.txt","w").write("\n".join(lines)+"\n")
+    print("\n".join(lines),flush=True)
+    r6_home()
+    return sum(sub.values())>=3
+step("error-states",error_states)
+
+def cross_theme_tools():
+    ok_all=True; shots=0
+    for theme in ["Mocha","Charcoal","Aubergine"]:
+        ok=r6_home() and tap("Appearance",2) and tap(theme,2)
+        ok=tap("Tools",2) and ok
+        r6_swipe_down(); r6_swipe_down()
+        shot(f"29-{theme.lower()}-tools"); shots+=1
+        ok=ok and (has("Batch Scan") or has("Excel") or has("Lock PDF"))
+        ok=tap_tool("Translate") and ok
+        shot(f"29-{theme.lower()}-tool-dialog"); shots+=1
+        ok=ok and has("Translate now")
+        tap("Back",2)
+        print("THEME",theme,"ok",ok,flush=True)
+        ok_all=ok_all and ok
+    print("THEME matrix shots",shots,"(3 themes x tools+dialog)",flush=True)
+    r6_home()
+    return ok_all and shots==6
+step("cross-theme-tools",cross_theme_tools)
+
+def pinch_zoom_multitouch():
+    help_cmd=sh("adb","shell","cmd","input").stdout+sh("adb","shell","cmd","input","help").stdout
+    help_in=sh("adb","shell","input").stdout+sh("adb","shell","input","--help").stdout
+    multi=("multitouch" in (help_cmd+help_in).lower()
+           or "two" in (help_cmd+help_in).lower())
+    ok=r6_home() and tap("Import Images",3)
+    if ok:
+        picker_tap(); ok=tap("Next",3)
+    shot("30-editor-pinch")
+    zoom_ok=False
+    if ok and tap("Zoom in",2):
+        zoom_ok=has("Zoom 150%"); shot("30b-editor-zoom-buttons")
+        zoom_ok=tap("Reset zoom",2) and has("Zoom 100%") and zoom_ok
+    note=["pinch-multitouch-proven=False",
+          f"adb-input-advertises-multitouch={multi}",
+          "LIMIT: `adb shell input`/`cmd input` inject single-pointer events only "
+          "(tap/swipe/motionevent); no two-finger pinch can be synthesised, and no "
+          "instrumentation test APK is installed in this walk to inject MotionEvents.",
+          "code: detectTransformGestures wired in CameraCropEditor.kt (zoom clamp "
+          "1f..5f, pan offset); no zoom unit test exists in FeatureLogicTest/"
+          "EnginesTest (checked) - gesture itself remains device-manual proof.",
+          f"fallback-button-zoom-150-then-100={zoom_ok} (shots 30/30b)"]
+    open(f"{OUT}/pinch-note.txt","w").write("\n".join(note)+"\n")
+    print("\n".join(note),flush=True)
+    r6_home()
+    return zoom_ok
+step("pinch-zoom-multitouch",pinch_zoom_multitouch)
+
 step("process-alive",lambda: bool(sh("adb","shell","pidof",PKG).stdout.strip()))
 passed=sum(1 for _,o in results if o)
 open(f"{OUT}/index.txt","w").write("\n".join(f"{'PASS' if o else 'FAIL'} {n}" for n,o in results)+f"\nWALK {passed}/{len(results)}")

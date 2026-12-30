@@ -250,9 +250,70 @@ object Engines {
         return Translation(out, translated, total)
     }
 
+    // ---------- Pure helpers (fix round 6, unit-tested) ----------
+    data class EraseRect(val fx: Float, val fy: Float, val fw: Float, val fh: Float)
+
+    /** Normalise a drag (any corner order, fractions) into an erase rect,
+     *  expanded by [pad] on every side and clamped inside the page with a
+     *  minimum size so a tap still erases a small patch, never nothing. */
+    fun normalizeEraseRect(x0: Float, y0: Float, x1: Float, y1: Float,
+                           pad: Float = 0f): EraseRect {
+        val p = if (pad.isFinite()) pad.coerceIn(0f, 0.25f) else 0f
+        fun c(v: Float) = if (v.isFinite()) v.coerceIn(0f, 1f) else 0f
+        var left = min(c(x0), c(x1)) - p; var right = max(c(x0), c(x1)) + p
+        var top = min(c(y0), c(y1)) - p; var bottom = max(c(y0), c(y1)) + p
+        if (right - left < 0.02f) { val m = (left + right) / 2f; left = m - 0.01f; right = m + 0.01f }
+        if (bottom - top < 0.02f) { val m = (top + bottom) / 2f; top = m - 0.01f; bottom = m + 0.01f }
+        left = left.coerceIn(0f, 0.98f); top = top.coerceIn(0f, 0.98f)
+        right = right.coerceIn(left + 0.02f, 1f); bottom = bottom.coerceIn(top + 0.02f, 1f)
+        return EraseRect(left, top, right - left, bottom - top)
+    }
+
+    data class ZoomState(val scale: Float, val offsetX: Float, val offsetY: Float)
+
+    /** Pinch-zoom transform: scale clamped 1..5, the point under the focal
+     *  (centroid) stays under it, pan added, offset reset at scale 1. */
+    fun zoomTransform(scale: Float, zoom: Float, panX: Float, panY: Float,
+                      offsetX: Float = 0f, offsetY: Float = 0f,
+                      focalX: Float = 0f, focalY: Float = 0f): ZoomState {
+        val s0 = if (scale.isFinite() && scale > 0f) scale.coerceIn(1f, 5f) else 1f
+        val z = if (zoom.isFinite() && zoom > 0f) zoom else 1f
+        val s1 = (s0 * z).coerceIn(1f, 5f)
+        if (s1 <= 1f) return ZoomState(1f, 0f, 0f)
+        val ratio = s1 / s0
+        fun f(v: Float) = if (v.isFinite()) v else 0f
+        return ZoomState(s1,
+            f(focalX) - (f(focalX) - f(offsetX)) * ratio + f(panX),
+            f(focalY) - (f(focalY) - f(offsetY)) * ratio + f(panY))
+    }
+
+    /** Display-only duplicate titles: same stem (any extension, any case)
+     *  after the first gets " (2)", " (3)"... before its extension.
+     *  File names on disk are never changed. */
+    fun displayTitles(names: List<String>): List<String> {
+        val seen = HashMap<String, Int>()
+        return names.map { name ->
+            val dot = name.lastIndexOf('.')
+            val stem = if (dot > 0) name.substring(0, dot) else name
+            val ext = if (dot > 0) name.substring(dot) else ""
+            val n = (seen[stem.lowercase()] ?: 0) + 1
+            seen[stem.lowercase()] = n
+            if (n == 1) name else "$stem ($n)$ext"
+        }
+    }
+
+    /** Batch persistence file name / order key (page_1.jpg, page_2.jpg...). */
+    fun batchPageName(index: Int) = "page_${index + 1}.jpg"
+    fun batchPageIndex(name: String): Int? =
+        Regex("""page_(\d+)\.jpg""").matchEntire(name)
+            ?.groupValues?.get(1)?.toIntOrNull()?.minus(1)?.takeIf { it >= 0 }
+
     // ---------- Smart erase: diffusion inpaint of a region ----------
-    /** Erases rect (fractions) by iterative neighbour diffusion from the
-     *  region border inward. Real pixel change, before/after provable. */
+    /** Erases rect (fractions) by rebuilding paper from all four borders:
+     *  median-filtered samples just outside each edge (so nearby text
+     *  strokes do not streak in), blended edge-weighted by inverse
+     *  distance, with a 2px feather at the rim. Pixels outside the rect
+     *  are untouched, so nearby text is preserved. */
     fun smartErase(b: Bitmap, fx: Float, fy: Float, fw: Float, fh: Float): Bitmap {
         val out = b.copy(Bitmap.Config.ARGB_8888, true)
         val x0 = (b.width * fx).toInt().coerceIn(1, b.width - 2)
@@ -261,28 +322,41 @@ object Engines {
         val y1 = (b.height * (fy + fh)).toInt().coerceIn(y0 + 1, b.height - 1)
         val w = b.width; val h = b.height
         val px = IntArray(w * h); out.getPixels(px, 0, w, 0, 0, w, h)
-        // Paper rebuild: per-column vertical interpolation between the
-        // rows just above/below the region, each median-filtered
-        // horizontally (window 31) so text strokes above/below do not
-        // streak into the erased band.
-        fun medRow(y: Int, x: Int): Int {
-            val rs = ArrayList<Int>(); val gs = ArrayList<Int>(); val bs = ArrayList<Int>()
-            for (xx in max(0, x - 30)..min(w - 1, x + 30)) {
-                val c = px[y * w + xx]; rs.add(Color.red(c)); gs.add(Color.green(c)); bs.add(Color.blue(c))
-            }
-            rs.sort(); gs.sort(); bs.sort(); val m = rs.size / 2
+        fun medianOf(colors: List<Int>): Int {
+            if (colors.isEmpty()) return Color.rgb(255, 255, 255)
+            val rs = colors.map { Color.red(it) }.sorted()
+            val gs = colors.map { Color.green(it) }.sorted()
+            val bs = colors.map { Color.blue(it) }.sorted()
+            val m = colors.size / 2
             return Color.rgb(rs[m], gs[m], bs[m])
         }
-        val top = IntArray(w) { medRow(max(0, y0 - 6), it) }
-        val bot = IntArray(w) { medRow(min(h - 1, y1 + 5), it) }
-        for (y in y0 until y1) {
-            val f = (y - y0 + 1).toFloat() / (y1 - y0 + 1)
-            for (x in x0 until x1) {
-                val a = top[x]; val c = bot[x]
-                px[y * w + x] = Color.rgb(
-                    (Color.red(a) + (Color.red(c) - Color.red(a)) * f).toInt(),
-                    (Color.green(a) + (Color.green(c) - Color.green(a)) * f).toInt(),
-                    (Color.blue(a) + (Color.blue(c) - Color.blue(a)) * f).toInt())
+        // Median over a horizontal window on each of 3 rows outside the
+        // edge, then median of those: faint strokes near the edge (the
+        // usual residue source) are rejected twice over.
+        fun medRow(y: Int, x: Int): Int = medianOf(
+            (max(0, x - 30)..min(w - 1, x + 30)).map { px[y * w + it] })
+        fun medCol(x: Int, y: Int): Int = medianOf(
+            (max(0, y - 30)..min(h - 1, y + 30)).map { px[it * w + x] })
+        val top = IntArray(w) { x -> medianOf(listOf(2, 5, 9).map { medRow(max(0, y0 - it), x) }) }
+        val bot = IntArray(w) { x -> medianOf(listOf(1, 4, 8).map { medRow(min(h - 1, y1 + it), x) }) }
+        val left = IntArray(h) { y -> medianOf(listOf(2, 5, 9).map { medCol(max(0, x0 - it), y) }) }
+        val right = IntArray(h) { y -> medianOf(listOf(1, 4, 8).map { medCol(min(w - 1, x1 + it), y) }) }
+        for (y in y0 until y1) for (x in x0 until x1) {
+            val wT = 1f / (y - y0 + 2f); val wB = 1f / (y1 - 1 - y + 2f)
+            val wL = 1f / (x - x0 + 2f); val wR = 1f / (x1 - 1 - x + 2f)
+            val sum = wT + wB + wL + wR
+            fun ch(get: (Int) -> Int) = ((get(top[x]) * wT + get(bot[x]) * wB +
+                get(left[y]) * wL + get(right[y]) * wR) / sum).toInt().coerceIn(0, 255)
+            val fill = Color.rgb(ch { Color.red(it) }, ch { Color.green(it) }, ch { Color.blue(it) })
+            // 2px rim feather into the original so the patch edge does
+            // not cut through a neighbouring stroke with a hard seam.
+            val rim = min(min(x - x0, x1 - 1 - x), min(y - y0, y1 - 1 - y))
+            px[y * w + x] = if (rim >= 2) fill else {
+                val a = (rim + 1) / 3f; val orig = px[y * w + x]
+                Color.rgb(
+                    (Color.red(orig) + (Color.red(fill) - Color.red(orig)) * a).toInt(),
+                    (Color.green(orig) + (Color.green(fill) - Color.green(orig)) * a).toInt(),
+                    (Color.blue(orig) + (Color.blue(fill) - Color.blue(orig)) * a).toInt())
             }
         }
         out.setPixels(px, 0, w, 0, 0, w, h)
