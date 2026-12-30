@@ -274,6 +274,18 @@ if (screen == "camera") {
                         colors = ButtonDefaults.buttonColors(containerColor = t.accentFill, contentColor = t.onAccentFill)) {
                         Text("Allow camera", fontWeight = FontWeight.SemiBold)
                     }
+                    Spacer(Modifier.height(10.dp))
+                    OutlinedButton(onClick = {
+                        runCatching { ctx.startActivity(android.content.Intent(
+                            android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                            android.net.Uri.parse("package:" + ctx.packageName))) }
+                    }, Modifier.height(48.dp), shape = RoundedCornerShape(16.dp),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = t.onStage)) {
+                        Text("Open app settings", fontWeight = FontWeight.SemiBold)
+                    }
+                    TextButton(onClick = { pickImage() }) {
+                        Text("Import Images instead", color = t.accent, fontWeight = FontWeight.SemiBold)
+                    }
                 }
             }
             if (camGranted && cameraFailed) {

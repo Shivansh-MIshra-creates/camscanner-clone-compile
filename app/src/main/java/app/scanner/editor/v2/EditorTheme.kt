@@ -1,7 +1,8 @@
 package app.scanner.editor.v2
-import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.runtime.*
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.*
@@ -11,17 +12,18 @@ import androidx.compose.ui.unit.*
  *  Switching theme crossfades every token colour live (260ms, instant if reduced
  *  motion) via CompositionLocal, restyling every window. */
 enum class EditorThemeId(val label:String){ CARBON_LIME("Aubergine + Marigold"), CHARCOAL_AMBER("Mocha + Champagne"), CABERNET("Charcoal + Crimson") }
-data class EditorTokens(val id:EditorThemeId,val desk:Color,val surface:Color,val panel:Color,val ink:Color,val inkSoft:Color,val hairline:Color,val accent:Color,val onAccent:Color,val danger:Color,val page:Color){
+data class EditorTokens(val id:EditorThemeId,val desk:Color,val surface:Color,val panel:Color,val ink:Color,val inkSoft:Color,val hairline:Color,val accent:Color,val onAccent:Color,val danger:Color,val page:Color,
+ val accentFillO:Color?=null,val onAccentFillO:Color?=null,val palAO:Color?=null,val palCO:Color?=null,val baseTopO:Color?=null,val baseBottomO:Color?=null){
  val highlightFill get()=accent.copy(alpha=0.14f)
  // Exact Sir palette accent for fills (crimson A31C1B etc.); accent above
  // is the readable text/icon tint derived from it. White on crimson 7.67:1.
- val accentFill get()=when(id){EditorThemeId.CARBON_LIME->Color(0xFFEAAA00);EditorThemeId.CHARCOAL_AMBER->Color(0xFFC8792C);EditorThemeId.CABERNET->Color(0xFFA31C1B)}
- val onAccentFill get()=when(id){EditorThemeId.CARBON_LIME->Color(0xFF2A0A26);EditorThemeId.CHARCOAL_AMBER->Color(0xFF3E2E20);EditorThemeId.CABERNET->Color(0xFFFFFFFF)}
- val palA get()=when(id){EditorThemeId.CARBON_LIME->Color(0xFF3A0F34);EditorThemeId.CHARCOAL_AMBER->Color(0xFF5B4632);EditorThemeId.CABERNET->Color(0xFF171717)}
+ val accentFill get()=accentFillO?:when(id){EditorThemeId.CARBON_LIME->Color(0xFFEAAA00);EditorThemeId.CHARCOAL_AMBER->Color(0xFFC8792C);EditorThemeId.CABERNET->Color(0xFFA31C1B)}
+ val onAccentFill get()=onAccentFillO?:when(id){EditorThemeId.CARBON_LIME->Color(0xFF2A0A26);EditorThemeId.CHARCOAL_AMBER->Color(0xFF3E2E20);EditorThemeId.CABERNET->Color(0xFFFFFFFF)}
+ val palA get()=palAO?:when(id){EditorThemeId.CARBON_LIME->Color(0xFF3A0F34);EditorThemeId.CHARCOAL_AMBER->Color(0xFF5B4632);EditorThemeId.CABERNET->Color(0xFF171717)}
  val palB get()=accentFill
- val palC get()=when(id){EditorThemeId.CARBON_LIME->Color(0xFFDDE3E8);EditorThemeId.CHARCOAL_AMBER->Color(0xFFF4D9A0);EditorThemeId.CABERNET->Color(0xFF06110C)}
- val baseTop get()=when(id){EditorThemeId.CARBON_LIME->Color(0xFF220A20);EditorThemeId.CHARCOAL_AMBER->Color(0xFFFFFFFF);EditorThemeId.CABERNET->Color(0xFF101211)}
- val baseBottom get()=when(id){EditorThemeId.CARBON_LIME->Color(0xFF150714);EditorThemeId.CHARCOAL_AMBER->Color(0xFFFFF8EC);EditorThemeId.CABERNET->Color(0xFF0A0C0B)}
+ val palC get()=palCO?:when(id){EditorThemeId.CARBON_LIME->Color(0xFFDDE3E8);EditorThemeId.CHARCOAL_AMBER->Color(0xFFF4D9A0);EditorThemeId.CABERNET->Color(0xFF06110C)}
+ val baseTop get()=baseTopO?:when(id){EditorThemeId.CARBON_LIME->Color(0xFF220A20);EditorThemeId.CHARCOAL_AMBER->Color(0xFFFFFFFF);EditorThemeId.CABERNET->Color(0xFF101211)}
+ val baseBottom get()=baseBottomO?:when(id){EditorThemeId.CARBON_LIME->Color(0xFF150714);EditorThemeId.CHARCOAL_AMBER->Color(0xFFFFF8EC);EditorThemeId.CABERNET->Color(0xFF0A0C0B)}
  // Camera/crop/editor stage is black in CamScanner 1:1, all themes.
  val stage get()=Color(0xFF000000); val stageBar get()=Color(0xFF1A1A1A); val onStage get()=Color(0xFFFFFFFF)
  // Symmetrical 4dp spacing scale, complete 1..8; every inset/gap in every
@@ -49,22 +51,35 @@ val CharcoalAmber=EditorTokens(EditorThemeId.CHARCOAL_AMBER,Color(0xFFFFF8EC),Co
 val Cabernet=EditorTokens(EditorThemeId.CABERNET,Color(0xFF0A0C0B),Color(0xFF161817),Color(0xFF1F2221),Color(0xFFF2F4F3),Color(0xFFA9B3BA),Color(0xFF2E3331),Color(0xFFE5484D),Color(0xFF200607),Color(0xFFFF8A75),Color(0xFFFBF7F4))
 fun tokensFor(id:EditorThemeId)=when(id){EditorThemeId.CARBON_LIME->CarbonLime;EditorThemeId.CHARCOAL_AMBER->CharcoalAmber;EditorThemeId.CABERNET->Cabernet}
 val LocalEditorTokens=staticCompositionLocalOf<EditorTokens>{CarbonLime}
+/** Lerp EVERY token (base + derived fills/palette/background) with one
+ *  shared fraction: a theme switch can never show a mixed frame (pale new
+ *  background with old dark cards) because all colours move together. */
+fun lerpTokens(a:EditorTokens,b:EditorTokens,f:Float):EditorTokens{
+ if(f<=0f) return a; if(f>=1f) return b
+ return b.copy(desk=lerp(a.desk,b.desk,f),surface=lerp(a.surface,b.surface,f),
+  panel=lerp(a.panel,b.panel,f),ink=lerp(a.ink,b.ink,f),inkSoft=lerp(a.inkSoft,b.inkSoft,f),
+  hairline=lerp(a.hairline,b.hairline,f),accent=lerp(a.accent,b.accent,f),
+  onAccent=lerp(a.onAccent,b.onAccent,f),danger=lerp(a.danger,b.danger,f),page=lerp(a.page,b.page,f),
+  accentFillO=lerp(a.accentFill,b.accentFill,f),onAccentFillO=lerp(a.onAccentFill,b.onAccentFill,f),
+  palAO=lerp(a.palA,b.palA,f),palCO=lerp(a.palC,b.palC,f),
+  baseTopO=lerp(a.baseTop,b.baseTop,f),baseBottomO=lerp(a.baseBottom,b.baseBottom,f))
+}
 @Composable fun EditorTheme(id:EditorThemeId,reducedMotion:Boolean?=null,content:@Composable ()->Unit){
  val systemReduced=rememberSystemReducedMotion()
  val reduced=reducedMotion?:systemReduced
- val target=tokensFor(id)
- val spec=tween<Color>(durationMillis=if(reduced)0 else Motion.THEME_MS,easing=FastOutSlowInEasing)
- val desk by animateColorAsState(target.desk,spec,label="themeDesk")
- val surface by animateColorAsState(target.surface,spec,label="themeSurface")
- val panel by animateColorAsState(target.panel,spec,label="themePanel")
- val ink by animateColorAsState(target.ink,spec,label="themeInk")
- val inkSoft by animateColorAsState(target.inkSoft,spec,label="themeInkSoft")
- val hairline by animateColorAsState(target.hairline,spec,label="themeHairline")
- val accent by animateColorAsState(target.accent,spec,label="themeAccent")
- val onAccent by animateColorAsState(target.onAccent,spec,label="themeOnAccent")
- val danger by animateColorAsState(target.danger,spec,label="themeDanger")
- val page by animateColorAsState(target.page,spec,label="themePage")
- val animated=target.copy(desk=desk,surface=surface,panel=panel,ink=ink,inkSoft=inkSoft,hairline=hairline,accent=accent,onAccent=onAccent,danger=danger,page=page)
+ var from by remember{mutableStateOf(tokensFor(id))}
+ var toId by remember{mutableStateOf(id)}
+ val progress=remember{Animatable(1f)}
+ LaunchedEffect(id){
+  if(id!=toId){
+   from=lerpTokens(from,tokensFor(toId),progress.value); toId=id
+   if(reduced) progress.snapTo(1f) else {
+    progress.snapTo(0f)
+    progress.animateTo(1f,tween(Motion.THEME_MS,easing=FastOutSlowInEasing))
+   }
+  }
+ }
+ val animated=lerpTokens(from,tokensFor(toId),progress.value)
  CompositionLocalProvider(LocalEditorTokens provides animated,LocalReducedMotion provides reduced){content()}
 }
 @Composable fun theme():EditorTokens=LocalEditorTokens.current

@@ -52,10 +52,15 @@ fun rememberSystemReducedMotion(): Boolean {
 }
 
 object Motion {
+    // Critic spec: press 100-140, icon 120-160, card 180-220,
+    // screen 220-280, theme 200-250.
     const val MICRO_MS = 120
+    const val PRESS_MS = 120
+    const val ICON_MS = 140
     const val STANDARD_MS = 180
-    const val WINDOW_MS = 260
-    const val THEME_MS = 260
+    const val CARD_MS = 200
+    const val WINDOW_MS = 250
+    const val THEME_MS = 230
 }
 
 @Composable

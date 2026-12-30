@@ -188,12 +188,48 @@ def files_populated():
     if not tap("Files",3): return False
     shot("03e2-files-populated")
     ok = has("Select document")
+    if tap("Select document",2):
+        shot("03e4-files-selected")
+        ok = ok and has("1 selected")
+        tap("Clear",2)
     if tap(".pdf",3) or tap(".jpg",3):
         shot("03e3-document-view")
         ok = ok and has("Share")
         tap("Close",2)
     return ok
 step("files-populated-docview",files_populated)
+def search_noresults():
+    if not tap("Tools",2): return False
+    if not tap("Search tools",2): return False
+    sh("adb","shell","input","text","zzzz"); time.sleep(2)
+    shot("03j-search-noresults")
+    ok = has("No tools match")
+    tap("Clear search",2)
+    sh("adb","shell","input","keyevent","BACK"); time.sleep(1)
+    return ok
+step("tools-search-noresults",search_noresults)
+def workflow_video():
+    # Continuous evidence: import -> crop -> filter -> save/export PDF.
+    if not tap("Home",2): return False
+    proc=subprocess.Popen(["adb","shell","screenrecord","--time-limit","30","/sdcard/workflow.mp4"])
+    time.sleep(1)
+    ok = tap("Import Images",3)
+    time.sleep(2)
+    _sz=sh("adb","shell","wm","size").stdout
+    import re as _re; _m=_re.search(r"(\d+)x(\d+)",_sz); _w,_h=(int(_m.group(1)),int(_m.group(2))) if _m else (1080,2400)
+    sh("adb","shell","input","tap",str(int(_w*0.16)),str(int(_h*0.635))); time.sleep(4)
+    shot("12-workflow-crop")
+    ok = tap("Next",3) and ok
+    tap("Magic",2); shot("12b-workflow-filter")
+    ok = tap("Export",2) and tap("Image to PDF",5) and has("PDF saved") and ok
+    shot("12c-workflow-exported")
+    try: proc.wait(timeout=35)
+    except Exception: proc.kill()
+    out=os.path.join(os.environ.get("GITHUB_WORKSPACE",os.getcwd()),"workflow.mp4")
+    sh("adb","pull","/sdcard/workflow.mp4",out)
+    tap("Back",3)
+    return ok and os.path.exists(out) and os.path.getsize(out)>10000
+step("workflow-import-crop-filter-export-video",workflow_video)
 def motion_onboarding():
     sh("adb","shell","am","force-stop",PKG); time.sleep(1)
     proc=subprocess.Popen(["adb","shell","screenrecord","--time-limit","14","/sdcard/onboarding.mp4"])
@@ -222,6 +258,19 @@ def denied_permission():
     sh("adb","shell","pm","grant",PKG,"android.permission.POST_NOTIFICATIONS")
     return ok
 step("permissions-denied-shot",denied_permission)
+def camera_denied_state():
+    # Denied (not unavailable): revoke, relaunch onboarded, open camera.
+    sh("adb","shell","am","force-stop",PKG); time.sleep(1)
+    sh("adb","shell","pm","revoke",PKG,"android.permission.CAMERA")
+    sh("adb","shell","am","start","-W","-n",f"{PKG}/app.scanner.MainActivity","--es","theme","CARBON_LIME","--ez","onboarded","true"); time.sleep(5)
+    ok = tap("Smart Scan",3)
+    shot("03i2-camera-denied")
+    ok = ok and has("Camera permission is off") and has("Open app settings") and has("Import Images instead")
+    tap("Close camera",2)
+    sh("adb","shell","pm","grant",PKG,"android.permission.CAMERA")
+    sh("adb","shell","pm","grant",PKG,"android.permission.POST_NOTIFICATIONS")
+    return ok
+step("camera-denied-settings-route",camera_denied_state)
 step("process-alive",lambda: bool(sh("adb","shell","pidof",PKG).stdout.strip()))
 passed=sum(1 for _,o in results if o)
 open(f"{OUT}/index.txt","w").write("\n".join(f"{'PASS' if o else 'FAIL'} {n}" for n,o in results)+f"\nWALK {passed}/{len(results)}")

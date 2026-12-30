@@ -41,6 +41,6 @@ jobs:
      continue-on-error: true
      env: { GH_TOKEN: "${{ github.token }}" }
      run: |
-      zip -r walk-shots.zip shots sample-doc.png motion.mp4 onboarding.mp4 || true
+      zip -r walk-shots.zip shots sample-doc.png motion.mp4 onboarding.mp4 workflow.mp4 || true
       gh release upload "apk-${{ github.run_number }}" walk-shots.zip --clobber || true
       cat shots/index.txt || true

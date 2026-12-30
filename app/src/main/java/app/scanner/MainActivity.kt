@@ -395,16 +395,7 @@ fun App() {
         LaunchedEffect(onboarded, screen) {
             if (reducedMotion) screenEnter.snapTo(1f) else {
                 screenEnter.snapTo(0f)
-                screenEnter.animateTo(1f, tween(260, easing = FastOutSlowInEasing))
-            }
-        }
-        val themeWipe = remember { Animatable(1f) }
-        var wipeArmed by remember { mutableStateOf(false) }
-        LaunchedEffect(themeId) {
-            if (!wipeArmed) { wipeArmed = true; return@LaunchedEffect }
-            if (reducedMotion) themeWipe.snapTo(1f) else {
-                themeWipe.snapTo(0f)
-                themeWipe.animateTo(1f, tween(320, easing = FastOutSlowInEasing))
+                screenEnter.animateTo(1f, tween(250, easing = FastOutSlowInEasing))
             }
         }
         val headlineFont = FontFamily(Font(R.font.oswald_bold, FontWeight.Bold))
@@ -487,7 +478,7 @@ fun App() {
         // Edge glow: strong on onboarding, subtle on home. Drawn over the
         // background, under content column below? No: luminous edge sits
         // above everything at the very perimeter, intercepts no touches.
-        EdgeGlow(primary = if (isMocha) palB else t.accent, secondary = palC, strength = if (!glowOn) 0f else if (!onboarded) 0.55f else if (status.endsWith("...")) 0.7f else 0.15f, reduced = reducedMotion)
+        EdgeGlow(primary = if (isMocha) palB else t.accent, secondary = palC, strength = if (!glowOn) 0f else if (!onboarded) 0.38f else if (status.endsWith("...")) 0.7f else 0.15f, reduced = reducedMotion)
         Canvas(Modifier.fillMaxSize()) {
             val tile = 128.dp.toPx().toInt()
             var ty = 0
@@ -527,7 +518,7 @@ fun App() {
                     LaunchedEffect(title) {
                         if (!reducedMotion) {
                             kotlinx.coroutines.delay((index * 70).toLong())
-                            enter.animateTo(1f, tween(240, easing = FastOutSlowInEasing))
+                            enter.animateTo(1f, tween(200, easing = FastOutSlowInEasing))
                         }
                     }
                     Row(Modifier.fillMaxWidth()
@@ -613,10 +604,10 @@ fun App() {
                 Spacer(Modifier.height(8.dp))
                 if (onboardStep == 0) {
                     // --- Logo build: brackets + document + scan sweep ---
-                    Box(Modifier.fillMaxWidth().height(208.dp), Alignment.Center) {
+                    Box(Modifier.fillMaxWidth().height(187.dp), Alignment.Center) {
                         val docP = seg(0.18f, 0.45f)
                         val scanP = seg(0.42f, 0.78f)
-                        Box(Modifier.size(216.dp)
+                        Box(Modifier.size(194.dp)
                             .graphicsLayer {
                                 rotationX = (1f - docP) * 38f
                                 rotationY = (1f - docP) * -22f
@@ -711,12 +702,12 @@ fun App() {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         listOf(Icons.Outlined.DocumentScanner to "Scan", Icons.Outlined.Crop to "Crop", Icons.Outlined.PictureAsPdf to "PDF", Icons.Outlined.TextFields to "OCR").forEachIndexed { i, (chipIcon, chip) ->
                             val cp = seg(0.84f + i * 0.04f, 1f)
-                            Box(Modifier.graphicsLayer {
+                            Box(Modifier.weight(1f).graphicsLayer {
                                     alpha = cp
                                     val sc = 0.7f + cp * 0.3f; scaleX = sc; scaleY = sc }
                                 .clip(RoundedCornerShape(999.dp)).background(t.panel)
                                 .border(1.dp, t.hairline.copy(alpha = 0.6f), RoundedCornerShape(999.dp))
-                                .height(36.dp).padding(horizontal = 12.dp)) {
+                                .height(40.dp).padding(horizontal = 8.dp), Alignment.Center) {
                                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                     Icon(chipIcon, null, tint = t.accent, modifier = Modifier.size(16.dp))
                                     Text(chip, color = t.ink, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
@@ -724,9 +715,9 @@ fun App() {
                             }
                         }
                     }
-                    Spacer(Modifier.height(14.dp))
+                    Spacer(Modifier.height(20.dp))
                     listOf("Edges find the page for you", "Filters clean shadows and light", "Exports stay on this phone").forEach { line ->
-                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.height(28.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.height(34.dp)) {
                             CheckmarkDraw(t.accent, "Included", 18.dp)
                             Spacer(Modifier.width(10.dp))
                             Text(line, color = t.inkSoft, fontSize = 14.sp)
@@ -808,6 +799,7 @@ fun App() {
             // search, 4-col quick actions, Recents, bottom nav + scan FAB.
             var tab by remember { mutableStateOf("Home") }
             var selectedDoc by remember { mutableStateOf<File?>(null) }
+            var selectedDocs by remember { mutableStateOf<Set<String>>(emptySet()) }
             var query by remember { mutableStateOf("") }
             val allTools = listOf("Scan", "ID Cards", "Extract Text", "ID Photo", "Import PDF", "Merge PDF",
                 "Split PDF", "Excel", "PPT", "Long Image", "QR Code", "Sign", "Watermark", "Print / Share",
@@ -885,7 +877,11 @@ fun App() {
             }
             fun toolIcon(name: String): ImageVector = when (name) {
                 "Smart Scan", "Scan" -> Icons.Outlined.DocumentScanner
-                "PDF Tools", "Merge PDF", "Split PDF", "Import PDF", "Lock PDF" -> Icons.Outlined.PictureAsPdf
+                "PDF Tools" -> Icons.Outlined.PictureAsPdf
+                "Import PDF" -> Icons.Outlined.FileDownload
+                "Merge PDF" -> Icons.Outlined.CallMerge
+                "Split PDF" -> Icons.Outlined.CallSplit
+                "Lock PDF" -> Icons.Outlined.Lock
                 "Import Images", "Import" -> Icons.Outlined.Image
                 "Import Files" -> Icons.Outlined.Folder
                 "ID Cards" -> Icons.Outlined.Badge
@@ -932,7 +928,7 @@ fun App() {
                 LaunchedEffect(label) {
                     if (!reducedMotion && enter.value < 1f) {
                         kotlinx.coroutines.delay((index.coerceAtMost(11) * 32).toLong())
-                        enter.animateTo(1f, tween(240, easing = FastOutSlowInEasing))
+                        enter.animateTo(1f, tween(200, easing = FastOutSlowInEasing))
                     }
                 }
                 Column(horizontalAlignment = Alignment.CenterHorizontally,
@@ -965,7 +961,7 @@ fun App() {
                 LaunchedEffect(f.absolutePath) {
                     if (!reducedMotion && enter.value < 1f) {
                         kotlinx.coroutines.delay((index.coerceAtMost(8) * 40).toLong())
-                        enter.animateTo(1f, tween(240, easing = FastOutSlowInEasing))
+                        enter.animateTo(1f, tween(200, easing = FastOutSlowInEasing))
                     }
                 }
                 LaunchedEffect(deleting) {
@@ -1004,9 +1000,9 @@ fun App() {
                         }
                         .padding(horizontal = 12.dp),
                         verticalAlignment = Alignment.CenterVertically) {
-                        var picked by remember(f.absolutePath) { mutableStateOf(false) }
+                        val picked = f.absolutePath in selectedDocs
                         Box(Modifier.size(48.dp).semantics { contentDescription = "Select document" }
-                            .clickable { picked = !picked }, Alignment.Center) {
+                            .clickable { selectedDocs = if (picked) selectedDocs - f.absolutePath else selectedDocs + f.absolutePath }, Alignment.Center) {
                             Box(Modifier.size(24.dp).clip(CircleShape)
                                 .background(if (picked) t.accentFill else t.surface)
                                 .border(1.5.dp, if (picked) t.accentFill else t.hairline, CircleShape),
@@ -1106,7 +1102,7 @@ fun App() {
                                 "PDFs" to all.count { it.extension.equals("pdf", true) },
                                 "Images" to all.count { it.extension.lowercase() in listOf("jpg", "jpeg", "png") })
                                 .forEach { (label, count) ->
-                                    Column(Modifier.weight(1f).clip(RoundedCornerShape(16.dp))
+                                    Column(Modifier.weight(1f).height(88.dp).clip(RoundedCornerShape(16.dp))
                                         .background(t.surface)
                                         .border(1.dp, t.hairline.copy(alpha = 0.6f), RoundedCornerShape(16.dp))
                                         .padding(10.dp)) {
@@ -1122,18 +1118,18 @@ fun App() {
                             Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp))
                                 .background(t.surface)
                                 .border(1.dp, t.hairline.copy(alpha = 0.6f), RoundedCornerShape(20.dp))
-                                .padding(18.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                                Box(Modifier.size(52.dp).clip(CircleShape).background(t.panel), Alignment.Center) {
-                                    Icon(Icons.Outlined.Description, null, tint = t.accent, modifier = Modifier.size(30.dp))
+                                .padding(14.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                                Box(Modifier.size(44.dp).clip(CircleShape).background(t.panel), Alignment.Center) {
+                                    Icon(Icons.Outlined.Description, null, tint = t.accent, modifier = Modifier.size(26.dp))
                                 }
-                                Spacer(Modifier.height(12.dp))
+                                Spacer(Modifier.height(8.dp))
                                 Text("Your documents will appear here", color = t.ink, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
-                                Spacer(Modifier.height(6.dp))
+                                Spacer(Modifier.height(4.dp))
                                 Text("Scan a new document or import an existing file to get started.",
                                     color = t.inkSoft, fontSize = 14.sp, textAlign = TextAlign.Center)
-                                Spacer(Modifier.height(16.dp))
+                                Spacer(Modifier.height(12.dp))
                                 Button(onClick = { tool = "Scan"; screen = "camera" },
-                                    Modifier.height(52.dp), shape = RoundedCornerShape(16.dp),
+                                    Modifier.height(48.dp), shape = RoundedCornerShape(16.dp),
                                     colors = ButtonDefaults.buttonColors(containerColor = t.accentFill, contentColor = t.onAccentFill)) {
                                     Text("Scan document", fontWeight = FontWeight.SemiBold)
                                 }
@@ -1141,7 +1137,21 @@ fun App() {
                                     Text("Import a file", color = t.accent, fontWeight = FontWeight.SemiBold)
                                 }
                             }
-                        } else if (gridMode) {
+                        } else {
+                          if (selectedDocs.isNotEmpty()) {
+                            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(t.panel)
+                                .border(1.dp, t.hairline, RoundedCornerShape(14.dp))
+                                .padding(horizontal = 14.dp, vertical = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically) {
+                                Text("${selectedDocs.size} selected", color = t.ink, fontSize = 14.sp,
+                                    fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                                TextButton(onClick = { selectedDocs = emptySet() }) {
+                                    Text("Clear", color = t.accent, fontWeight = FontWeight.SemiBold)
+                                }
+                            }
+                            Spacer(Modifier.height(10.dp))
+                          }
+                          if (gridMode) {
                             docs.chunked(2).forEach { row ->
                                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                     row.forEach { f ->
@@ -1160,7 +1170,8 @@ fun App() {
                                 }
                                 Spacer(Modifier.height(10.dp))
                             }
-                        } else docs.forEachIndexed { i, f -> DocRow(f, i) }
+                          } else docs.forEachIndexed { i, f -> DocRow(f, i) }
+                        }
                     }
                     when (tab) {
                         "Home" -> {
@@ -1181,7 +1192,7 @@ fun App() {
                             Spacer(Modifier.height(24.dp))
                             Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp))
                                 .background(t.surface).border(1.dp, t.hairline.copy(alpha = 0.6f), RoundedCornerShape(20.dp))
-                                .padding(14.dp)) {
+                                .padding(12.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text("Recents", color = t.ink, fontSize = 20.sp, fontWeight = FontWeight.Bold, fontFamily = headlineFont,
                                     modifier = Modifier.weight(1f))
@@ -1191,30 +1202,30 @@ fun App() {
                                 Core.dir(ctx).listFiles()?.sortedByDescending { it.lastModified() }?.take(5) ?: emptyList()
                             }
                             if (docs.isEmpty()) {
-                                Spacer(Modifier.height(12.dp))
+                                Spacer(Modifier.height(8.dp))
                                 Box(Modifier.fillMaxWidth(), Alignment.Center) {
-                                    Box(Modifier.size(44.dp).clip(CircleShape).background(t.panel)
+                                    Box(Modifier.size(40.dp).clip(CircleShape).background(t.panel)
                                         .border(1.dp, t.hairline, CircleShape), Alignment.Center) {
-                                        Icon(Icons.Outlined.Description, null, tint = t.inkSoft, modifier = Modifier.size(22.dp))
+                                        Icon(Icons.Outlined.Description, null, tint = t.inkSoft, modifier = Modifier.size(20.dp))
                                     }
                                 }
-                                Spacer(Modifier.height(12.dp))
+                                Spacer(Modifier.height(8.dp))
                                 Text("Nothing scanned yet. Your first scan will live here.", color = t.inkSoft, fontSize = 15.sp,
                                     modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
-                                Spacer(Modifier.height(16.dp))
+                                Spacer(Modifier.height(12.dp))
                                 Row(Modifier.fillMaxWidth(), Arrangement.Center) {
                                     Box(contentAlignment = Alignment.Center) {
                                     val scanDocInteraction = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
                                     val scanDocPressed by scanDocInteraction.collectIsPressedAsState()
-                                    OutlinedButton(onClick = { tool = "Scan"; screen = "camera" },
+                                    OutlinedButton(onClick = { tool = "Import"; pickImage.launch("image/*") },
                                         interactionSource = scanDocInteraction,
-                                        shape = RoundedCornerShape(20.dp), modifier = Modifier.height(52.dp).pressScale(scanDocInteraction)
+                                        shape = RoundedCornerShape(20.dp), modifier = Modifier.height(48.dp).pressScale(scanDocInteraction)
                                             .border(2.dp, t.ink, RoundedCornerShape(20.dp)),
                                         border = androidx.compose.foundation.BorderStroke(1.5.dp, t.ink),
                                         colors = ButtonDefaults.outlinedButtonColors(
                                             containerColor = t.surface,
                                             contentColor = t.accent)) {
-                                        Text("Scan new docs", color = t.ink, fontWeight = FontWeight.Bold)
+                                        Text("Import a document", color = t.ink, fontWeight = FontWeight.Bold)
                                     }
                                     }
                                 }
@@ -1233,6 +1244,18 @@ fun App() {
                                 "Create" to listOf("Sign", "Watermark", "Stamp", "Slides", "Whiteboard", "Book"),
                                 "Utilities" to listOf("Print / Share", "Erase", "Restore", "Widgets"))
                             var toolIndex = 0
+                            if (query.isNotBlank() && sections.none { (_, names) -> names.any { it.contains(query, true) } }) {
+                                Spacer(Modifier.height(24.dp))
+                                Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                                    Icon(Icons.Outlined.SearchOff, null, tint = t.inkSoft, modifier = Modifier.size(36.dp))
+                                    Spacer(Modifier.height(10.dp))
+                                    Text("No tools match \"$query\"", color = t.ink, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                                    Spacer(Modifier.height(4.dp))
+                                    Text("Try Scan, PDF or Excel.", color = t.inkSoft, fontSize = 14.sp)
+                                    Spacer(Modifier.height(10.dp))
+                                    TextButton(onClick = { query = "" }) { Text("Clear search", color = t.accent, fontWeight = FontWeight.SemiBold) }
+                                }
+                            }
                             sections.forEach { (section, names) ->
                                 val shown = names.filter { query.isBlank() || it.contains(query, true) }
                                 if (shown.isNotEmpty()) {
@@ -1356,9 +1379,9 @@ fun App() {
                                     val squash by animateFloatAsState(if (pressed && !reducedMotion) 0.9f else 1f,
                                         if (reducedMotion) tween(0) else spring(dampingRatio = 0.5f, stiffness = 600f), label = "toggleSquash")
                                     val knobX by animateFloatAsState(if (on) 22f else 2f,
-                                        if (reducedMotion) tween(0) else tween(200, easing = FastOutSlowInEasing), label = "toggleKnob")
+                                        if (reducedMotion) tween(0) else tween(140, easing = FastOutSlowInEasing), label = "toggleKnob")
                                     val track by animateColorAsState(if (on) t.accentFill else t.panel,
-                                        tween(if (reducedMotion) 0 else 200), label = "toggleTrack")
+                                        tween(if (reducedMotion) 0 else 140), label = "toggleTrack")
                                     Box(Modifier.width(52.dp).height(48.dp)
                                         .semantics { contentDescription = title }
                                         .clickable(interactionSource = interaction, indication = null) { set(!on) },
@@ -1549,7 +1572,7 @@ fun App() {
                     val navScale by animateFloatAsState(if (selected && !reducedMotion) 1.14f else 1f,
                         if (reducedMotion) tween(0) else spring(dampingRatio = 0.6f, stiffness = 550f), label = "navScale")
                     val navColor by animateColorAsState(if (selected) t.accent else t.inkSoft,
-                        tween(if (reducedMotion) 0 else 200), label = "navColor")
+                        tween(if (reducedMotion) 0 else 140), label = "navColor")
                     Column(horizontalAlignment = Alignment.CenterHorizontally,
                         modifier = Modifier.width(72.dp).clip(RoundedCornerShape(20.dp))
                             .clickable { tab = name }.padding(vertical = 6.dp)) {
