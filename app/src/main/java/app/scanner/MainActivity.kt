@@ -563,10 +563,14 @@ fun App() {
                             cursorColor = t.accent))
                     Spacer(Modifier.height(12.dp))
                 }
-                @Composable fun ToolBtn(label: String, act: () -> Unit) {
-                    Button(onClick = act, Modifier.fillMaxWidth().height(52.dp),
+                @Composable fun ToolBtn(label: String, primary: Boolean = true, act: () -> Unit) {
+                    if (primary) Button(onClick = act, Modifier.fillMaxWidth().height(52.dp),
                         shape = RoundedCornerShape(16.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = t.accentFill, contentColor = t.onAccentFill)) {
+                        Text(label, fontWeight = FontWeight.SemiBold)
+                    } else OutlinedButton(onClick = act, Modifier.fillMaxWidth().height(52.dp),
+                        shape = RoundedCornerShape(16.dp),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = t.accent)) {
                         Text(label, fontWeight = FontWeight.SemiBold)
                     }
                     Spacer(Modifier.height(10.dp))
@@ -633,9 +637,9 @@ fun App() {
                         }
                         Spacer(Modifier.height(6.dp))
                     }
-                    ToolBtn("Import page") { batchReplace = false; pickBatch.launch("image/*") }
+                    ToolBtn("Import page", false) { batchReplace = false; pickBatch.launch("image/*") }
                     if (batchPages.isNotEmpty()) {
-                        ToolBtn("Retake page ${batchSel + 1}") {
+                        ToolBtn("Retake page ${batchSel + 1}", false) {
                             batchReplace = true; pickBatch.launch("image/*")
                         }
                         ToolBtn("Export batch PDF") {

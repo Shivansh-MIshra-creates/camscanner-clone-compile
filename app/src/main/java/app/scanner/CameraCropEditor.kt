@@ -613,6 +613,8 @@ if (screen == "editor") {
             }
             Column(Modifier.weight(1f)) {
                 if (editingTitle) {
+                    val titleFocus = remember { androidx.compose.ui.focus.FocusRequester() }
+                    LaunchedEffect(Unit) { runCatching { titleFocus.requestFocus() } }
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         androidx.compose.foundation.text.BasicTextField(docTitle,
                             { docTitle = it }, singleLine = true,
@@ -620,6 +622,7 @@ if (screen == "editor") {
                                 fontWeight = FontWeight.SemiBold),
                             cursorBrush = androidx.compose.ui.graphics.SolidColor(t.accent),
                             modifier = Modifier.weight(1f)
+                                .androidx.compose.ui.focus.focusRequester(titleFocus)
                                 .semantics { contentDescription = "Document title" })
                         TextButton(onClick = {
                             titlePrefs.edit().putString("docTitle", docTitle).apply()
