@@ -964,7 +964,7 @@ fun App() {
                         }
                     }
                     Spacer(Modifier.height(6.dp))
-                    Text(label, color = t.ink, fontSize = 12.sp, textAlign = TextAlign.Center, maxLines = 1, modifier = Modifier.height(18.dp))
+                    Text(label, color = t.ink, fontSize = 12.sp, textAlign = TextAlign.Center, maxLines = 2, lineHeight = 14.sp, modifier = Modifier.height(30.dp))
                 }
             }
 
@@ -1183,7 +1183,7 @@ fun App() {
                                 .border(1.dp, t.hairline, RoundedCornerShape(14.dp))
                                 .padding(horizontal = 14.dp, vertical = 6.dp),
                                 verticalAlignment = Alignment.CenterVertically) {
-                                Text("${selectedDocs.size} selected", color = t.ink, fontSize = 14.sp,
+                                Text("${selectedDocs.size} selected", color = t.ink, fontSize = 14.sp, maxLines = 1, softWrap = false,
                                     fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
                                 TextButton(onClick = {
                                     val files = selectedDocs.map { File(it) }.filter { it.exists() }
@@ -1195,12 +1195,12 @@ fun App() {
                                         }
                                         ctx.startActivity(Intent.createChooser(i, "Share documents"))
                                     }.onFailure { status = "Sharing did not work. Try again." }
-                                }) { Text("Share selected", color = t.accent, fontWeight = FontWeight.SemiBold) }
+                                }) { Text("Share selected", color = t.accent, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, maxLines = 1, softWrap = false) }
                                 TextButton(onClick = {
                                     val n = selectedDocs.size
                                     selectedDocs.forEach { File(it).delete() }
                                     selectedDocs = emptySet(); docsTick++; status = "Deleted $n document(s)"
-                                }) { Text("Delete selected", color = t.danger, fontWeight = FontWeight.SemiBold) }
+                                }) { Text("Delete selected", color = t.danger, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, maxLines = 1, softWrap = false) }
                                 TextButton(onClick = { selectedDocs = emptySet() }) {
                                     Text("Clear", color = t.accent, fontWeight = FontWeight.SemiBold)
                                 }
