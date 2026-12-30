@@ -79,6 +79,10 @@ def onboarding_flow(tag):
     shot(f"01d-permissions-granted-{tag}")
     tap("Continue",3)
     return ok and has("Smart Scan")
+def stop_record(proc):
+    # End recording early instead of waiting out the time-limit.
+    sh("adb","shell","pkill","-l","SIGINT","screenrecord"); time.sleep(2)
+    stop_record(proc)
 def swipe_up(): sh("adb","shell","input","swipe","540","1800","540","700","400"); time.sleep(1)
 # sample document PNG (stdlib only): white page, dark text bars
 def sample_png(path):
@@ -177,8 +181,7 @@ def motion_video():
     time.sleep(1)
     tap("Appearance",2); tap("Mocha",3); shot("02-home-mocha-white")
     tap("Tools",2); swipe_up(); swipe_up(); time.sleep(1); tap("Show bottom bar",2); tap("Files",2); tap("Home",2); tap("All Tools",2); tap("Home",2)
-    try: proc.wait(timeout=25)
-    except Exception: proc.kill()
+    stop_record(proc)
     out=os.path.join(os.environ.get("GITHUB_WORKSPACE",os.getcwd()),"motion.mp4")
     sh("adb","pull","/sdcard/motion.mp4",out)
     return os.path.exists(out) and os.path.getsize(out)>10000
@@ -266,8 +269,7 @@ def workflow_video():
         else: ok=False
     else: ok=False
     tap("Home",2)
-    try: proc.wait(timeout=50)
-    except Exception: proc.kill()
+    stop_record(proc)
     out=os.path.join(os.environ.get("GITHUB_WORKSPACE",os.getcwd()),"workflow.mp4")
     sh("adb","pull","/sdcard/workflow.mp4",out)
     return ok and os.path.exists(out) and os.path.getsize(out)>10000
@@ -301,8 +303,7 @@ def multipage():
         tap("Close",2)
     else: ok=False
     tap("Home",2)
-    try: proc.wait(timeout=65)
-    except Exception: proc.kill()
+    stop_record(proc)
     out=os.path.join(os.environ.get("GITHUB_WORKSPACE",os.getcwd()),"multipage.mp4")
     sh("adb","pull","/sdcard/multipage.mp4",out)
     return ok and os.path.exists(out) and os.path.getsize(out)>10000
@@ -315,8 +316,7 @@ def theme_rapid():
         ok=tap("Appearance",1) and tap(name,1) and ok
     time.sleep(2); shot("14-theme-rapid-final")
     ok=ok and has("Smart Scan")
-    try: proc.wait(timeout=25)
-    except Exception: proc.kill()
+    stop_record(proc)
     out=os.path.join(os.environ.get("GITHUB_WORKSPACE",os.getcwd()),"theme-rapid.mp4")
     sh("adb","pull","/sdcard/theme-rapid.mp4",out)
     return ok and os.path.exists(out) and os.path.getsize(out)>10000
@@ -329,8 +329,7 @@ def motion_onboarding():
     time.sleep(5); shot("11-onboarding-anim")
     tap("Get started",4); shot("11b-features-anim")
     tap("Next",3)
-    try: proc.wait(timeout=20)
-    except Exception: proc.kill()
+    stop_record(proc)
     out=os.path.join(os.environ.get("GITHUB_WORKSPACE",os.getcwd()),"onboarding.mp4")
     sh("adb","pull","/sdcard/onboarding.mp4",out)
     return os.path.exists(out) and os.path.getsize(out)>10000
@@ -465,8 +464,7 @@ def batch_flow():
     ok=tap("Export batch PDF",6) and ok and has("Batch PDF saved (2")
     shot("19d-batch-exported")
     tap("Back",2)
-    try: proc.wait(timeout=60)
-    except Exception: proc.kill()
+    stop_record(proc)
     out=os.path.join(os.environ.get("GITHUB_WORKSPACE",os.getcwd()),"batch.mp4")
     sh("adb","pull","/sdcard/batch.mp4",out)
     return ok and os.path.exists(out) and os.path.getsize(out)>10000
@@ -515,8 +513,7 @@ def stubs_flow():
     shot("20h-widget-add")
     sh("adb","shell","input","keyevent","BACK"); time.sleep(1)
     tap("Back",2)
-    try: proc.wait(timeout=60)
-    except Exception: proc.kill()
+    stop_record(proc)
     out=os.path.join(os.environ.get("GITHUB_WORKSPACE",os.getcwd()),"stubs.mp4")
     sh("adb","pull","/sdcard/stubs.mp4",out)
     return ok and os.path.exists(out) and os.path.getsize(out)>10000
