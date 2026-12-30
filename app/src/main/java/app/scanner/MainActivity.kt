@@ -320,6 +320,9 @@ fun App() {
     var tool by toolState
     val bmpState = remember { mutableStateOf<Bitmap?>(null) }
     var bmp by bmpState
+    val pagesState = remember { mutableStateOf<List<Bitmap>>(emptyList()) }
+    val addingPageState = remember { mutableStateOf(false) }
+    val pageIndexState = remember { mutableIntStateOf(0) }
     val statusState = remember { mutableStateOf("Scan a page, or bring one in from your files.") }
     var status by statusState
     val ocrTextState = remember { mutableStateOf("") }
@@ -370,12 +373,26 @@ fun App() {
     var notifOn by remember { mutableStateOf(prefs.getBoolean("notifOn", true)) }
     var camGranted by remember { mutableStateOf(
         ContextCompat.checkSelfPermission(ctx, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) }
+    var camAsked by remember { mutableStateOf(prefs.getBoolean("camAsked", false)) }
+    // Settings return refresh: re-read permission on every ON_RESUME.
+    val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    androidx.compose.runtime.DisposableEffect(lifecycleOwner) {
+        val obs = androidx.lifecycle.LifecycleEventObserver { _, ev ->
+            if (ev == androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
+                camGranted = ContextCompat.checkSelfPermission(ctx, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
+                camAsked = prefs.getBoolean("camAsked", false)
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(obs)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(obs) }
+    }
     var notifGranted by remember { mutableStateOf(
         Build.VERSION.SDK_INT < 33 ||
         ContextCompat.checkSelfPermission(ctx, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) }
     val permLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()) { res ->
-        res[Manifest.permission.CAMERA]?.let { camGranted = it }
+        res[Manifest.permission.CAMERA]?.let { camGranted = it; camAsked = true
+            prefs.edit().putBoolean("camAsked", true).apply() }
         res[Manifest.permission.POST_NOTIFICATIONS]?.let { notifGranted = it }
     }
     fun askPerms(vararg perms: String) { permLauncher.launch(arrayOf(*perms)) }
@@ -478,7 +495,7 @@ fun App() {
         // Edge glow: strong on onboarding, subtle on home. Drawn over the
         // background, under content column below? No: luminous edge sits
         // above everything at the very perimeter, intercepts no touches.
-        EdgeGlow(primary = if (isMocha) palB else t.accent, secondary = palC, strength = if (!glowOn) 0f else if (!onboarded) 0.38f else if (status.endsWith("...")) 0.7f else 0.15f, reduced = reducedMotion)
+        EdgeGlow(primary = if (isMocha) palB else t.accent, secondary = palC, strength = if (!glowOn) 0f else if (!onboarded) 0.34f else if (status.endsWith("...")) 0.7f else 0.15f, reduced = reducedMotion)
         Canvas(Modifier.fillMaxSize()) {
             val tile = 128.dp.toPx().toInt()
             var ty = 0
@@ -496,7 +513,7 @@ fun App() {
             CameraCropEditor(t, headlineFont, reducedMotion, ctx,
                 screenState, toolState, bmpState, statusState, ocrTextState, lastFileState, lastPdfState,
                 docsTickState, filterState, brightState, cropInsetState, watermarkState, drawingState,
-                strokesState, camGranted, { askPerms(it) },
+                strokesState, camGranted, camAsked, pagesState, addingPageState, pageIndexState, { askPerms(it) },
                 { pickImage.launch("image/*") }, { pickPdf.launch("application/pdf") },
                 { edited() })
         }
@@ -838,7 +855,7 @@ fun App() {
             @Composable fun AppearanceBox() {
                 // One small appearance button; tap opens the small theme box.
                 Box {
-                    Box(Modifier.size(40.dp).clip(CircleShape).background(t.panel)
+                    Box(Modifier.size(32.dp).clip(CircleShape).background(t.panel)
                         .border(1.dp, t.hairline, CircleShape)
                         .semantics { contentDescription = "Appearance" }
                         .clickable { showAppearance = !showAppearance }, Alignment.Center) {
@@ -1166,6 +1183,22 @@ fun App() {
                                 verticalAlignment = Alignment.CenterVertically) {
                                 Text("${selectedDocs.size} selected", color = t.ink, fontSize = 14.sp,
                                     fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                                TextButton(onClick = {
+                                    val files = selectedDocs.map { File(it) }.filter { it.exists() }
+                                    runCatching {
+                                        val uris = ArrayList(files.map { FileProvider.getUriForFile(ctx, ctx.packageName + ".files", it) })
+                                        val i = Intent(Intent.ACTION_SEND_MULTIPLE).apply {
+                                            type = "*/*"; putParcelableArrayListExtra(Intent.EXTRA_STREAM, uris)
+                                            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                        }
+                                        ctx.startActivity(Intent.createChooser(i, "Share documents"))
+                                    }.onFailure { status = "Sharing did not work. Try again." }
+                                }) { Text("Share selected", color = t.accent, fontWeight = FontWeight.SemiBold) }
+                                TextButton(onClick = {
+                                    val n = selectedDocs.size
+                                    selectedDocs.forEach { File(it).delete() }
+                                    selectedDocs = emptySet(); docsTick++; status = "Deleted $n document(s)"
+                                }) { Text("Delete selected", color = t.danger, fontWeight = FontWeight.SemiBold) }
                                 TextButton(onClick = { selectedDocs = emptySet() }) {
                                     Text("Clear", color = t.accent, fontWeight = FontWeight.SemiBold)
                                 }
@@ -1213,7 +1246,7 @@ fun App() {
                             Spacer(Modifier.height(24.dp))
                             Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp))
                                 .background(t.surface).border(1.dp, t.hairline.copy(alpha = 0.6f), RoundedCornerShape(20.dp))
-                                .padding(12.dp)) {
+                                .padding(10.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text("Recents", color = t.ink, fontSize = 20.sp, fontWeight = FontWeight.Bold, fontFamily = headlineFont,
                                     modifier = Modifier.weight(1f))
@@ -1493,6 +1526,18 @@ fun App() {
                             android.graphics.pdf.PdfRenderer(fd).use { it.pageCount } }
                     }.getOrNull() else null
                 }
+                var pdfPage by remember(f.absolutePath) { mutableIntStateOf(0) }
+                val pdfPreview = remember(f.absolutePath, pdfPage) {
+                    if (f.extension.equals("pdf", true)) runCatching {
+                        android.os.ParcelFileDescriptor.open(f, android.os.ParcelFileDescriptor.MODE_READ_ONLY).use { fd ->
+                            android.graphics.pdf.PdfRenderer(fd).use { r ->
+                                val p = r.openPage(pdfPage.coerceIn(0, r.pageCount - 1))
+                                val bmpOut = Bitmap.createBitmap(720, (720f * p.height / p.width).toInt().coerceIn(200, 1200), Bitmap.Config.ARGB_8888)
+                                bmpOut.eraseColor(android.graphics.Color.WHITE)
+                                p.render(bmpOut, null, null, android.graphics.pdf.PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+                                p.close(); bmpOut } }
+                    }.getOrNull() else null
+                }
                 Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp))
                     .background(t.surface)
                     .border(1.dp, t.hairline.copy(alpha = 0.6f), RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp))
@@ -1504,7 +1549,20 @@ fun App() {
                             Icon(Icons.Outlined.Close, "Close", tint = t.inkSoft, modifier = Modifier.size(22.dp))
                         }
                     }
-                    if (preview != null) Image(preview.asImageBitmap(), f.name,
+                    if (pdfPreview != null) {
+                        Image(pdfPreview.asImageBitmap(), f.name,
+                            Modifier.fillMaxWidth().height(300.dp).clip(RoundedCornerShape(12.dp)),
+                            contentScale = ContentScale.Fit)
+                        if ((pageCount ?: 1) > 1) Row(Modifier.fillMaxWidth(),
+                            Arrangement.SpaceBetween, Alignment.CenterVertically) {
+                            TextButton(onClick = { pdfPage = (pdfPage - 1).coerceAtLeast(0) },
+                                enabled = pdfPage > 0) { Text("Previous page", color = t.accent) }
+                            Text("Page ${pdfPage + 1} of $pageCount", color = t.inkSoft, fontSize = 13.sp)
+                            TextButton(onClick = { pdfPage = (pdfPage + 1).coerceAtMost((pageCount ?: 1) - 1) },
+                                enabled = pdfPage < (pageCount ?: 1) - 1) { Text("Next page", color = t.accent) }
+                        } else Text("Page 1 of 1", color = t.inkSoft, fontSize = 13.sp)
+                    }
+                    else if (preview != null) Image(preview.asImageBitmap(), f.name,
                         Modifier.fillMaxWidth().height(220.dp).clip(RoundedCornerShape(12.dp)),
                         contentScale = ContentScale.Fit)
                     else Box(Modifier.fillMaxWidth().height(120.dp), Alignment.Center) {
@@ -1540,7 +1598,7 @@ fun App() {
                 Spacer(Modifier.height(12.dp))
             }
             // Camera FAB bottom-right above nav (CamScanner 1:1), no outline
-            if (tab == "Home" || tab == "Files") {
+            if (tab == "Files") {
                 Box(Modifier.fillMaxWidth().padding(end = 16.dp, bottom = 12.dp),
                     Alignment.CenterEnd) {
                     val fabInteraction = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }

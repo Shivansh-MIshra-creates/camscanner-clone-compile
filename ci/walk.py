@@ -41,6 +41,21 @@ def tap(text,wait=2):
     if not p: return False
     sh("adb","shell","input","tap",str(p[0]),str(p[1])); time.sleep(wait); return True
 def has(text): return find(text) is not None
+def find_all(text):
+    out=[]
+    try: root=ET.fromstring(dump())
+    except Exception: return out
+    for n in root.iter("node"):
+        if text.lower() == (n.get("text") or "").lower() or text.lower() == (n.get("content-desc") or "").lower():
+            b=n.get("bounds","").replace("][",",").strip("[]").split(",")
+            if len(b)==4: out.append(((int(b[0])+int(b[2]))//2,(int(b[1])+int(b[3]))//2))
+    return sorted(out,key=lambda c:c[1])
+def tap_xy(p,wait=2):
+    sh("adb","shell","input","tap",str(p[0]),str(p[1])); time.sleep(wait); return True
+def picker_tap():
+    _sz=sh("adb","shell","wm","size").stdout
+    import re as _re; _m=_re.search(r"(\d+)x(\d+)",_sz); _w,_h=(int(_m.group(1)),int(_m.group(2))) if _m else (1080,2400)
+    sh("adb","shell","input","tap",str(int(_w*0.16)),str(int(_h*0.635))); time.sleep(4)
 def onboarding_flow(tag):
     # welcome -> permissions page -> Allow all -> system dialogs -> Continue
     if not tap("Get started",3): return False
@@ -188,10 +203,16 @@ def files_populated():
     if not tap("Files",3): return False
     shot("03e2-files-populated")
     ok = has("Select document")
-    if tap("Select document",2):
+    sels=find_all("Select document")
+    if len(sels)>=2:
+        tap_xy(sels[0],2)
+        sels2=find_all("Select document")
+        if len(sels2)>=2: tap_xy(sels2[1],2)
         shot("03e4-files-selected")
-        ok = ok and has("1 selected")
+        ok = ok and has("2 selected") and has("Share selected") and has("Delete selected")
         tap("Clear",2)
+    elif tap("Select document",2):
+        shot("03e4-files-selected"); ok=False; tap("Clear",2)
     if tap(".pdf",3) or tap(".jpg",3):
         shot("03e3-document-view")
         ok = ok and has("Share")
@@ -211,25 +232,86 @@ step("tools-search-noresults",search_noresults)
 def workflow_video():
     # Continuous evidence: import -> crop -> filter -> save/export PDF.
     if not tap("Home",2): return False
-    proc=subprocess.Popen(["adb","shell","screenrecord","--time-limit","30","/sdcard/workflow.mp4"])
+    proc=subprocess.Popen(["adb","shell","screenrecord","--time-limit","45","/sdcard/workflow.mp4"])
     time.sleep(1)
     ok = tap("Import Images",3)
     time.sleep(2)
     _sz=sh("adb","shell","wm","size").stdout
     import re as _re; _m=_re.search(r"(\d+)x(\d+)",_sz); _w,_h=(int(_m.group(1)),int(_m.group(2))) if _m else (1080,2400)
     sh("adb","shell","input","tap",str(int(_w*0.16)),str(int(_h*0.635))); time.sleep(4)
+    # drag a crop corner handle inward (real outline drag)
+    sh("adb","shell","input","swipe",str(int(_w*0.20)),str(int(_h*0.30)),str(int(_w*0.28)),str(int(_h*0.36)),"600"); time.sleep(2)
     shot("12-workflow-crop")
     ok = tap("Next",3) and ok
     tap("Lighten",2); tap("Magic",2); shot("12b-workflow-filter")
     ok = tap("Export",2) and tap("Image to PDF",5) and has("PDF saved") and ok
     shot("12c-workflow-exported")
-    try: proc.wait(timeout=35)
+    # P0: saved PDF appears in Files and opens with page preview
+    tap("Back",3)
+    if tap("Files",3):
+        shot("12d-workflow-files-pdf")
+        if tap(".pdf",3):
+            shot("12e-workflow-pdf-open")
+            ok = ok and has("Page 1 of") and has("Share")
+            tap("Close",2)
+        else: ok=False
+    else: ok=False
+    tap("Home",2)
+    try: proc.wait(timeout=50)
     except Exception: proc.kill()
     out=os.path.join(os.environ.get("GITHUB_WORKSPACE",os.getcwd()),"workflow.mp4")
     sh("adb","pull","/sdcard/workflow.mp4",out)
-    tap("Back",3)
     return ok and os.path.exists(out) and os.path.getsize(out)>10000
 step("workflow-import-crop-filter-export-video",workflow_video)
+def multipage():
+    if not tap("Home",2): return False
+    proc=subprocess.Popen(["adb","shell","screenrecord","--time-limit","60","/sdcard/multipage.mp4"])
+    time.sleep(1)
+    ok=tap("Import Images",3); time.sleep(2); picker_tap()
+    ok=tap("Next",3) and ok
+    shot("13-multipage-1")
+    ok=ok and has("Pages: 1")
+    ok=tap("Add page",3) and ok; time.sleep(2); picker_tap()
+    ok=tap("Next",3) and ok
+    shot("13b-multipage-2")
+    ok=ok and has("Pages: 2")
+    ok=tap("Move left",2) and ok
+    shot("13c-multipage-reordered")
+    ok=tap("Add page",3) and ok; time.sleep(2); picker_tap()
+    ok=tap("Next",3) and ok and has("Pages: 3")
+    ok=tap("Remove page",2) and ok and has("Pages: 2")
+    shot("13d-multipage-removed")
+    ok=tap("Export",2) and tap("Image to PDF",6) and has("2 page") and ok
+    shot("13e-multipage-exported")
+    tap("Back",3)
+    if tap("Files",3) and tap(".pdf",3):
+        shot("13f-multipage-pdf-open")
+        ok=ok and has("Page 1 of 2")
+        ok=tap("Next page",2) and ok and has("Page 2 of 2")
+        shot("13g-multipage-pdf-page2")
+        tap("Close",2)
+    else: ok=False
+    tap("Home",2)
+    try: proc.wait(timeout=65)
+    except Exception: proc.kill()
+    out=os.path.join(os.environ.get("GITHUB_WORKSPACE",os.getcwd()),"multipage.mp4")
+    sh("adb","pull","/sdcard/multipage.mp4",out)
+    return ok and os.path.exists(out) and os.path.getsize(out)>10000
+step("multipage-add-reorder-remove-export",multipage)
+def theme_rapid():
+    proc=subprocess.Popen(["adb","shell","screenrecord","--time-limit","20","/sdcard/theme-rapid.mp4"])
+    time.sleep(1)
+    ok=True
+    for name in ["Mocha","Charcoal","Aubergine","Mocha","Aubergine"]:
+        ok=tap("Appearance",1) and tap(name,1) and ok
+    time.sleep(2); shot("14-theme-rapid-final")
+    ok=ok and has("Smart Scan")
+    try: proc.wait(timeout=25)
+    except Exception: proc.kill()
+    out=os.path.join(os.environ.get("GITHUB_WORKSPACE",os.getcwd()),"theme-rapid.mp4")
+    sh("adb","pull","/sdcard/theme-rapid.mp4",out)
+    return ok and os.path.exists(out) and os.path.getsize(out)>10000
+step("theme-rapid-switch-video",theme_rapid)
 def motion_onboarding():
     sh("adb","shell","am","force-stop",PKG); time.sleep(1)
     proc=subprocess.Popen(["adb","shell","screenrecord","--time-limit","14","/sdcard/onboarding.mp4"])
@@ -259,18 +341,43 @@ def denied_permission():
     return ok
 step("permissions-denied-shot",denied_permission)
 def camera_denied_state():
-    # Denied (not unavailable): revoke, relaunch onboarded, open camera.
+    # Four distinct states: first / denied / permanently blocked / unavailable
+    # + Settings return refresh (grant while in Settings, back = updated).
     sh("adb","shell","am","force-stop",PKG); time.sleep(1)
-    sh("adb","shell","pm","revoke",PKG,"android.permission.CAMERA")
+    sh("adb","shell","pm","clear",PKG); time.sleep(1)
     sh("adb","shell","am","start","-W","-n",f"{PKG}/app.scanner.MainActivity","--es","theme","CARBON_LIME","--ez","onboarded","true"); time.sleep(5)
-    ok = tap("Smart Scan",3)
+    ok=tap("Smart Scan",3)
+    shot("03i0-camera-first-request")
+    ok=ok and has("Camera access") and has("Allow camera")
+    ok=tap("Allow camera",3) and ok
+    shot("03i0b-camera-dialog")
+    ok=tap("Don",3) and ok
     shot("03i2-camera-denied")
-    ok = ok and has("Camera permission is off") and has("Open app settings") and has("Import Images instead")
-    tap("Close camera",2)
+    ok=ok and has("Camera permission is off") and has("Open app settings")
+    ok=tap("Allow camera",3) and ok
+    ok=tap("Don",3) and ok
+    shot("03i3-camera-blocked")
+    ok=ok and has("Camera is blocked") and has("Open app settings")
+    ok=tap("Open app settings",3) and ok
+    shot("03i4-camera-settings")
     sh("adb","shell","pm","grant",PKG,"android.permission.CAMERA")
+    sh("adb","shell","input","keyevent","BACK"); time.sleep(3)
+    shot("03i5-camera-settings-return")
+    # granted + emulator has no camera = unavailable state, refreshed live
+    ok=ok and has("No camera on this device")
+    tap("Close camera",2)
     sh("adb","shell","pm","grant",PKG,"android.permission.POST_NOTIFICATIONS")
     return ok
 step("camera-denied-settings-route",camera_denied_state)
+def font_scale():
+    sh("adb","shell","settings","put","system","font_scale","1.3")
+    sh("adb","shell","am","force-stop",PKG); time.sleep(1)
+    sh("adb","shell","am","start","-W","-n",f"{PKG}/app.scanner.MainActivity","--es","theme","CARBON_LIME","--ez","onboarded","true"); time.sleep(5)
+    shot("15-home-fontscale13")
+    ok=has("Smart Scan") and has("Recents")
+    sh("adb","shell","settings","put","system","font_scale","1.0")
+    return ok
+step("font-scale-13-home",font_scale)
 step("process-alive",lambda: bool(sh("adb","shell","pidof",PKG).stdout.strip()))
 passed=sum(1 for _,o in results if o)
 open(f"{OUT}/index.txt","w").write("\n".join(f"{'PASS' if o else 'FAIL'} {n}" for n,o in results)+f"\nWALK {passed}/{len(results)}")

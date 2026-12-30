@@ -177,7 +177,11 @@ fun CameraCropEditor(
     watermarkState: MutableState<String>,
     drawingState: MutableState<Boolean>,
     strokesState: MutableState<List<List<Pair<Float, Float>>>>,
-    camGranted: Boolean, askPerms: (String) -> Unit,
+    camGranted: Boolean, camAsked: Boolean,
+    pagesState: MutableState<List<Bitmap>>,
+    addingPageState: MutableState<Boolean>,
+    pageIndexState: androidx.compose.runtime.MutableIntState,
+    askPerms: (String) -> Unit,
     pickImage: () -> Unit, pickPdf: () -> Unit,
     edited: () -> Bitmap?
 ) {
@@ -195,6 +199,9 @@ fun CameraCropEditor(
     var watermark by watermarkState
     var drawing by drawingState
     var strokes by strokesState
+    var pages by pagesState
+    var addingPage by addingPageState
+    var pageIndex by pageIndexState
 if (screen == "camera") {
     // In-app CameraX camera, CamScanner layout 1:1 (Sir 04:45):
     // X/flash/HD/overflow, full preview, mode strip, All Features
@@ -259,29 +266,46 @@ if (screen == "camera") {
                         pv
                     }, modifier = Modifier.fillMaxSize())
             } else {
+                val rationale = (ctx as? Activity)?.shouldShowRequestPermissionRationale(Manifest.permission.CAMERA) == true
+                val camState = when {
+                    !camAsked -> "first"
+                    rationale -> "denied"
+                    else -> "blocked"
+                }
                 Column(Modifier.align(Alignment.Center).padding(24.dp),
                     horizontalAlignment = Alignment.CenterHorizontally) {
                     Icon(Icons.Outlined.PhotoCamera, null, tint = t.onStage,
                         modifier = Modifier.size(44.dp))
                     Spacer(Modifier.height(12.dp))
-                    Text("Camera permission is off", color = t.onStage, fontSize = 17.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+                    Text(when (camState) {
+                            "first" -> "Camera access"
+                            "denied" -> "Camera permission is off"
+                            else -> "Camera is blocked" },
+                        color = t.onStage, fontSize = 17.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
                     Spacer(Modifier.height(6.dp))
-                    Text("Allow it to scan in the app, or import a page instead.",
+                    Text(when (camState) {
+                            "first" -> "Scanner uses the camera only to scan pages. Photos stay on this phone."
+                            "denied" -> "Allow it to scan in the app, or import a page instead."
+                            else -> "Android will not ask again. Turn Camera on in app settings, then come back — this screen updates by itself." },
                         color = t.onStage, fontSize = 15.sp, textAlign = TextAlign.Center)
                     Spacer(Modifier.height(16.dp))
-                    Button(onClick = { askPerms(Manifest.permission.CAMERA) },
-                        Modifier.height(52.dp), shape = RoundedCornerShape(16.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = t.accentFill, contentColor = t.onAccentFill)) {
-                        Text("Allow camera", fontWeight = FontWeight.SemiBold)
+                    if (camState != "blocked") {
+                        Button(onClick = { askPerms(Manifest.permission.CAMERA) },
+                            Modifier.height(52.dp), shape = RoundedCornerShape(16.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = t.accentFill, contentColor = t.onAccentFill)) {
+                            Text("Allow camera", fontWeight = FontWeight.SemiBold)
+                        }
+                        Spacer(Modifier.height(10.dp))
                     }
-                    Spacer(Modifier.height(10.dp))
-                    OutlinedButton(onClick = {
-                        runCatching { ctx.startActivity(android.content.Intent(
-                            android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                            android.net.Uri.parse("package:" + ctx.packageName))) }
-                    }, Modifier.height(48.dp), shape = RoundedCornerShape(16.dp),
-                        colors = ButtonDefaults.outlinedButtonColors(contentColor = t.onStage)) {
-                        Text("Open app settings", fontWeight = FontWeight.SemiBold)
+                    if (camState != "first") {
+                        OutlinedButton(onClick = {
+                            runCatching { ctx.startActivity(android.content.Intent(
+                                android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                android.net.Uri.parse("package:" + ctx.packageName))) }
+                        }, Modifier.height(48.dp), shape = RoundedCornerShape(16.dp),
+                            colors = ButtonDefaults.outlinedButtonColors(contentColor = t.onStage)) {
+                            Text("Open app settings", fontWeight = FontWeight.SemiBold)
+                        }
                     }
                     TextButton(onClick = { pickImage() }) {
                         Text("Import Images instead", color = t.accent, fontWeight = FontWeight.SemiBold)
@@ -529,7 +553,14 @@ if (screen == "crop") {
             Box(Modifier.size(56.dp).clip(CircleShape).background(t.accentFill)
                 .semantics { contentDescription = "Next" }
                 .clickable {
-                    bmp?.let { bmp = Core.warpQuad(it, pts) }
+                    bmp?.let {
+                        val warped = Core.warpQuad(it, pts)
+                        bmp = warped
+                        if (addingPage && pages.isNotEmpty()) {
+                            pages = pages + warped; pageIndex = pages.lastIndex
+                        } else { pages = listOf(warped); pageIndex = 0 }
+                        addingPage = false
+                    }
                     screen = "editor"
                 }, Alignment.Center) {
                 Icon(Icons.Outlined.ArrowForward, "Next", tint = t.onAccentFill,
@@ -640,6 +671,54 @@ if (screen == "editor") {
                             .clip(RoundedCornerShape(999.dp))
                             .background(t.stage.copy(alpha = 0.55f))
                             .padding(horizontal = 12.dp, vertical = 6.dp))
+                }
+            }
+            // Multi-page strip: add / reorder / remove before export
+            Row(Modifier.fillMaxWidth().background(t.stageBar)
+                .horizontalScroll(rememberScrollState())
+                .padding(horizontal = 10.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Pages: ${maxOf(pages.size, 1)}", color = t.onStage,
+                    fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                pages.forEachIndexed { i, pg ->
+                    val sel = i == pageIndex
+                    Column(horizontalAlignment = Alignment.CenterHorizontally,
+                        modifier = Modifier.clickable { pageIndex = i; bmp = pg }
+                            .semantics { contentDescription = "Page ${i + 1}" }) {
+                        Image(remember(pg) { Core.scaleDown(pg, 160) }.asImageBitmap(),
+                            "Page ${i + 1}", Modifier.width(44.dp).height(56.dp)
+                                .clip(RoundedCornerShape(6.dp))
+                                .border(if (sel) 2.5.dp else 1.dp,
+                                    if (sel) t.accent else t.onStage.copy(alpha = 0.35f),
+                                    RoundedCornerShape(6.dp)), contentScale = ContentScale.Crop)
+                        Text("${i + 1}", color = if (sel) t.accent else t.onStage, fontSize = 11.sp,
+                            fontWeight = if (sel) FontWeight.Bold else FontWeight.Normal)
+                    }
+                }
+                TextButton(onClick = { addingPage = true; pickImage() }) {
+                    Text("Add page", color = t.accent, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                }
+                if (pages.size > 1) {
+                    TextButton(onClick = {
+                        if (pageIndex > 0) {
+                            val l = pages.toMutableList()
+                            val tmp = l[pageIndex - 1]; l[pageIndex - 1] = l[pageIndex]; l[pageIndex] = tmp
+                            pages = l; pageIndex -= 1; status = "Page moved"
+                        }
+                    }) { Text("Move left", color = t.onStage, fontSize = 13.sp) }
+                    TextButton(onClick = {
+                        if (pageIndex < pages.lastIndex) {
+                            val l = pages.toMutableList()
+                            val tmp = l[pageIndex + 1]; l[pageIndex + 1] = l[pageIndex]; l[pageIndex] = tmp
+                            pages = l; pageIndex += 1; status = "Page moved"
+                        }
+                    }) { Text("Move right", color = t.onStage, fontSize = 13.sp) }
+                    TextButton(onClick = {
+                        pages = pages.filterIndexed { i, _ -> i != pageIndex }
+                        pageIndex = pageIndex.coerceAtMost(pages.lastIndex)
+                        bmp = pages.getOrNull(pageIndex); status = "Page removed"
+                    }) { Text("Remove page", color = t.danger, fontSize = 13.sp) }
                 }
             }
             // Filter thumbnail strip: actual document thumbnails
@@ -777,9 +856,13 @@ if (screen == "editor") {
                         Text("Export", color = t.inkSoft, fontSize = 12.sp,
                             fontWeight = FontWeight.Bold)
                         SheetRow(Icons.Outlined.PictureAsPdf, "Image to PDF") {
-                            bg({ val f = Core.imagesToPdf(ctx, listOf(edited()!!))
+                            val allPages = if (pages.size > 1)
+                                pages.mapIndexed { i, pg ->
+                                    if (i == pageIndex) edited()!! else Core.filter(pg, filter, bright, 0f) }
+                            else listOf(edited()!!)
+                            bg({ val f = Core.imagesToPdf(ctx, allPages)
                                 mainHandler.post { lastFile = f; lastPdf = f; docsTick++ }
-                                "PDF saved" }) { status = it }
+                                "PDF saved (${allPages.size} page(s))" }) { status = it }
                             sheet = "none"
                         }
                         SheetRow(Icons.Outlined.Image, "Save JPG") {
