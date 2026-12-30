@@ -54,12 +54,12 @@ def tap_xy(p,wait=2):
     sh("adb","shell","input","tap",str(p[0]),str(p[1])); time.sleep(wait); return True
 def picker_tap():
     for _ in range(10):
-        if has("Recent"): break
+        if has("Photos"): break
         time.sleep(1)
     _sz=sh("adb","shell","wm","size").stdout
     import re as _re; _m=_re.search(r"(\d+)x(\d+)",_sz); _w,_h=(int(_m.group(1)),int(_m.group(2))) if _m else (1080,2400)
     sh("adb","shell","input","tap",str(int(_w*0.16)),str(int(_h*0.34))); time.sleep(4)
-    if has("Recent"):
+    if has("Photos"):
         sh("adb","shell","input","tap",str(int(_w*0.50)),str(int(_h*0.34))); time.sleep(4)
 def onboarding_flow(tag):
     # welcome -> permissions page -> Allow all -> system dialogs -> Continue
@@ -240,10 +240,9 @@ def workflow_video():
     proc=subprocess.Popen(["adb","shell","screenrecord","--time-limit","45","/sdcard/workflow.mp4"])
     time.sleep(1)
     ok = tap("Import Images",3)
-    time.sleep(2)
+    picker_tap()
     _sz=sh("adb","shell","wm","size").stdout
     import re as _re; _m=_re.search(r"(\d+)x(\d+)",_sz); _w,_h=(int(_m.group(1)),int(_m.group(2))) if _m else (1080,2400)
-    sh("adb","shell","input","tap",str(int(_w*0.16)),str(int(_h*0.635))); time.sleep(4)
     # drag a crop corner handle inward (real outline drag)
     sh("adb","shell","input","swipe",str(int(_w*0.20)),str(int(_h*0.30)),str(int(_w*0.28)),str(int(_h*0.36)),"600"); time.sleep(2)
     shot("12-workflow-crop")
@@ -336,6 +335,8 @@ def denied_permission():
     sh("adb","shell","pm","revoke",PKG,"android.permission.POST_NOTIFICATIONS")
     sh("adb","shell","am","force-stop",PKG); time.sleep(1)
     sh("adb","shell","am","start","-W","-n",f"{PKG}/app.scanner.MainActivity","--es","theme","CARBON_LIME","--ez","onboarded","false"); time.sleep(5)
+    if not has("Get started") and not has("Scanner"):
+        sh("adb","shell","am","start","-W","-n",f"{PKG}/app.scanner.MainActivity","--es","theme","CARBON_LIME","--ez","onboarded","false"); time.sleep(5)
     if not tap("Get started",3):
         shot("01e-permissions-denied"); return has("Permissions")
     if not tap("Next",3):
