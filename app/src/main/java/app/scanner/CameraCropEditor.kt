@@ -501,7 +501,7 @@ if (screen == "crop") {
                     modifier = Modifier.width(72.dp).clickable { act() }.padding(vertical = 6.dp)) {
                     Icon(icon, label, tint = t.onStage, modifier = Modifier.size(24.dp))
                     Spacer(Modifier.height(4.dp))
-                    Text(label, color = t.onStage, fontSize = 13.sp)
+                    Text(label, color = t.onStage, fontSize = 12.sp, maxLines = 1)
                 }
             }
             CropBtn(Icons.Outlined.RotateLeft, "Left") { bmp?.let { bmp = Core.rotate(it, -90f) } }
