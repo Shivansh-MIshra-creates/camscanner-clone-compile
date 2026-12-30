@@ -63,6 +63,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.*
@@ -1052,7 +1053,15 @@ fun App() {
                     else if (anchor - v > 60 || v < 40) { barVisible = true; anchor = v }
                 }
             }
+            val barScrollConn = remember { object : androidx.compose.ui.input.nestedscroll.NestedScrollConnection {
+                override fun onPreScroll(available: Offset, source: androidx.compose.ui.input.nestedscroll.NestedScrollSource): Offset {
+                    if (available.y < -8f) barVisible = false
+                    else if (available.y > 8f) barVisible = true
+                    return Offset.Zero
+                }
+            } }
             Box(Modifier.weight(1f).fillMaxWidth()
+                .nestedScroll(barScrollConn)
                 .graphicsLayer { translationX = (1f - tabEnter.value) * 36f }) {
                 Column(Modifier.fillMaxSize().verticalScroll(contentScroll)) {
                     Spacer(Modifier.height(12.dp))

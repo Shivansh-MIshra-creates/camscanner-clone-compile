@@ -180,7 +180,7 @@ shot("08-pdf")
 step("pdf-to-image",lambda: tap("Export",2) and tap("PDF to Image",5) and has("PDF to image"))
 step("ocr-extract",lambda: tap("Extract Text",8) and (has("Text extracted") or has("Extracted text")))
 shot("09-ocr")
-step("excel-export",lambda: (tap("Export",2), tap("Excel",5), has("Excel saved"))[2])
+step("excel-export",lambda: (tap("Close",2), tap("Export",2), tap("Excel",5), has("Excel saved"))[3])
 step("ppt-export",lambda: tap("Export",2) and tap("PPT",5) and has("Slides saved"))
 shot("10-exports")
 def motion_onboarding():
