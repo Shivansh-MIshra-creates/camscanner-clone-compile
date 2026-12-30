@@ -1051,12 +1051,33 @@ fun App() {
                     var searchFocused by remember { mutableStateOf(false) }
                     val searchScale by animateFloatAsState(if (searchFocused && !reducedMotion) 1.015f else 1f,
                         if (reducedMotion) tween(0) else spring(dampingRatio = 0.7f, stiffness = 500f), label = "searchExpand")
-                    OutlinedTextField(query, { query = it }, placeholder = { Text("Search tools") },
-                        singleLine = true, shape = RoundedCornerShape(14.dp),
-                        modifier = Modifier.fillMaxWidth()
-                            .graphicsLayer { scaleX = searchScale; scaleY = searchScale }
-                            .onFocusChanged { searchFocused = it.isFocused },
-                        leadingIcon = { Icon(Icons.Outlined.Search, "Search", tint = if (searchFocused) t.accent else t.inkSoft) }, colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(focusedTextColor = t.ink, unfocusedTextColor = t.ink, focusedPlaceholderColor = t.inkSoft, unfocusedPlaceholderColor = t.inkSoft, focusedBorderColor = t.accent.copy(alpha = 0.65f), unfocusedBorderColor = t.hairline, focusedContainerColor = t.panel, unfocusedContainerColor = t.panel))
+                    // Custom field, not M3 OutlinedTextField: M3 animates
+                    // container colour internally and lagged the theme
+                    // lerp, producing the mixed frame the critic caught.
+                    Row(Modifier.fillMaxWidth().height(56.dp)
+                        .graphicsLayer { scaleX = searchScale; scaleY = searchScale }
+                        .clip(RoundedCornerShape(14.dp)).background(t.panel)
+                        .border(1.dp, if (searchFocused) t.accent.copy(alpha = 0.65f) else t.hairline, RoundedCornerShape(14.dp))
+                        .padding(horizontal = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Outlined.Search, "Search", tint = if (searchFocused) t.accent else t.inkSoft, modifier = Modifier.size(22.dp))
+                        Spacer(Modifier.width(10.dp))
+                        Box(Modifier.weight(1f)) {
+                            if (query.isEmpty()) Text("Search tools", color = t.inkSoft, fontSize = 16.sp)
+                            androidx.compose.foundation.text.BasicTextField(query, { query = it },
+                                singleLine = true,
+                                textStyle = TextStyle(color = t.ink, fontSize = 16.sp),
+                                cursorBrush = androidx.compose.ui.graphics.SolidColor(t.accent),
+                                modifier = Modifier.fillMaxWidth()
+                                    .onFocusChanged { searchFocused = it.isFocused }
+                                    .semantics { contentDescription = "Search tools" })
+                        }
+                        if (query.isNotEmpty()) Box(Modifier.size(48.dp)
+                            .semantics { contentDescription = "Clear search" }
+                            .clickable { query = "" }, Alignment.Center) {
+                            Icon(Icons.Outlined.Close, "Clear search", tint = t.inkSoft, modifier = Modifier.size(20.dp))
+                        }
+                    }
                     if (status.isNotBlank() && status != "Scan a page, or bring one in from your files.") {
                         Spacer(Modifier.height(8.dp))
                         // Toast-stack similar: status pill slides/fades per message;
@@ -1380,8 +1401,7 @@ fun App() {
                                         if (reducedMotion) tween(0) else spring(dampingRatio = 0.5f, stiffness = 600f), label = "toggleSquash")
                                     val knobX by animateFloatAsState(if (on) 22f else 2f,
                                         if (reducedMotion) tween(0) else tween(140, easing = FastOutSlowInEasing), label = "toggleKnob")
-                                    val track by animateColorAsState(if (on) t.accentFill else t.panel,
-                                        tween(if (reducedMotion) 0 else 140), label = "toggleTrack")
+                                    val track = if (on) t.accentFill else t.panel
                                     Box(Modifier.width(52.dp).height(48.dp)
                                         .semantics { contentDescription = title }
                                         .clickable(interactionSource = interaction, indication = null) { set(!on) },
@@ -1571,8 +1591,7 @@ fun App() {
                     val selected = tab == name
                     val navScale by animateFloatAsState(if (selected && !reducedMotion) 1.14f else 1f,
                         if (reducedMotion) tween(0) else spring(dampingRatio = 0.6f, stiffness = 550f), label = "navScale")
-                    val navColor by animateColorAsState(if (selected) t.accent else t.inkSoft,
-                        tween(if (reducedMotion) 0 else 140), label = "navColor")
+                    val navColor = if (selected) t.accent else t.inkSoft
                     Column(horizontalAlignment = Alignment.CenterHorizontally,
                         modifier = Modifier.width(72.dp).clip(RoundedCornerShape(20.dp))
                             .clickable { tab = name }.padding(vertical = 6.dp)) {

@@ -756,7 +756,13 @@ if (screen == "editor") {
                                 thumbColor = t.accent, activeTrackColor = t.accent))
                         OutlinedTextField(watermark, { watermark = it },
                             label = { Text("Watermark text (optional)") },
-                            modifier = Modifier.fillMaxWidth(), singleLine = true)
+                            modifier = Modifier.fillMaxWidth(), singleLine = true,
+                            colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
+                                focusedTextColor = t.ink, unfocusedTextColor = t.ink,
+                                focusedLabelColor = t.accent, unfocusedLabelColor = t.inkSoft,
+                                focusedBorderColor = t.accent, unfocusedBorderColor = t.hairline,
+                                focusedContainerColor = t.panel, unfocusedContainerColor = t.panel,
+                                cursorColor = t.accent))
                         if (watermark.isNotBlank()) SheetRow(Icons.Outlined.WaterDrop, "Apply watermark") {
                             bmp = Core.watermark(b2, watermark); status = "Watermark applied"; sheet = "none"
                         }
