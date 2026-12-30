@@ -145,46 +145,8 @@ object Engines {
                 else -> i++
             }
         }
-        var pos = 0
-        fun peek() = tokens.getOrNull(pos)
-        fun next() = tokens.getOrNull(pos++)
-        fun parseExpr(): Double {
-            var v = parseTerm()
-            while (peek() == "+" || peek() == "-") {
-                val op = next(); val r = parseTerm()
-                v = if (op == "+") v + r else v - r
-            }
-            return v
-        }
-        fun parseTerm(): Double {
-            var v = parseFactor()
-            while (peek() == "*" || peek() == "/" || peek() == "%") {
-                val op = next(); val r = parseFactor()
-                v = when (op) { "*" -> v * r; "/" -> v / r; else -> v % r }
-            }
-            return v
-        }
-        fun parseFactor(): Double {
-            var v = parseUnary()
-            if (peek() == "^") { next(); v = v.pow(parseFactor()) }
-            return v
-        }
-        fun parseUnary(): Double {
-            if (peek() == "-") { next(); return -parseUnary() }
-            if (peek() == "+") { next(); return parseUnary() }
-            return parseAtom()
-        }
-        fun parseAtom(): Double {
-            val tk = next() ?: throw IllegalArgumentException("Empty formula")
-            return when {
-                tk == "(" -> { val v = parseExpr(); if (peek() == ")") next(); v }
-                tk == "sqrt" -> { if (peek() == "(") next(); val v = parseExpr(); if (peek() == ")") next(); sqrt(v) }
-                tk == "pi" -> Math.PI
-                tk.toDoubleOrNull() != null -> tk.toDouble()
-                else -> throw IllegalArgumentException("Unknown: $tk")
-            }
-        }
-        val result = parseExpr()
+        val parser = FormulaParser(tokens)
+        val result = parser.parseExpr()
         if (result.isNaN() || result.isInfinite()) throw IllegalArgumentException("No result")
         return result
     }
@@ -200,6 +162,49 @@ object Engines {
     fun formatNumber(v: Double): String =
         if (abs(v - v.toLong()) < 1e-9) v.toLong().toString()
         else String.format(java.util.Locale.US, "%.6f", v).trimEnd('0').trimEnd('.')
+
+
+    private class FormulaParser(private val tokens: List<String>) {
+        private var pos = 0
+        private fun peek() = tokens.getOrNull(pos)
+        private fun next() = tokens.getOrNull(pos++)
+        fun parseExpr(): Double {
+            var v = parseTerm()
+            while (peek() == "+" || peek() == "-") {
+                val op = next(); val r = parseTerm()
+                v = if (op == "+") v + r else v - r
+            }
+            return v
+        }
+        private fun parseTerm(): Double {
+            var v = parseFactor()
+            while (peek() == "*" || peek() == "/" || peek() == "%") {
+                val op = next(); val r = parseFactor()
+                v = when (op) { "*" -> v * r; "/" -> v / r; else -> v % r }
+            }
+            return v
+        }
+        private fun parseFactor(): Double {
+            var v = parseUnary()
+            if (peek() == "^") { next(); v = v.pow(parseFactor()) }
+            return v
+        }
+        private fun parseUnary(): Double {
+            if (peek() == "-") { next(); return -parseUnary() }
+            if (peek() == "+") { next(); return parseUnary() }
+            return parseAtom()
+        }
+        private fun parseAtom(): Double {
+            val tk = next() ?: throw IllegalArgumentException("Empty formula")
+            return when {
+                tk == "(" -> { val v = parseExpr(); if (peek() == ")") next(); v }
+                tk == "sqrt" -> { if (peek() == "(") next(); val v = parseExpr(); if (peek() == ")") next(); sqrt(v) }
+                tk == "pi" -> Math.PI
+                tk.toDoubleOrNull() != null -> tk.toDouble()
+                else -> throw IllegalArgumentException("Unknown: $tk")
+            }
+        }
+    }
 
     // ---------- Offline translate (dictionary, honest scope) ----------
     private val dict = mapOf(
