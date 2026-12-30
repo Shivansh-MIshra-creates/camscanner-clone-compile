@@ -105,7 +105,7 @@ class EnginesTest {
         assertEquals(
             listOf("Scan", "Scan (2)", "Scan (3)", "Notes"),
             Engines.displayTitles(listOf("Scan.pdf", "Scan.jpg", "scan.pdf", "Notes.pdf")))
-        assertEquals(listOf("a", "a (2)"), Engines.displayTitles(listOf("a", "a")))
+        assertEquals(listOf("A", "A (2)"), Engines.displayTitles(listOf("a", "a")))
         assertEquals(emptyList<String>(), Engines.displayTitles(emptyList()))
     }
 
