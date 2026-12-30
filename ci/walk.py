@@ -474,7 +474,7 @@ def stubs_flow():
     shot("20e-smart-erase")
     ok=tap("Apply erased page",2) and ok
     tap("Back",2)
-    ok=tap("Tools",2) and ok; swipe_up(); swipe_up(); ok=tap("Restore",3) and ok
+    ok=tap("Tools",2) and ok; swipe_up(); swipe_up(); swipe_up(); ok=tap("Restore",3) and ok
     ok=tap("Restore original",3) and ok and has("Original restored")
     shot("20f-restore")
     tap("Back",2)

@@ -1498,6 +1498,8 @@ fun App() {
                                 if (confirmBulkDelete) {
                                     androidx.compose.material3.AlertDialog(
                                         onDismissRequest = { confirmBulkDelete = false },
+                                        containerColor = t.surface,
+                                        titleContentColor = t.ink, textContentColor = t.inkSoft,
                                         title = { Text("Delete ${selectedDocs.size} documents?") },
                                         text = { Text("Only the selected documents are deleted. This cannot be undone.") },
                                         confirmButton = {

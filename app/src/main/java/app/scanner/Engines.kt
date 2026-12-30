@@ -261,24 +261,29 @@ object Engines {
         val y1 = (b.height * (fy + fh)).toInt().coerceIn(y0 + 1, b.height - 1)
         val w = b.width; val h = b.height
         val px = IntArray(w * h); out.getPixels(px, 0, w, 0, 0, w, h)
-        val known = BooleanArray(w * h) { true }
-        for (y in y0 until y1) for (x in x0 until x1) known[y * w + x] = false
-        // Multi-pass diffusion: unknown pixels with known neighbours take
-        // their average, layer by layer from the border.
-        var remaining = (x1 - x0) * (y1 - y0)
-        var guard = 0
-        while (remaining > 0 && guard++ < max(w, h)) {
-            val newly = ArrayList<Int>()
-            for (y in y0 until y1) for (x in x0 until x1) {
-                val i = y * w + x; if (known[i]) continue
-                var r = 0; var g = 0; var bl = 0; var n = 0
-                for (j in intArrayOf(i - 1, i + 1, i - w, i + w)) {
-                    if (known[j]) { r += Color.red(px[j]); g += Color.green(px[j]); bl += Color.blue(px[j]); n++ }
-                }
-                if (n > 0) { px[i] = Color.rgb(r / n, g / n, bl / n); newly.add(i) }
+        // Paper rebuild: per-column vertical interpolation between the
+        // rows just above/below the region, each median-filtered
+        // horizontally (window 31) so text strokes above/below do not
+        // streak into the erased band.
+        fun medRow(y: Int, x: Int): Int {
+            val rs = ArrayList<Int>(); val gs = ArrayList<Int>(); val bs = ArrayList<Int>()
+            for (xx in max(0, x - 15)..min(w - 1, x + 15)) {
+                val c = px[y * w + xx]; rs.add(Color.red(c)); gs.add(Color.green(c)); bs.add(Color.blue(c))
             }
-            if (newly.isEmpty()) break
-            newly.forEach { known[it] = true }; remaining -= newly.size
+            rs.sort(); gs.sort(); bs.sort(); val m = rs.size / 2
+            return Color.rgb(rs[m], gs[m], bs[m])
+        }
+        val top = IntArray(w) { medRow(y0 - 1, it) }
+        val bot = IntArray(w) { medRow(y1, it) }
+        for (y in y0 until y1) {
+            val f = (y - y0 + 1).toFloat() / (y1 - y0 + 1)
+            for (x in x0 until x1) {
+                val a = top[x]; val c = bot[x]
+                px[y * w + x] = Color.rgb(
+                    (Color.red(a) + (Color.red(c) - Color.red(a)) * f).toInt(),
+                    (Color.green(a) + (Color.green(c) - Color.green(a)) * f).toInt(),
+                    (Color.blue(a) + (Color.blue(c) - Color.blue(a)) * f).toInt())
+            }
         }
         out.setPixels(px, 0, w, 0, 0, w, h)
         return out
