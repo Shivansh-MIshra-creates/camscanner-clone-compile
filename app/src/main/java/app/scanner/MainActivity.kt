@@ -1340,7 +1340,7 @@ fun App() {
                                         }
                                         Spacer(Modifier.height(6.dp))
                                         Text(when (id) { EditorThemeId.CARBON_LIME -> "Deep Aubergine"; EditorThemeId.CHARCOAL_AMBER -> "Mocha"; EditorThemeId.CABERNET -> "Charcoal" }, color = t.ink,
-                                            fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                                            fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
                                     }
                                 }
                             }
@@ -1357,7 +1357,7 @@ fun App() {
                                         if (reducedMotion) tween(0) else spring(dampingRatio = 0.5f, stiffness = 600f), label = "toggleSquash")
                                     val knobX by animateFloatAsState(if (on) 22f else 2f,
                                         if (reducedMotion) tween(0) else tween(200, easing = FastOutSlowInEasing), label = "toggleKnob")
-                                    val track by animateColorAsState(if (on) t.accent else t.panel,
+                                    val track by animateColorAsState(if (on) t.accentFill else t.panel,
                                         tween(if (reducedMotion) 0 else 200), label = "toggleTrack")
                                     Box(Modifier.width(52.dp).height(48.dp)
                                         .semantics { contentDescription = title }
@@ -1368,7 +1368,7 @@ fun App() {
                                             .clip(RoundedCornerShape(999.dp)).background(track)) {
                                             Box(Modifier.offset(x = knobX.dp).align(Alignment.CenterStart)
                                                 .size(24.dp).clip(CircleShape)
-                                                .background(if (on) t.onAccent else t.inkSoft))
+                                                .background(if (on) t.onAccentFill else t.inkSoft))
                                         }
                                     }
                                 }
