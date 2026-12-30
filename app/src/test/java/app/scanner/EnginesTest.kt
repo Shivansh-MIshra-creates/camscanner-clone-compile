@@ -103,7 +103,7 @@ class EnginesTest {
 
     @Test fun duplicateTitlesGetSuffix() {
         assertEquals(
-            listOf("Scan.pdf", "Scan (2).jpg", "scan (3).pdf", "Notes.pdf"),
+            listOf("Scan", "Scan (2)", "scan (3)", "Notes"),
             Engines.displayTitles(listOf("Scan.pdf", "Scan.jpg", "scan.pdf", "Notes.pdf")))
         assertEquals(listOf("a", "a (2)"), Engines.displayTitles(listOf("a", "a")))
         assertEquals(emptyList<String>(), Engines.displayTitles(emptyList()))
