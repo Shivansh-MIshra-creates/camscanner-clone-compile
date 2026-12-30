@@ -442,6 +442,13 @@ def batch_flow():
     tap("Back",2)
     return ok
 step("batch-import-reorder-remove-retake-export",batch_flow)
+
+def tap_tool(name):
+    tap("Tools",2)
+    for _ in range(5):
+        if tap(name,2): return True
+        swipe_up()
+    return False
 def stubs_flow():
     ensure_app()
     if not tap("Tools",2): return False
@@ -466,7 +473,7 @@ def stubs_flow():
     print("STUB 20d-formula",ok,flush=True); shot("20d-formula")
     tap("Back",2)
     # Erase (bmp from earlier import) then Restore
-    ok=tap("Tools",2) and ok; swipe_up(); swipe_up(); ok=tap("Erase",3) and ok
+    ok=tap_tool("Erase") and ok
     if has("Import page"):
         tap("Import page",3); time.sleep(2); picker_tap(); tap("Next",3); tap("Back",3)
         tap("Tools",2); tap("Erase",3)
@@ -474,12 +481,12 @@ def stubs_flow():
     print("STUB 20e-smart-erase",ok,flush=True); shot("20e-smart-erase")
     ok=tap("Apply erased page",2) and ok
     tap("Back",2)
-    ok=tap("Tools",2) and ok; swipe_up(); swipe_up(); swipe_up(); ok=tap("Restore",3) and ok
+    ok=tap_tool("Restore") and ok
     ok=tap("Restore original",3) and ok and has("Original restored")
     print("STUB 20f-restore",ok,flush=True); shot("20f-restore")
     tap("Back",2)
     # Widgets
-    ok=tap("Tools",2) and ok; swipe_up(); swipe_up(); swipe_up(); ok=tap("Widgets",3) and ok and has("2x2 widget preview")
+    ok=tap_tool("Widgets") and ok and has("2x2 widget preview")
     print("STUB 20g-widgets",ok,flush=True); shot("20g-widgets")
     ok=tap("Add widget",3) and ok
     print("STUB 20h-widget-add",ok,flush=True); shot("20h-widget-add")
