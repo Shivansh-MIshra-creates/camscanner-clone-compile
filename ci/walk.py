@@ -215,7 +215,7 @@ def files_populated():
         sels2=find_all("Select document")
         if len(sels2)>=2: tap_xy(sels2[1],2)
         shot("03e4-files-selected")
-        ok = ok and has("2 selected") and has("Share selected") and has("Delete selected")
+        ok = ok and has("2 selected") and has("Share") and has("Delete")
         tap("Clear",2)
     elif tap("Select document",2):
         shot("03e4-files-selected"); ok=False; tap("Clear",2)

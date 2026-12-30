@@ -1195,12 +1195,12 @@ fun App() {
                                         }
                                         ctx.startActivity(Intent.createChooser(i, "Share documents"))
                                     }.onFailure { status = "Sharing did not work. Try again." }
-                                }) { Text("Share selected", color = t.accent, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, maxLines = 1, softWrap = false) }
+                                }) { Text("Share", color = t.accent, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, maxLines = 1, softWrap = false) }
                                 TextButton(onClick = {
                                     val n = selectedDocs.size
                                     selectedDocs.forEach { File(it).delete() }
                                     selectedDocs = emptySet(); docsTick++; status = "Deleted $n document(s)"
-                                }) { Text("Delete selected", color = t.danger, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, maxLines = 1, softWrap = false) }
+                                }) { Text("Delete", color = t.danger, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, maxLines = 1, softWrap = false) }
                                 TextButton(onClick = { selectedDocs = emptySet() }) {
                                     Text("Clear", color = t.accent, fontWeight = FontWeight.SemiBold)
                                 }
