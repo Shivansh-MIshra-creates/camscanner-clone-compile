@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Scanner</string>
+    <string name="widget_2x1_desc">One-tap scan shortcut</string>
+    <string name="widget_2x2_desc">Scan, Files, Tools and Batch shortcuts</string>
+</resources>

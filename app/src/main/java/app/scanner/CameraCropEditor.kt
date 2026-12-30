@@ -26,6 +26,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -418,8 +419,11 @@ if (screen == "camera") {
                                         mainHandler.post {
                                             bmp = full
                                             status = "Page captured"
-                                            if (camMode == "Batch") batchCount++
-                                            else screen = "crop"
+                                            if (camMode == "Batch") {
+                                                batchCount++
+                                                pages = pages + full
+                                                pageIndex = pages.lastIndex
+                                            } else screen = "crop"
                                         }
                                         "Captured"
                                     }) { status = it }
@@ -434,9 +438,9 @@ if (screen == "camera") {
             CamSide(Icons.Outlined.Folder, "Import Files") { pickPdf() }
         }
         if (batchCount > 0) {
-            TextButton(onClick = { screen = "crop" },
+            TextButton(onClick = { screen = "editor" },
                 Modifier.fillMaxWidth().background(t.stage)) {
-                Text("Done — $batchCount page(s) to crop", color = t.accent,
+                Text("Done — $batchCount page(s) to editor", color = t.accent,
                     fontWeight = FontWeight.Bold)
             }
         }
@@ -546,9 +550,22 @@ if (screen == "crop") {
                 pts = originalPts; detectMsg = "Crop reset"
             }
             CropBtn(Icons.Outlined.CropFree, "Auto Detect") {
-                pts = originalPts
-                detectMsg = "Edges detected — drag corners to adjust"
-                status = "Edges detected"
+                val src = bmp
+                if (src == null) detectMsg = "No page to detect."
+                else bg({
+                    val q = Engines.detectQuad(src)
+                    mainHandler.post {
+                        if (q != null) {
+                            pts = q.pts
+                            detectMsg = "Edges detected (${(q.confidence * 100).toInt()}%) — drag corners to adjust"
+                            status = "Edges detected"
+                        } else {
+                            detectMsg = "No clear page edge — drag corners manually"
+                            status = "No clear page edge"
+                        }
+                    }
+                    "Detect done"
+                }) { }
             }
             Box(Modifier.size(56.dp).clip(CircleShape).background(t.accentFill)
                 .semantics { contentDescription = "Next" }
@@ -578,10 +595,14 @@ if (screen == "editor") {
     // check (export sheet). No pill dump, no always-on sliders.
     var compare by remember { mutableStateOf(false) }
     var sheet by remember { mutableStateOf("none") }
-    val docTitle = remember {
-        "Scanner " + java.text.SimpleDateFormat("dd-MM-yyyy HH.mm", java.util.Locale.US)
-            .format(java.util.Date())
-    }
+    val titlePrefs = remember { ctx.getSharedPreferences("scanner", Context.MODE_PRIVATE) }
+    var docTitle by remember { mutableStateOf(
+        titlePrefs.getString("docTitle", null) ?:
+        ("Scanner " + java.text.SimpleDateFormat("dd-MM-yyyy HH.mm", java.util.Locale.US)
+            .format(java.util.Date()))) }
+    var editingTitle by remember { mutableStateOf(false) }
+    var zoomScale by remember { mutableFloatStateOf(1f) }
+    var zoomOffset by remember { mutableStateOf(Offset.Zero) }
     Box(Modifier.fillMaxSize()) {
     Column(Modifier.fillMaxSize().background(t.stage)) {
         Row(Modifier.fillMaxWidth().background(t.stageBar).statusBarsPadding()
@@ -591,8 +612,24 @@ if (screen == "editor") {
                 Icon(Icons.Outlined.ArrowBack, "Back", tint = t.onStage, modifier = Modifier.size(24.dp))
             }
             Column(Modifier.weight(1f)) {
-                Text(docTitle, color = t.onStage, fontSize = 16.sp,
-                    fontWeight = FontWeight.SemiBold, maxLines = 1)
+                if (editingTitle) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        androidx.compose.foundation.text.BasicTextField(docTitle,
+                            { docTitle = it }, singleLine = true,
+                            textStyle = TextStyle(color = t.onStage, fontSize = 16.sp,
+                                fontWeight = FontWeight.SemiBold),
+                            cursorBrush = androidx.compose.ui.graphics.SolidColor(t.accent),
+                            modifier = Modifier.weight(1f)
+                                .semantics { contentDescription = "Document title" })
+                        TextButton(onClick = {
+                            titlePrefs.edit().putString("docTitle", docTitle).apply()
+                            editingTitle = false; status = "Title saved"
+                        }) { Text("Save title", color = t.accent, fontWeight = FontWeight.Bold, fontSize = 13.sp) }
+                    }
+                } else Text(docTitle, color = t.onStage, fontSize = 16.sp,
+                    fontWeight = FontWeight.SemiBold, maxLines = 1,
+                    modifier = Modifier.clickable { editingTitle = true }
+                        .semantics { contentDescription = "Edit title" })
                 Canvas(Modifier.fillMaxWidth(0.92f).height(2.dp)) {
                     var x = 0f
                     while (x < size.width) {
@@ -634,6 +671,14 @@ if (screen == "editor") {
         } else {
             Box(Modifier.weight(1f).fillMaxWidth().background(t.stage)
                 .pointerInput(drawing) {
+                    if (!drawing) detectTransformGestures { centroid, pan, zoom, _ ->
+                        val newScale = (zoomScale * zoom).coerceIn(1f, 5f)
+                        zoomOffset = if (newScale <= 1f) Offset.Zero
+                            else zoomOffset + pan
+                        zoomScale = newScale
+                    }
+                }
+                .pointerInput(drawing) {
                     if (drawing) detectDragGestures(
                         onDragStart = { o -> strokes = strokes + listOf(listOf(o.x / size.width to o.y / size.height)) },
                         onDrag = { change, _ ->
@@ -645,7 +690,10 @@ if (screen == "editor") {
                     animationSpec = tween(if (reducedMotion) 0 else 220, easing = FastOutSlowInEasing),
                     label = "filterCrossfade") {
                     Image((if (compare) b else edited()!!).asImageBitmap(), null,
-                        Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
+                        Modifier.fillMaxSize().graphicsLayer {
+                            scaleX = zoomScale; scaleY = zoomScale
+                            translationX = zoomOffset.x; translationY = zoomOffset.y
+                        }, contentScale = ContentScale.Fit)
                 }
                 if (drawing) {
                     Row(Modifier.align(Alignment.BottomCenter).padding(12.dp),
@@ -672,6 +720,14 @@ if (screen == "editor") {
                             .background(t.stage.copy(alpha = 0.55f))
                             .padding(horizontal = 12.dp, vertical = 6.dp))
                 }
+            }
+            Row(Modifier.fillMaxWidth().background(t.stageBar)
+                .padding(horizontal = 10.dp), Arrangement.End, Alignment.CenterVertically) {
+                Text("Zoom ${(zoomScale * 100).toInt()}%", color = t.onStage, fontSize = 12.sp)
+                TextButton(onClick = { zoomScale = (zoomScale * 1.5f).coerceAtMost(5f) }) {
+                    Text("Zoom in", color = t.accent, fontSize = 13.sp, fontWeight = FontWeight.Bold) }
+                TextButton(onClick = { zoomScale = 1f; zoomOffset = Offset.Zero }) {
+                    Text("Reset zoom", color = t.accent, fontSize = 13.sp, fontWeight = FontWeight.Bold) }
             }
             // Multi-page strip: add / reorder / remove before export
             Row(Modifier.fillMaxWidth().background(t.stageBar)
@@ -865,15 +921,15 @@ if (screen == "editor") {
                                 pages.mapIndexed { i, pg ->
                                     if (i == pageIndex) edited()!! else Core.filter(pg, filter, bright, 0f) }
                             else listOf(edited()!!)
-                            bg({ val f = Core.imagesToPdf(ctx, allPages)
+                            bg({ val f = Core.imagesToPdf(ctx, allPages, Core.safeName(docTitle) + ".pdf")
                                 mainHandler.post { lastFile = f; lastPdf = f; docsTick++ }
-                                "PDF saved (${allPages.size} page(s))" }) { status = it }
+                                "PDF saved (${allPages.size} page(s), ${f.length() / 1024} KB)" }) { status = it }
                             sheet = "none"
                         }
                         SheetRow(Icons.Outlined.Image, "Save JPG") {
                             bg({ val f = Core.saveJpg(ctx, edited()!!)
                                 mainHandler.post { lastFile = f; docsTick++ }
-                                "Saved" }) { status = it }
+                                "JPG saved (${f.length() / 1024} KB)" }) { status = it }
                             sheet = "none"
                         }
                         SheetRow(Icons.Outlined.TableChart, "Excel") {
@@ -882,20 +938,20 @@ if (screen == "editor") {
                             if (rows.isEmpty()) status = "Extract Text first, then Excel."
                             else bg({ val f = Core.writeXlsx(ctx, rows)
                                 mainHandler.post { lastFile = f; docsTick++ }
-                                "Excel saved" }) { status = it }
+                                "Excel saved (${f.length() / 1024} KB)" }) { status = it }
                             sheet = "none"
                         }
                         SheetRow(Icons.Outlined.Slideshow, "PPT") {
                             bg({ val f = Core.writePptx(ctx, "Scan",
                                 ocrText.lines().filter { it.isNotBlank() }, edited())
                                 mainHandler.post { lastFile = f; docsTick++ }
-                                "Slides saved" }) { status = it }
+                                "Slides saved (${f.length() / 1024} KB)" }) { status = it }
                             sheet = "none"
                         }
                         SheetRow(Icons.Outlined.ViewDay, "Long Image") {
-                            bg({ val f = Core.longImage(ctx, listOf(edited()!!))
+                            bg({ val f = Core.longImage(ctx, if (pages.size > 1) pages else listOf(edited()!!))
                                 mainHandler.post { lastFile = f; docsTick++ }
-                                "Long image saved" }) { status = it }
+                                "Long image saved (${f.length() / 1024} KB)" }) { status = it }
                             sheet = "none"
                         }
                         Text("Tools", color = t.inkSoft, fontSize = 12.sp,

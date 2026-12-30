@@ -314,12 +314,16 @@ fun App() {
     var onboarded by remember { mutableStateOf(
         if (intent?.hasExtra("onboarded") == true) intent.getBooleanExtra("onboarded", false)
         else prefs.getBoolean("onboarded", false)) }
-    val screenState = remember { mutableStateOf("home") }
+    val screenState = remember { mutableStateOf(
+        when (intent?.getStringExtra("open")) { "camera" -> "camera"; "batch" -> "batch"; else -> "home" }) }
     var screen by screenState
     val toolState = remember { mutableStateOf("Scan") }
     var tool by toolState
     val bmpState = remember { mutableStateOf<Bitmap?>(null) }
     var bmp by bmpState
+    var originalBmp by remember { mutableStateOf<Bitmap?>(null) }
+    var batchPages by remember { mutableStateOf<List<Bitmap>>(emptyList()) }
+    var batchSel by remember { mutableIntStateOf(0) }
     val pagesState = remember { mutableStateOf<List<Bitmap>>(emptyList()) }
     val addingPageState = remember { mutableStateOf(false) }
     val pageIndexState = remember { mutableIntStateOf(0) }
@@ -357,7 +361,21 @@ fun App() {
     }
 
     val pickImage = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
-        if (uri != null) bg({ val b = Core.load(ctx, uri); mainHandler.post { bmp = b; screen = "crop" }; "Page ready" }) { status = it }
+        if (uri != null) bg({ val b = Core.load(ctx, uri); mainHandler.post { bmp = b; originalBmp = b; screen = "crop" }; "Page ready" }) { status = it }
+    }
+    var batchReplace by remember { mutableStateOf(false) }
+    val pickBatch = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
+        if (uri != null) bg({ val b = Core.load(ctx, uri)
+            mainHandler.post {
+                if (batchReplace && batchPages.isNotEmpty()) {
+                    batchPages = batchPages.mapIndexed { i, pg -> if (i == batchSel) b else pg }
+                    status = "Page ${batchSel + 1} retaken"
+                } else {
+                    batchPages = batchPages + b; batchSel = batchPages.lastIndex
+                    status = "Batch: ${batchPages.size} page(s)"
+                }
+                batchReplace = false
+            }; "Batch page added" }) { status = it }
     }
     val pickPdf = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
         if (uri != null) bg({
@@ -518,6 +536,282 @@ fun App() {
                 strokesState, camGranted, camAsked, camDenyCount, pagesState, addingPageState, pageIndexState, { askPerms(it) },
                 { pickImage.launch("image/*") }, { pickPdf.launch("application/pdf") },
                 { edited() })
+        }
+        // ---- Fix round 5: real tool screens + batch assembly ----
+        if (onboarded && (screen == "tool" || screen == "batch")) {
+            Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()
+                .verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
+                Spacer(Modifier.height(8.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(48.dp).semantics { contentDescription = "Back" }
+                        .clickable { screen = "home" }, Alignment.Center) {
+                        Icon(Icons.Outlined.ArrowBack, "Back", tint = t.ink, modifier = Modifier.size(24.dp))
+                    }
+                    Text(if (screen == "batch") "Batch Scan" else tool, color = t.ink,
+                        fontSize = 26.sp, fontWeight = FontWeight.Bold, fontFamily = headlineFont)
+                }
+                Spacer(Modifier.height(12.dp))
+                @Composable fun ToolField(label: String, value: String, set: (String) -> Unit) {
+                    OutlinedTextField(value, set, label = { Text(label) },
+                        modifier = Modifier.fillMaxWidth().semantics { contentDescription = label },
+                        singleLine = false,
+                        colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
+                            focusedTextColor = t.ink, unfocusedTextColor = t.ink,
+                            focusedLabelColor = t.accent, unfocusedLabelColor = t.inkSoft,
+                            focusedBorderColor = t.accent, unfocusedBorderColor = t.hairline,
+                            focusedContainerColor = t.panel, unfocusedContainerColor = t.panel,
+                            cursorColor = t.accent))
+                    Spacer(Modifier.height(12.dp))
+                }
+                @Composable fun ToolBtn(label: String, act: () -> Unit) {
+                    Button(onClick = act, Modifier.fillMaxWidth().height(52.dp),
+                        shape = RoundedCornerShape(16.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = t.accentFill, contentColor = t.onAccentFill)) {
+                        Text(label, fontWeight = FontWeight.SemiBold)
+                    }
+                    Spacer(Modifier.height(10.dp))
+                }
+                @Composable fun OutText(text: String) {
+                    if (text.isNotBlank()) {
+                        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
+                            .background(t.surface).border(1.dp, t.hairline, RoundedCornerShape(16.dp))
+                            .padding(14.dp)) {
+                            Text(text, color = t.ink, fontSize = 16.sp)
+                        }
+                        Spacer(Modifier.height(10.dp))
+                    }
+                }
+                if (screen == "batch") {
+                    Text("Add pages in order, retake or remove any page, then export one PDF.",
+                        color = t.inkSoft, fontSize = 15.sp)
+                    Spacer(Modifier.height(12.dp))
+                    Text("Batch: ${batchPages.size} page(s)", color = t.ink,
+                        fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                    Spacer(Modifier.height(10.dp))
+                    if (batchPages.isNotEmpty()) {
+                        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            batchPages.forEachIndexed { i, pg ->
+                                Column(horizontalAlignment = Alignment.CenterHorizontally,
+                                    modifier = Modifier.clickable { batchSel = i }
+                                        .semantics { contentDescription = "Batch page ${i + 1}" }) {
+                                    Image(remember(pg) { Core.scaleDown(pg, 200) }.asImageBitmap(),
+                                        "Batch page ${i + 1}",
+                                        Modifier.width(76.dp).height(100.dp)
+                                            .clip(RoundedCornerShape(8.dp))
+                                            .border(if (i == batchSel) 3.dp else 1.dp,
+                                                if (i == batchSel) t.accent else t.hairline,
+                                                RoundedCornerShape(8.dp)),
+                                        contentScale = ContentScale.Crop)
+                                    Text("Page ${i + 1}", color = if (i == batchSel) t.accent else t.inkSoft,
+                                        fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                }
+                            }
+                        }
+                        Spacer(Modifier.height(12.dp))
+                        Row(horizontalArrangement = Arrangement.SpaceEvenly,
+                            modifier = Modifier.fillMaxWidth()) {
+                            TextButton(onClick = {
+                                if (batchSel > 0) {
+                                    val l = batchPages.toMutableList()
+                                    val tmp = l[batchSel - 1]; l[batchSel - 1] = l[batchSel]; l[batchSel] = tmp
+                                    batchPages = l; batchSel -= 1; status = "Page moved"
+                                }
+                            }) { Text("Move left", color = t.accent, fontWeight = FontWeight.Bold) }
+                            TextButton(onClick = {
+                                if (batchSel < batchPages.lastIndex) {
+                                    val l = batchPages.toMutableList()
+                                    val tmp = l[batchSel + 1]; l[batchSel + 1] = l[batchSel]; l[batchSel] = tmp
+                                    batchPages = l; batchSel += 1; status = "Page moved"
+                                }
+                            }) { Text("Move right", color = t.accent, fontWeight = FontWeight.Bold) }
+                            TextButton(onClick = {
+                                batchPages = batchPages.filterIndexed { i, _ -> i != batchSel }
+                                batchSel = batchSel.coerceAtMost(maxOf(0, batchPages.lastIndex))
+                                status = "Page removed. Batch: ${batchPages.size} page(s)"
+                            }) { Text("Remove page", color = t.danger, fontWeight = FontWeight.Bold) }
+                        }
+                        Spacer(Modifier.height(6.dp))
+                    }
+                    ToolBtn("Import page") { batchReplace = false; pickBatch.launch("image/*") }
+                    if (batchPages.isNotEmpty()) {
+                        ToolBtn("Retake page ${batchSel + 1}") {
+                            batchReplace = true; pickBatch.launch("image/*")
+                        }
+                        ToolBtn("Export batch PDF") {
+                            val pagesCopy = batchPages
+                            bg({ val f = Core.imagesToPdf(ctx, pagesCopy, "Batch-${Core.stamp()}.pdf")
+                                mainHandler.post { lastFile = f; lastPdf = f; docsTick++ }
+                                "Batch PDF saved (${pagesCopy.size} page(s))" }) { status = it }
+                        }
+                    }
+                    OutText(status)
+                } else when (tool) {
+                    "Lock PDF" -> {
+                        var password by remember { mutableStateOf("") }
+                        var out by remember { mutableStateOf("") }
+                        val src = lastPdf ?: Core.dir(ctx).listFiles()
+                            ?.filter { it.extension.equals("pdf", true) && !it.name.contains("-locked") }
+                            ?.maxByOrNull { it.lastModified() }
+                        Text(if (src == null) "Save or import a PDF first, then lock it here."
+                            else "Lock ${src.name} with a password. Reopening asks for it.",
+                            color = t.inkSoft, fontSize = 15.sp)
+                        Spacer(Modifier.height(12.dp))
+                        ToolField("PDF password", password) { password = it }
+                        ToolBtn("Lock this PDF") {
+                            if (src == null) out = "No PDF yet."
+                            else bg({ val f = Engines.lockPdf(ctx, src, password)
+                                val enc = Engines.pdfIsEncrypted(ctx, f)
+                                mainHandler.post { lastFile = f; docsTick++ }
+                                "Locked PDF saved: ${f.name} (encrypted=$enc)" }) { out = it; status = it }
+                        }
+                        ToolBtn("Verify unlock") {
+                            val locked = Core.dir(ctx).listFiles()
+                                ?.filter { it.name.contains("-locked") }
+                                ?.maxByOrNull { it.lastModified() }
+                            if (locked == null) out = "Lock a PDF first."
+                            else bg({ val n = Engines.verifyLockedPdf(ctx, locked, password)
+                                "Unlock verified: ${locked.name} opens with password ($n page(s))" }) {
+                                out = if (it.startsWith("Unlock")) it
+                                    else "Unlock failed: wrong password."; status = out }
+                        }
+                        OutText(out)
+                    }
+                    "Translate" -> {
+                        var input by remember { mutableStateOf(
+                            ocrText.ifBlank { "Hello world document page one" }) }
+                        var out by remember { mutableStateOf("") }
+                        Text("English to Hindi, offline dictionary on this phone. " +
+                            "Extract Text first to translate a scanned page.",
+                            color = t.inkSoft, fontSize = 15.sp)
+                        Spacer(Modifier.height(12.dp))
+                        ToolField("Text to translate", input) { input = it }
+                        ToolBtn("Translate now") {
+                            val r = Engines.translateEnHi(input)
+                            out = "Hindi: ${r.text}\n(${r.translated}/${r.total} words translated offline)"
+                            status = "Translated ${r.translated}/${r.total} words"
+                        }
+                        OutText(out)
+                    }
+                    "Formula" -> {
+                        var input by remember { mutableStateOf(
+                            Engines.extractFormula(ocrText) ?: "12 + 8 * 3") }
+                        var out by remember { mutableStateOf("") }
+                        Text("Type a formula, or Extract Text on a formula page first. " +
+                            "Supports + - * / ^ % ( ) sqrt pi.",
+                            color = t.inkSoft, fontSize = 15.sp)
+                        Spacer(Modifier.height(12.dp))
+                        ToolField("Formula", input) { input = it }
+                        ToolBtn("Calculate") {
+                            out = runCatching {
+                                val v = Engines.evalFormula(input)
+                                "$input = ${Engines.formatNumber(v)}"
+                            }.getOrElse { "Could not read that formula. Try 12 + 8 * 3." }
+                            status = out
+                        }
+                        OutText(out)
+                    }
+                    "Erase", "Restore" -> {
+                        var erased by remember { mutableStateOf<Bitmap?>(null) }
+                        var out by remember { mutableStateOf("") }
+                        val cur = bmp
+                        if (cur == null) {
+                            Text("Import a page first, then erase marks from it.",
+                                color = t.inkSoft, fontSize = 15.sp)
+                            Spacer(Modifier.height(12.dp))
+                            ToolBtn("Import page") { pickImage.launch("image/*") }
+                        } else {
+                            Text(if (tool == "Erase")
+                                "Smart Erase removes the marked centre band and rebuilds the paper from its edges."
+                                else "Restore brings back the original page before edits.",
+                                color = t.inkSoft, fontSize = 15.sp)
+                            Spacer(Modifier.height(12.dp))
+                            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                Column(Modifier.weight(1f)) {
+                                    Text("Before", color = t.ink, fontWeight = FontWeight.Bold)
+                                    Image(cur.asImageBitmap(), "Before",
+                                        Modifier.fillMaxWidth().height(220.dp)
+                                            .clip(RoundedCornerShape(10.dp)),
+                                        contentScale = ContentScale.Fit)
+                                }
+                                Column(Modifier.weight(1f)) {
+                                    Text("After", color = t.ink, fontWeight = FontWeight.Bold)
+                                    val after = erased ?: originalBmp
+                                    if (after != null) Image(after.asImageBitmap(), "After",
+                                        Modifier.fillMaxWidth().height(220.dp)
+                                            .clip(RoundedCornerShape(10.dp)),
+                                        contentScale = ContentScale.Fit)
+                                    else Text("Not erased yet.", color = t.inkSoft)
+                                }
+                            }
+                            Spacer(Modifier.height(12.dp))
+                            if (tool == "Erase") {
+                                ToolBtn("Smart Erase marks") {
+                                    bg({ val e = Engines.smartErase(cur, 0.06f, 0.30f, 0.88f, 0.22f)
+                                        mainHandler.post { erased = e }
+                                        "Marks erased" }) { out = it; status = it }
+                                }
+                                if (erased != null) ToolBtn("Apply erased page") {
+                                    bmp = erased; out = "Erased page applied"; status = out
+                                }
+                            } else {
+                                ToolBtn("Restore original") {
+                                    val orig = originalBmp
+                                    if (orig != null) {
+                                        bmp = orig; erased = null
+                                        out = "Original restored"; status = out
+                                    } else out = "No original saved for this page."
+                                }
+                            }
+                            OutText(out)
+                        }
+                    }
+                    "Widgets" -> {
+                        var out by remember { mutableStateOf("") }
+                        Text("Home-screen widgets: 2x1 one-tap Scan, 2x2 Scan / Files / Tools / Batch. " +
+                            "Long-press your home screen, tap Widgets, choose Scanner.",
+                            color = t.inkSoft, fontSize = 15.sp)
+                        Spacer(Modifier.height(14.dp))
+                        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp))
+                            .background(t.panel).border(2.dp, t.accent, RoundedCornerShape(20.dp))
+                            .padding(16.dp)) {
+                            Text("📷  Scan document", color = t.ink, fontSize = 17.sp,
+                                fontWeight = FontWeight.Bold)
+                            Text("2x1 widget preview", color = t.inkSoft, fontSize = 12.sp)
+                        }
+                        Spacer(Modifier.height(12.dp))
+                        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp))
+                            .background(t.panel).border(2.dp, t.accent, RoundedCornerShape(20.dp))
+                            .padding(16.dp)) {
+                            Text("Scanner", color = t.ink, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                            Spacer(Modifier.height(8.dp))
+                            Row(Modifier.fillMaxWidth(), Arrangement.SpaceAround) {
+                                Text("📷 Scan", color = t.ink); Text("📁 Files", color = t.ink)
+                            }
+                            Spacer(Modifier.height(8.dp))
+                            Row(Modifier.fillMaxWidth(), Arrangement.SpaceAround) {
+                                Text("🧰 Tools", color = t.ink); Text("📚 Batch", color = t.ink)
+                            }
+                            Text("2x2 widget preview", color = t.inkSoft, fontSize = 12.sp)
+                        }
+                        Spacer(Modifier.height(14.dp))
+                        ToolBtn("Add widget") {
+                            val mgr = android.appwidget.AppWidgetManager.getInstance(ctx)
+                            val ok = if (mgr.isRequestPinAppWidgetSupported) {
+                                mgr.requestPinAppWidget(
+                                    android.content.ComponentName(ctx, ScannerWidget2x2::class.java),
+                                    null, null)
+                            } else false
+                            out = if (ok) "Widget pin requested — confirm on your home screen."
+                                else "Long-press home screen > Widgets > Scanner to add it."
+                            status = out
+                        }
+                        OutText(out)
+                    }
+                    else -> OutText(status)
+                }
+                Spacer(Modifier.height(40.dp))
+            }
         }
         Column(Modifier.fillMaxSize().statusBarsPadding().padding(horizontal = 16.dp)
             .graphicsLayer { translationY = (1f - screenEnter.value) * 28f }) {
@@ -816,11 +1110,12 @@ fun App() {
 
             // Clean home like original hierarchy: title + small appearance box,
             // search, 4-col quick actions, Recents, bottom nav + scan FAB.
-            var tab by remember { mutableStateOf("Home") }
+            var tab by remember { mutableStateOf(
+                when (intent?.getStringExtra("open")) { "files" -> "Files"; "tools" -> "Tools"; else -> "Home" }) }
             var selectedDoc by remember { mutableStateOf<File?>(null) }
             var selectedDocs by remember { mutableStateOf<Set<String>>(emptySet()) }
             var query by remember { mutableStateOf("") }
-            val allTools = listOf("Scan", "ID Cards", "Extract Text", "ID Photo", "Import PDF", "Merge PDF",
+            val allTools = listOf("Scan", "Batch Scan", "ID Cards", "Extract Text", "ID Photo", "Import PDF", "Merge PDF",
                 "Split PDF", "Excel", "PPT", "Long Image", "QR Code", "Sign", "Watermark", "Print / Share",
                 "Book", "Slides", "Whiteboard", "Formula", "Translate", "Erase", "Restore", "Lock PDF", "Stamp", "Widgets")
             fun openTool(name: String) {
@@ -840,11 +1135,8 @@ fun App() {
                             "Merged PDF saved"
                         }) { status = it }
                     }
-                    "Lock PDF" -> status = "PDF password lock is not in this build yet."
-                    "Translate" -> { screen = "editor"; status = "Extract Text reads the page; translation engine is not in this build yet." }
-                    "Formula" -> { screen = "editor"; status = "Capture the formula page; recognition is not in this build yet." }
-                    "Erase", "Restore" -> { screen = "editor"; status = "Use filters/brightness to clean the page; smart erase/restore is not in this build yet." }
-                    "Widgets" -> status = "Home-screen widgets are not in this build yet."
+                    "Lock PDF", "Translate", "Formula", "Erase", "Restore", "Widgets" -> screen = "tool"
+                    "Batch Scan" -> screen = "batch"
                     "Print / Share" -> {
                         val f = lastFile
                         if (f == null) status = "Save a document first, then Print / Share."
@@ -895,7 +1187,7 @@ fun App() {
                 }
             }
             fun toolIcon(name: String): ImageVector = when (name) {
-                "Smart Scan", "Scan" -> Icons.Outlined.DocumentScanner
+                "Smart Scan", "Scan", "Batch Scan" -> Icons.Outlined.DocumentScanner
                 "PDF Tools" -> Icons.Outlined.PictureAsPdf
                 "Import PDF" -> Icons.Outlined.FileDownload
                 "Merge PDF" -> Icons.Outlined.CallMerge
@@ -1196,11 +1488,28 @@ fun App() {
                                         ctx.startActivity(Intent.createChooser(i, "Share documents"))
                                     }.onFailure { status = "Sharing did not work. Try again." }
                                 }) { Text("Share", color = t.accent, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, maxLines = 1, softWrap = false) }
-                                TextButton(onClick = {
-                                    val n = selectedDocs.size
-                                    selectedDocs.forEach { File(it).delete() }
-                                    selectedDocs = emptySet(); docsTick++; status = "Deleted $n document(s)"
-                                }) { Text("Delete", color = t.danger, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, maxLines = 1, softWrap = false) }
+                                var confirmBulkDelete by remember { mutableStateOf(false) }
+                                TextButton(onClick = { confirmBulkDelete = true }) {
+                                    Text("Delete", color = t.danger, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, maxLines = 1, softWrap = false) }
+                                if (confirmBulkDelete) {
+                                    androidx.compose.material3.AlertDialog(
+                                        onDismissRequest = { confirmBulkDelete = false },
+                                        title = { Text("Delete ${selectedDocs.size} documents?") },
+                                        text = { Text("Only the selected documents are deleted. This cannot be undone.") },
+                                        confirmButton = {
+                                            TextButton(onClick = {
+                                                val n = selectedDocs.size
+                                                selectedDocs.forEach { File(it).delete() }
+                                                selectedDocs = emptySet(); docsTick++
+                                                confirmBulkDelete = false
+                                                status = "Deleted $n document(s)"
+                                            }) { Text("Delete", color = t.danger, fontWeight = FontWeight.Bold) }
+                                        },
+                                        dismissButton = {
+                                            TextButton(onClick = { confirmBulkDelete = false }) {
+                                                Text("Cancel", color = t.accent) }
+                                        })
+                                }
                                 TextButton(onClick = { selectedDocs = emptySet() }) {
                                     Text("Clear", color = t.accent, fontWeight = FontWeight.SemiBold)
                                 }
@@ -1293,7 +1602,7 @@ fun App() {
                             Text("Tools", color = t.ink, fontSize = 26.sp, fontWeight = FontWeight.Bold, fontFamily = headlineFont)
                             Spacer(Modifier.height(8.dp))
                             val sections = listOf(
-                                "Scan" to listOf("Scan", "ID Cards", "ID Photo", "QR Code"),
+                                "Scan" to listOf("Scan", "Batch Scan", "ID Cards", "ID Photo", "QR Code"),
                                 "Extract" to listOf("Extract Text", "Formula", "Translate"),
                                 "PDF" to listOf("Import PDF", "Merge PDF", "Split PDF", "Lock PDF"),
                                 "Convert" to listOf("Excel", "PPT", "Long Image"),
@@ -1600,7 +1909,7 @@ fun App() {
                 Spacer(Modifier.height(12.dp))
             }
             // Camera FAB bottom-right above nav (CamScanner 1:1), no outline
-            if (tab == "Files") {
+            if (tab == "Files" || tab == "Home") {
                 Box(Modifier.fillMaxWidth().padding(end = 16.dp, bottom = 12.dp),
                     Alignment.CenterEnd) {
                     val fabInteraction = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
