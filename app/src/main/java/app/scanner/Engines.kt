@@ -125,8 +125,11 @@ object Engines {
     // ---------- Formula evaluation ----------
     /** Recursive-descent: + - * / ^ % ( ) sqrt() pi, unary minus. */
     fun evalFormula(exprRaw: String): Double {
-        val s = exprRaw.replace("×", "*").replace("÷", "/").replace(",", "")
-            .replace("=", " ").trim()
+        var s = exprRaw.replace("×", "*").replace("÷", "/").replace(",", "")
+            .replace("½", "(1/2)").replace("¼", "(1/4)").replace("¾", "(3/4)")
+            .replace("⅓", "(1/3)").replace("⅔", "(2/3)").trim()
+        if (s.endsWith("=")) s = s.dropLast(1).trim()
+        require(s.isNotEmpty() && "=" !in s) { "Empty formula" }
         val tokens = ArrayList<String>()
         var i = 0
         while (i < s.length) {
@@ -142,18 +145,30 @@ object Engines {
                     tokens.add(s.substring(i, j).lowercase()); i = j
                 }
                 c in "+-*/^%()" -> { tokens.add(c.toString()); i++ }
-                else -> i++
+                else -> throw IllegalArgumentException("Bad character: $c")
             }
         }
-        val parser = FormulaParser(tokens)
+        // Scientific notation: 1.5e3 / 2E-2 as one number token.
+        val merged = ArrayList<String>(); var ti = 0
+        while (ti < tokens.size) {
+            if (ti + 1 < tokens.size && tokens[ti].toDoubleOrNull() != null &&
+                tokens[ti + 1] == "e") {
+                var j = ti + 2; var sign = ""
+                if (j < tokens.size && (tokens[j] == "-" || tokens[j] == "+")) { sign = tokens[j]; j++ }
+                require(j < tokens.size && tokens[j].toDoubleOrNull() != null) { "Bad exponent" }
+                merged.add(tokens[ti] + "e" + sign + tokens[j]); ti = j + 1
+            } else { merged.add(tokens[ti]); ti++ }
+        }
+        val parser = FormulaParser(merged)
         val result = parser.parseExpr()
+        require(parser.atEnd()) { "Trailing characters" }
         if (result.isNaN() || result.isInfinite()) throw IllegalArgumentException("No result")
         return result
     }
 
     /** Pull a math expression out of OCR text, if present. */
     fun extractFormula(ocr: String): String? {
-        val m = Regex("""[0-9][0-9\s\.\+\-\*/\^%\(\)x×÷]{2,}""").findAll(ocr)
+        val m = Regex("""\(?[0-9][0-9\s\.\+\-\*/\^%\(\)x×÷½¼¾⅓⅔]{2,}\)?""").findAll(ocr)
             .map { it.value.trim() }
             .firstOrNull { it.any { c -> c in "+-*/^%×÷" } }
         return m?.replace("x", "*")
@@ -168,6 +183,7 @@ object Engines {
         private var pos = 0
         private fun peek() = tokens.getOrNull(pos)
         private fun next() = tokens.getOrNull(pos++)
+        fun atEnd() = pos >= tokens.size
         fun parseExpr(): Double {
             var v = parseTerm()
             while (peek() == "+" || peek() == "-") {
@@ -180,6 +196,7 @@ object Engines {
             var v = parseFactor()
             while (peek() == "*" || peek() == "/" || peek() == "%") {
                 val op = next(); val r = parseFactor()
+                require(op == "*" || r != 0.0) { "Division by zero" }
                 v = when (op) { "*" -> v * r; "/" -> v / r; else -> v % r }
             }
             return v
@@ -197,8 +214,10 @@ object Engines {
         private fun parseAtom(): Double {
             val tk = next() ?: throw IllegalArgumentException("Empty formula")
             return when {
-                tk == "(" -> { val v = parseExpr(); if (peek() == ")") next(); v }
-                tk == "sqrt" -> { if (peek() == "(") next(); val v = parseExpr(); if (peek() == ")") next(); sqrt(v) }
+                tk == "(" -> { val v = parseExpr(); require(next() == ")") { "Missing )" }; v }
+                tk == "sqrt" -> { require(next() == "(") { "sqrt needs (" }
+                    val v = parseExpr(); require(next() == ")") { "Missing )" }
+                    require(v >= 0) { "sqrt of negative" }; sqrt(v) }
                 tk == "pi" -> Math.PI
                 tk.toDoubleOrNull() != null -> tk.toDouble()
                 else -> throw IllegalArgumentException("Unknown: $tk")

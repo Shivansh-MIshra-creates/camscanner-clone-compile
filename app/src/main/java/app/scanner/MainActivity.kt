@@ -898,7 +898,7 @@ fun App() {
             @Composable fun AppearanceBox() {
                 // One small appearance button; tap opens the small theme box.
                 Box {
-                    Box(Modifier.size(32.dp).clip(CircleShape).background(t.chipFill)
+                    Box(Modifier.size(44.dp).clip(CircleShape).background(t.chipFill)
                         .border(1.dp, t.chipLine, CircleShape)
                         .semantics { contentDescription = "Appearance" }
                         .clickable { showAppearance = !showAppearance }, Alignment.Center) {
@@ -1187,7 +1187,7 @@ fun App() {
                                 "PDFs" to all.count { it.extension.equals("pdf", true) },
                                 "Images" to all.count { it.extension.lowercase() in listOf("jpg", "jpeg", "png") })
                                 .forEach { (label, count) ->
-                                    Column(Modifier.weight(1f).height(88.dp).clip(RoundedCornerShape(16.dp))
+                                    Column(Modifier.weight(1f).height(76.dp).clip(RoundedCornerShape(16.dp))
                                         .background(t.surface)
                                         .border(1.dp, t.hairline.copy(alpha = 0.6f), RoundedCornerShape(16.dp))
                                         .padding(10.dp)) {
@@ -1208,7 +1208,7 @@ fun App() {
                             Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp))
                                 .background(t.surface)
                                 .border(1.dp, t.hairline.copy(alpha = 0.6f), RoundedCornerShape(20.dp))
-                                .padding(14.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                                .padding(horizontal = 14.dp, vertical = 22.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                                 Box(Modifier.size(44.dp).clip(CircleShape).background(t.chipFill).border(1.dp, t.chipLine, CircleShape), Alignment.Center) {
                                     Icon(Icons.Outlined.Description, null, tint = t.accent, modifier = Modifier.size(26.dp))
                                 }
@@ -1321,10 +1321,10 @@ fun App() {
                                 Quick("ID Photo", 6) { openTool("ID Photo") }
                                 Quick("All Tools", 7) { tab = "Tools" }
                             }
-                            Spacer(Modifier.height(16.dp))
+                            Spacer(Modifier.height(20.dp))
                             Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp))
                                 .background(t.surface).border(1.dp, t.hairline.copy(alpha = 0.6f), RoundedCornerShape(20.dp))
-                                .padding(10.dp)) {
+                                .padding(horizontal = 12.dp, vertical = 16.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text("Recents", color = t.ink, fontSize = EditorTypography.title, fontWeight = FontWeight.Bold, fontFamily = headlineFont,
                                     modifier = Modifier.weight(1f))
@@ -1348,7 +1348,7 @@ fun App() {
                                 Box(Modifier.fillMaxWidth(), Alignment.Center) {
                                     Box(Modifier.size(32.dp).clip(CircleShape).background(t.chipFill)
                                         .border(1.dp, t.chipLine, CircleShape), Alignment.Center) {
-                                        Icon(Icons.Outlined.Description, null, tint = t.inkSoft, modifier = Modifier.size(20.dp))
+                                        Icon(Icons.Outlined.Description, null, tint = t.inkSoft, modifier = Modifier.size(26.dp))
                                     }
                                 }
                                 Spacer(Modifier.height(4.dp))

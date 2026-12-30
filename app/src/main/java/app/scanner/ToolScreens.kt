@@ -269,7 +269,8 @@ fun ToolBatchScreens(
                 var input by remember { mutableStateOf(
                     ocrText.ifBlank { "Hello world document page one" }) }
                 var out by remember { mutableStateOf("") }
-                Text("English to Hindi, offline dictionary on this phone. " +
+                Text("English to Hindi, offline word-by-word dictionary on this phone. " +
+                    "Not sentence translation. " +
                     "Extract Text first to translate a scanned page.",
                     color = t.inkSoft, fontSize = EditorTypography.bodySmall)
                 Spacer(Modifier.height(12.dp))
@@ -307,6 +308,7 @@ fun ToolBatchScreens(
                 var sel by remember { mutableStateOf<FloatArray?>(null) }
                 var brush by remember { mutableFloatStateOf(0.02f) }
                 var undoStack by remember { mutableStateOf<List<Bitmap?>>(emptyList()) }
+                var redoStack by remember { mutableStateOf<List<Bitmap?>>(emptyList()) }
                 val cur = bmp
                 if (cur == null) {
                     Text("Import a page first, then erase marks from it.",
@@ -397,15 +399,22 @@ fun ToolBatchScreens(
                             val rect = sel?.let {
                                 Engines.normalizeEraseRect(it[0], it[1], it[2], it[3], brush)
                             } ?: Engines.EraseRect(0.06f, 0.30f, 0.88f, 0.22f)
-                            undoStack = undoStack + erased
+                            undoStack = undoStack + erased; redoStack = emptyList()
                             bg({ val e = Engines.smartErase(src, rect.fx, rect.fy, rect.fw, rect.fh)
                                 mainHandler.post { erased = e }
                                 "Marks erased" }) { out = it; status = it }
                         }
                         if (undoStack.isNotEmpty()) ToolBtn("Undo erase", false) {
+                            redoStack = redoStack + erased
                             erased = undoStack.last()
                             undoStack = undoStack.dropLast(1)
                             out = "Erase undone"; status = out
+                        }
+                        if (redoStack.isNotEmpty()) ToolBtn("Redo erase", false) {
+                            undoStack = undoStack + erased
+                            erased = redoStack.last()
+                            redoStack = redoStack.dropLast(1)
+                            out = "Erase redone"; status = out
                         }
                         if (erased != null) ToolBtn("Apply erased page") {
                             bmp = erased; undoStack = emptyList(); sel = null

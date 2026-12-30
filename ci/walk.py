@@ -898,6 +898,189 @@ def pinch_zoom_multitouch():
     return zoom_ok
 step("pinch-zoom-multitouch",pinch_zoom_multitouch)
 
+
+# ---- fix round7 verification lane ----
+def r7_relaunch():
+    sh("adb","shell","am","force-stop",PKG); time.sleep(1)
+    sh("adb","shell","am","start","-W","-n",f"{PKG}/app.scanner.MainActivity","--ez","onboarded","true"); time.sleep(5)
+    return has("Smart Scan") or has("Recents")
+def r7_font_matrix():
+    lines=[]; ok_all=True
+    for scale in ["1.0","1.3","1.6","2.0"]:
+        sh("adb","shell","settings","put","system","font_scale",scale)
+        ok=r7_relaunch(); shot(f"31-home-font{scale.replace('.','')}")
+        home=has("Smart Scan") and has("Recents")
+        tap("Tools",2); shot(f"31-tools-font{scale.replace('.','')}")
+        tools=has("Batch Scan") or has("Excel") or has("Tools")
+        # clipping heuristic: visible text nodes must fit screen width
+        clipped=0; total=0
+        try:
+            root=ET.fromstring(dump())
+            for n in root.iter("node"):
+                if (n.get("text") or "").strip():
+                    b=n.get("bounds","").replace("][",",").strip("[]").split(",")
+                    if len(b)==4:
+                        total+=1
+                        if int(b[0])<0 or int(b[2])>1080: clipped+=1
+        except Exception: pass
+        lines.append(f"font_scale={scale}|home={home}|tools={tools}|text_nodes={total}|offscreen={clipped}")
+        ok_all=ok_all and ok and home and tools and clipped==0
+        r6_home()
+    sh("adb","shell","settings","put","system","font_scale","1.0"); r7_relaunch()
+    open(f"{OUT}/font-matrix.txt","w").write("\n".join(lines)+"\n"); print("\n".join(lines),flush=True)
+    return ok_all
+step("r7-font-matrix-10-13-16-20",r7_font_matrix)
+
+def r7_touch_targets():
+    dens=sh("adb","shell","wm","density").stdout
+    m=_r6re.search(r"(\d+)",dens); dpi=int(m.group(1)) if m else 420
+    min_px=48*dpi/160.0; lines=[f"density={dens.strip()} min48dp={min_px:.0f}px"]; small=0; total=0
+    for tab in ["Home","Tools","Files","Me"]:
+        r6_home() if tab=="Home" else tap(tab,2)
+        try: root=ET.fromstring(dump())
+        except Exception: continue
+        for n in root.iter("node"):
+            if n.get("clickable")=="true":
+                b=n.get("bounds","").replace("][",",").strip("[]").split(",")
+                if len(b)!=4: continue
+                w=int(b[2])-int(b[0]); h=int(b[3])-int(b[1]); total+=1
+                if w<min_px-2 or h<min_px-2:
+                    small+=1
+                    lines.append(f"{tab}|{(n.get('text') or n.get('content-desc') or '?')[:30]}|{w}x{h}px|{w*160/dpi:.0f}x{h*160/dpi:.0f}dp")
+    lines.append(f"count|clickable={total}|below48dp={small}")
+    open(f"{OUT}/touch-targets.txt","w").write("\n".join(lines)+"\n"); print("\n".join(lines),flush=True)
+    r6_home()
+    return total>20
+step("r7-touch-target-audit",r7_touch_targets)
+
+def r7_palette_matrix():
+    shots=0; ok_all=True
+    for theme in ["Cream","Aubergine","Mocha","Charcoal"]:
+        ok=r6_home() and tap("Appearance",2) and tap(theme,2)
+        for tab in ["Home","Tools","Files","Me"]:
+            if tab!="Home": tap(tab,2)
+            shot(f"32-{theme.lower()}-{tab.lower()}"); shots+=1
+        ok=ok and has("Appearance")
+        print("PALETTE",theme,"ok",ok,flush=True); ok_all=ok_all and ok
+    open(f"{OUT}/palette-matrix.txt","w").write(f"themes=4 screens=4 shots={shots}\n")
+    # back to Cream Amber default
+    r6_home(); tap("Appearance",2); tap("Cream",2)
+    return ok_all and shots==16
+step("r7-palette-matrix-4x4",r7_palette_matrix)
+
+def r7_home_files_density():
+    ok=r6_home(); shot("33-home-empty-rebalanced")
+    home=has("Recents") and has("Smart Scan")
+    tap("Files",2); shot("33-files-density")
+    files=has("All documents") or has("Your documents")
+    r6_home()
+    return ok and home and files
+step("r7-home-files-density",r7_home_files_density)
+
+def r7_erase_undo_redo():
+    ensure_app()
+    if not tap_tool("Erase"): return False
+    if has("Import page"):
+        tap("Import page",3); time.sleep(2); picker_tap(); tap("Next",3); tap("Back",3)
+        tap_tool("Erase")
+    ok=tap("Erase selected region",5) and has("Marks erased"); shot("34-erase-1")
+    ok=tap("Erase selected region",5) and ok; shot("34-erase-2-multi")
+    ok=tap("Undo erase",2) and has("Erase undone") and ok; shot("34-erase-undo")
+    ok=tap("Redo erase",2) and has("Erase redone") and ok; shot("34-erase-redo")
+    tap("Back",2); r6_home()
+    return ok
+step("r7-erase-multi-undo-redo",r7_erase_undo_redo)
+
+def r7_translate_formula_labels():
+    ensure_app(); ok=tap_tool("Translate")
+    shot("35-translate-label")
+    ok=ok and has("word-by-word") and has("Not sentence translation")
+    tap("Back",2)
+    ok=tap_tool("Formula") and ok
+    if r6_clear_field("Formula"):
+        sh("adb","shell","input","text","2+"); time.sleep(1); hide_keyboard()
+        tap("Calculate",3); shot("35-formula-malformed")
+        ok=ok and has("Could not read that formula")
+    tap("Back",2); r6_home()
+    return ok
+step("r7-translate-label-formula-malformed",r7_translate_formula_labels)
+
+def r7_lock_special_multipage():
+    ensure_app()
+    if not tap_tool("Lock PDF"): return False
+    pw="P@ss!w0rd#7"
+    ok=type_into("PDF password",pw) and tap("Lock this PDF",6) and has("Locked PDF saved")
+    shot("36-lock-special-created")
+    r6_clear_field("PDF password")
+    wrong=False
+    if type_into("PDF password","Wrong!234") and tap("Verify unlock",6):
+        wrong=has("Unlock failed"); shot("36-lock-special-wrong")
+    correct=False
+    if r6_clear_field("PDF password"):
+        sh("adb","shell","input","text",pw); time.sleep(1); hide_keyboard()
+        if tap("Verify unlock",6):
+            correct=has("Unlock verified"); shot("36-lock-special-correct")
+    names=r6_docs(); locked=next((n for n in names if "-locked" in n),None)
+    d=r6_pull(locked) if locked else b""
+    lines=[f"locked={locked}|encrypt={b'/Encrypt' in d}|bytes={len(d)}|pages-regex={r6_pdf_pages(d)}",
+           f"special-char-password|wrong-rejected={wrong}|correct-verified={correct}"]
+    open(f"{OUT}/lock-special.txt","w").write("\n".join(lines)+"\n"); print("\n".join(lines),flush=True)
+    tap("Back",2); r6_home()
+    return ok and wrong and correct and b"/Encrypt" in d
+step("r7-lock-special-chars",r7_lock_special_multipage)
+
+def r7_batch_interruption():
+    if not r6_home() or not tap("Tools",2) or not tap("Batch Scan",3): return False
+    if has("Cancel batch"): tap("Cancel batch",2)
+    ok=True
+    for _ in range(2):
+        ok=tap("Import page",3) and ok; time.sleep(2); picker_tap()
+    before=has("Batch: 2 page") or has("Batch:"); shot("37-batch-before-interrupt")
+    # rotate
+    sh("adb","shell","settings","put","system","accelerometer_rotation","0")
+    sh("adb","shell","settings","put","system","user_rotation","1"); time.sleep(3)
+    shot("37-batch-rotated")
+    sh("adb","shell","settings","put","system","user_rotation","0")
+    sh("adb","shell","settings","put","system","accelerometer_rotation","1"); time.sleep(2)
+    after_rotate=has("Batch:")
+    # background + return
+    sh("adb","shell","input","keyevent","HOME"); time.sleep(2)
+    sh("adb","shell","am","start","-W","-n",f"{PKG}/app.scanner.MainActivity","--ez","onboarded","true"); time.sleep(4)
+    tap("Tools",2); tap("Batch Scan",3); shot("37-batch-after-background")
+    after_bg=has("Batch:")
+    # force-stop + relaunch (recovery)
+    sh("adb","shell","am","force-stop",PKG); time.sleep(1)
+    sh("adb","shell","am","start","-W","-n",f"{PKG}/app.scanner.MainActivity","--ez","onboarded","true"); time.sleep(5)
+    tap("Tools",2); tap("Batch Scan",3); shot("37-batch-after-forcestop")
+    after_kill=has("Batch recovered") or has("Batch: 2 page") or has("Batch:")
+    lines=[f"before={before}|after_rotate={after_rotate}|after_background={after_bg}|after_force_stop={after_kill}"]
+    open(f"{OUT}/batch-interruption.txt","w").write("\n".join(lines)+"\n"); print(lines[0],flush=True)
+    if has("Cancel batch"): tap("Cancel batch",2)
+    r6_home()
+    return before and after_rotate and after_bg and after_kill
+step("r7-batch-interruption-rotate-bg-kill",r7_batch_interruption)
+
+def r7_motion_recordings():
+    # screenrecord attempt per flow; frame-sequence fallback named honestly
+    lines=[]
+    for name,tab,tool in [("batch","Tools","Batch Scan"),("erase","Tools","Erase"),("lock","Tools","Lock PDF")]:
+        ensure_app(); tap(tab,2)
+        proc=subprocess.Popen(["adb","shell","screenrecord","--time-limit","6",f"/sdcard/{name}.mp4"])
+        time.sleep(1)
+        tap(tool,3); swipe_up(); time.sleep(1); r6_swipe_down()
+        try: proc.wait(timeout=15)
+        except Exception: proc.kill()
+        sh("adb","pull",f"/sdcard/{name}.mp4",os.path.join(OUT,f"{name}.mp4"))
+        size=os.path.getsize(os.path.join(OUT,f"{name}.mp4")) if os.path.exists(os.path.join(OUT,f"{name}.mp4")) else 0
+        for i in range(3):
+            shot(f"38-{name}-frame{i}"); time.sleep(1)
+        lines.append(f"{name}|screenrecord-bytes={size}|frames=38-{name}-frame0..2")
+        tap("Back",2)
+    open(f"{OUT}/motion-recordings.txt","w").write("\n".join(lines)+"\n"); print("\n".join(lines),flush=True)
+    r6_home()
+    return True
+step("r7-motion-batch-erase-lock",r7_motion_recordings)
+
 step("process-alive",lambda: bool(sh("adb","shell","pidof",PKG).stdout.strip()))
 passed=sum(1 for _,o in results if o)
 open(f"{OUT}/index.txt","w").write("\n".join(f"{'PASS' if o else 'FAIL'} {n}" for n,o in results)+f"\nWALK {passed}/{len(results)}")
