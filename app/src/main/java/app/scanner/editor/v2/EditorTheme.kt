@@ -6,12 +6,12 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.runtime.*
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.*
-/** One token system (#103). Three Sir-picked themes, same highlight system:
+/** One token system (#103). Four Sir-picked themes, same highlight system:
  *  highlight = accent at 14% fill + 1dp accent hairline. Hairlines over shadows:
  *  no shadow/elevation token exists; separation is tonal step + hairline (gate 6).
  *  Switching theme crossfades every token colour live (260ms, instant if reduced
  *  motion) via CompositionLocal, restyling every window. */
-enum class EditorThemeId(val label:String){ CARBON_LIME("Aubergine + Marigold"), CHARCOAL_AMBER("Mocha + Champagne"), CABERNET("Charcoal + Crimson") }
+enum class EditorThemeId(val label:String){ CARBON_LIME("Aubergine + Marigold"), CHARCOAL_AMBER("Mocha + Champagne"), CABERNET("Charcoal + Crimson"), CREAM_AMBER("Cream Amber") }
 data class EditorTokens(val id:EditorThemeId,val desk:Color,val surface:Color,val panel:Color,val ink:Color,val inkSoft:Color,val hairline:Color,val accent:Color,val onAccent:Color,val danger:Color,val page:Color,
  val accentFillO:Color?=null,val onAccentFillO:Color?=null,val palAO:Color?=null,val palCO:Color?=null,val baseTopO:Color?=null,val baseBottomO:Color?=null){
  val highlightFill get()=accent.copy(alpha=0.14f)
@@ -25,15 +25,18 @@ data class EditorTokens(val id:EditorThemeId,val desk:Color,val surface:Color,va
  // only, never a resting row action (Files row Delete is inkSoft).
  // Exact Sir palette accent for fills (crimson A31C1B etc.); accent above
  // is the readable text/icon tint derived from it. White on crimson 7.67:1.
- val accentFill get()=accentFillO?:when(id){EditorThemeId.CARBON_LIME->Color(0xFFEAAA00);EditorThemeId.CHARCOAL_AMBER->Color(0xFFC8792C);EditorThemeId.CABERNET->Color(0xFFA31C1B)}
- val onAccentFill get()=onAccentFillO?:when(id){EditorThemeId.CARBON_LIME->Color(0xFF2A0A26);EditorThemeId.CHARCOAL_AMBER->Color(0xFF3E2E20);EditorThemeId.CABERNET->Color(0xFFFFFFFF)}
- val palA get()=palAO?:when(id){EditorThemeId.CARBON_LIME->Color(0xFF3A0F34);EditorThemeId.CHARCOAL_AMBER->Color(0xFF5B4632);EditorThemeId.CABERNET->Color(0xFF171717)}
+ val accentFill get()=accentFillO?:when(id){EditorThemeId.CARBON_LIME->Color(0xFFEAAA00);EditorThemeId.CHARCOAL_AMBER->Color(0xFFC8792C);EditorThemeId.CABERNET->Color(0xFFA31C1B);EditorThemeId.CREAM_AMBER->Color(0xFFF0A040)}
+ val onAccentFill get()=onAccentFillO?:when(id){EditorThemeId.CARBON_LIME->Color(0xFF2A0A26);EditorThemeId.CHARCOAL_AMBER->Color(0xFF3E2E20);EditorThemeId.CABERNET->Color(0xFFFFFFFF);EditorThemeId.CREAM_AMBER->Color(0xFF301030)}
+ val palA get()=palAO?:when(id){EditorThemeId.CARBON_LIME->Color(0xFF3A0F34);EditorThemeId.CHARCOAL_AMBER->Color(0xFF5B4632);EditorThemeId.CABERNET->Color(0xFF171717);EditorThemeId.CREAM_AMBER->Color(0xFFF0C070)}
  val palB get()=accentFill
- val palC get()=palCO?:when(id){EditorThemeId.CARBON_LIME->Color(0xFFDDE3E8);EditorThemeId.CHARCOAL_AMBER->Color(0xFFF4D9A0);EditorThemeId.CABERNET->Color(0xFF06110C)}
- val baseTop get()=baseTopO?:when(id){EditorThemeId.CARBON_LIME->Color(0xFF220A20);EditorThemeId.CHARCOAL_AMBER->Color(0xFFFFFFFF);EditorThemeId.CABERNET->Color(0xFF101211)}
- val baseBottom get()=baseBottomO?:when(id){EditorThemeId.CARBON_LIME->Color(0xFF150714);EditorThemeId.CHARCOAL_AMBER->Color(0xFFFFF8EC);EditorThemeId.CABERNET->Color(0xFF0A0C0B)}
+ val palC get()=palCO?:when(id){EditorThemeId.CARBON_LIME->Color(0xFFDDE3E8);EditorThemeId.CHARCOAL_AMBER->Color(0xFFF4D9A0);EditorThemeId.CABERNET->Color(0xFF06110C);EditorThemeId.CREAM_AMBER->Color(0xFFD0C0E0)}
+ val baseTop get()=baseTopO?:when(id){EditorThemeId.CARBON_LIME->Color(0xFF220A20);EditorThemeId.CHARCOAL_AMBER->Color(0xFFFFFFFF);EditorThemeId.CABERNET->Color(0xFF101211);EditorThemeId.CREAM_AMBER->Color(0xFFFBFAF5)}
+ val baseBottom get()=baseBottomO?:when(id){EditorThemeId.CARBON_LIME->Color(0xFF150714);EditorThemeId.CHARCOAL_AMBER->Color(0xFFFFF8EC);EditorThemeId.CABERNET->Color(0xFF0A0C0B);EditorThemeId.CREAM_AMBER->Color(0xFFFBF3E6)}
  // Camera/crop/editor stage is black in CamScanner 1:1, all themes.
  val stage get()=Color(0xFF000000); val stageBar get()=Color(0xFF1A1A1A); val onStage get()=Color(0xFFFFFFFF)
+ // Onboarding illustration card: artwork is cream in every theme, so the
+ // card stays cream on dark bases too (same value, never theme-lerped away).
+ val creamCard get()=Color(0xFFFBF3E4)
  // Symmetrical 4dp spacing scale, complete 1..8; every inset/gap in every
  // window is one of these (gate 11). gutter = canvas/panel edge, aligned.
  val space1=4.dp;val space2=8.dp;val space3=12.dp;val space4=16.dp;val space5=20.dp;val space6=24.dp;val space8=32.dp
@@ -57,8 +60,17 @@ val CarbonLime=EditorTokens(EditorThemeId.CARBON_LIME,Color(0xFF150714),Color(0x
 // (derived from palette #C8792C, darkened for text) 5.45:1 both ways with white.
 val CharcoalAmber=EditorTokens(EditorThemeId.CHARCOAL_AMBER,Color(0xFFFFF8EC),Color(0xFFFFFFFF),Color(0xFFFFF3DF),Color(0xFF3E2E20),Color(0xFF7A5C3E),Color(0xFFE8D5B5),Color(0xFF9A5A1E),Color(0xFFFFFFFF),Color(0xFFB3261E),Color(0xFFFFFFFF))
 val Cabernet=EditorTokens(EditorThemeId.CABERNET,Color(0xFF0A0C0B),Color(0xFF161817),Color(0xFF1F2221),Color(0xFFF2F4F3),Color(0xFFA9B3BA),Color(0xFF2E3331),Color(0xFFE5484D),Color(0xFF200607),Color(0xFFFF8A75),Color(0xFFFBF7F4))
-fun tokensFor(id:EditorThemeId)=when(id){EditorThemeId.CARBON_LIME->CarbonLime;EditorThemeId.CHARCOAL_AMBER->CharcoalAmber;EditorThemeId.CABERNET->Cabernet}
-val LocalEditorTokens=staticCompositionLocalOf<EditorTokens>{CarbonLime}
+// Sir (30 Dec): Cream Amber = onboarding artwork palette, DEFAULT on fresh
+// install. 60 cream base (#FBF3E6/#FBFAF5) / 30 white panel + lavender
+// hairline/glow / 10 amber fill + aubergine ink. Contrast: ink/cream 15.34,
+// inkSoft #6B5570/cream 6.04, accent text #8A5A12/cream 5.37 AA, white on
+// accent 5.91, ink on amber fill #F0A040 7.89 AAA (onAccentFill is ink,
+// never white: white/amber is 2.14). Glow: palB amber pool, amber+lavender
+// peach-tan pool, palC lavender #D0C0E0 pool; palA peach #F0C070 token
+// (light-theme alphas/grain in MainActivity isLight branch).
+val CreamAmber=EditorTokens(EditorThemeId.CREAM_AMBER,Color(0xFFFBF3E6),Color(0xFFFBFAF5),Color(0xFFFFFFFF),Color(0xFF301030),Color(0xFF6B5570),Color(0xFFD0C0E0),Color(0xFF8A5A12),Color(0xFFFFFFFF),Color(0xFFB3261E),Color(0xFFFBFAF5))
+fun tokensFor(id:EditorThemeId)=when(id){EditorThemeId.CARBON_LIME->CarbonLime;EditorThemeId.CHARCOAL_AMBER->CharcoalAmber;EditorThemeId.CABERNET->Cabernet;EditorThemeId.CREAM_AMBER->CreamAmber}
+val LocalEditorTokens=staticCompositionLocalOf<EditorTokens>{CreamAmber}
 /** Lerp EVERY token (base + derived fills/palette/background) with one
  *  shared fraction: a theme switch can never show a mixed frame (pale new
  *  background with old dark cards) because all colours move together. */
@@ -88,7 +100,7 @@ fun lerpTokens(a:EditorTokens,b:EditorTokens,f:Float):EditorTokens{
   }
  }
  val animated=lerpTokens(from,tokensFor(toId),progress.value)
- CompositionLocalProvider(LocalEditorTokens provides animated,LocalReducedMotion provides reduced){content()}
+ CompositionLocalProvider(LocalEditorTokens provides animated,LocalReducedMotion provides reduced,LocalEditorFonts provides EditorFonts.DEFAULT){content()}
 }
 @Composable fun theme():EditorTokens=LocalEditorTokens.current
 

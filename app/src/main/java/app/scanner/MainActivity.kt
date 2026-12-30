@@ -151,6 +151,7 @@ import kotlinx.coroutines.launch
 import kotlin.math.cos
 import kotlin.math.roundToInt
 import kotlin.math.sin
+import app.scanner.editor.v2.EditorFontFamilies
 import app.scanner.editor.v2.EditorTheme
 import app.scanner.editor.v2.EditorTypography
 import app.scanner.editor.v2.EditorThemeId
@@ -315,7 +316,7 @@ fun App() {
     var themeId by remember {
         mutableStateOf(runCatching { EditorThemeId.valueOf(
             intent?.getStringExtra("theme") ?: prefs.getString("theme", "") ?: "") }
-            .getOrDefault(EditorThemeId.CARBON_LIME))
+            .getOrDefault(EditorThemeId.CREAM_AMBER)) // fresh install default; a saved theme still wins
     }
     var onboarded by remember { mutableStateOf(
         if (intent?.hasExtra("onboarded") == true) intent.getBooleanExtra("onboarded", false)
@@ -498,25 +499,33 @@ fun App() {
                 screenEnter.animateTo(1f, tween(250, easing = FastOutSlowInEasing))
             }
         }
-        val headlineFont = FontFamily(Font(R.font.oswald_bold, FontWeight.Bold))
-        // Sir 04:43: heading and subheading DIFFERENT fonts. Heading =
-        // Oswald condensed bold (Strave/Edition type). Subheading/body =
-        // Space Grotesk (OFL, clean sharp). Golden scale 42/26/16.
-        val bodyFont = FontFamily(
-            Font(R.font.space_grotesk_regular, FontWeight.Normal),
-            Font(R.font.space_grotesk_medium, FontWeight.Medium),
-            Font(R.font.space_grotesk_semibold, FontWeight.SemiBold),
-            Font(R.font.space_grotesk_semibold, FontWeight.Bold))
+        // Sir (ref IMAGINATION/CREATION): heading = Oswald condensed bold
+        // grotesque, uppercase at non-walk-tapped titles/section headers;
+        // body = Source Sans 3 humanist sans (OFL). Families live in
+        // EditorTypography.kt (EditorFontFamilies) and are also provided
+        // via LocalEditorFonts by EditorTheme, so editor primitives match.
+        val headlineFont = EditorFontFamilies.heading
+        val bodyFont = EditorFontFamilies.body
         MaterialTheme(typography = Typography(
+            displayLarge = TextStyle(fontFamily = headlineFont, fontWeight = FontWeight.Bold),
+            displayMedium = TextStyle(fontFamily = headlineFont, fontWeight = FontWeight.Bold),
+            displaySmall = TextStyle(fontFamily = headlineFont, fontWeight = FontWeight.Bold),
+            headlineLarge = TextStyle(fontFamily = headlineFont, fontWeight = FontWeight.Bold),
+            headlineMedium = TextStyle(fontFamily = headlineFont, fontWeight = FontWeight.Bold),
+            headlineSmall = TextStyle(fontFamily = headlineFont, fontWeight = FontWeight.Bold),
+            titleLarge = TextStyle(fontFamily = headlineFont, fontWeight = FontWeight.Bold),
+            titleMedium = TextStyle(fontFamily = bodyFont),
+            titleSmall = TextStyle(fontFamily = bodyFont),
             bodyLarge = TextStyle(fontFamily = bodyFont),
             bodyMedium = TextStyle(fontFamily = bodyFont),
             bodySmall = TextStyle(fontFamily = bodyFont),
             labelLarge = TextStyle(fontFamily = bodyFont, fontWeight = FontWeight.SemiBold),
-            titleMedium = TextStyle(fontFamily = bodyFont))) {
+            labelMedium = TextStyle(fontFamily = bodyFont),
+            labelSmall = TextStyle(fontFamily = bodyFont))) {
         Box(Modifier.fillMaxSize()) {
         fun mix(a: Color, b: Color, f: Float) = androidx.compose.ui.graphics.lerp(a, b, f)
         val palA=t.palA; val palB=t.palB; val palC=t.palC
-        val isMocha = themeId == EditorThemeId.CHARCOAL_AMBER
+        val isLight = themeId == EditorThemeId.CHARCOAL_AMBER || themeId == EditorThemeId.CREAM_AMBER
         // Clean colour grading (Sir 04:35/04:36): near-solid professional base,
         // gradient ONLY as controlled glow pools. No muddy wash, no grain,
         // no particles/speckles anywhere in the background.
@@ -530,8 +539,8 @@ fun App() {
             window.statusBarColor = Color.Transparent.toArgb()
             window.navigationBarColor = Color.Transparent.toArgb()
             WindowCompat.getInsetsController(window, view).apply {
-                isAppearanceLightStatusBars = isMocha
-                isAppearanceLightNavigationBars = isMocha
+                isAppearanceLightStatusBars = isLight
+                isAppearanceLightNavigationBars = isLight
             }
         }
         // Telegram Cloud Drive UI v3 background type (Sir 04:37), recoloured
@@ -561,15 +570,15 @@ fun App() {
         Canvas(Modifier.fillMaxSize()) {
             drawRect(Brush.verticalGradient(listOf(baseTop, baseBottom)))
             drawRect(Brush.radialGradient(
-                colors = listOf(palB.copy(alpha = if (isMocha) 0.10f else 0.14f), Color.Transparent),
+                colors = listOf(palB.copy(alpha = if (isLight) 0.10f else 0.14f), Color.Transparent),
                 center = Offset(size.width * 0.12f, size.height * -0.06f),
                 radius = size.width * 0.72f))
             drawRect(Brush.radialGradient(
-                colors = listOf(mix(palB, palC, 0.35f).copy(alpha = if (isMocha) 0.12f else 0.15f), Color.Transparent),
+                colors = listOf(mix(palB, palC, 0.35f).copy(alpha = if (isLight) 0.12f else 0.15f), Color.Transparent),
                 center = Offset(size.width * 0.96f, size.height * 1.08f),
                 radius = size.width * 0.88f))
             drawRect(Brush.radialGradient(
-                colors = listOf((if (isMocha) palC else palA).copy(alpha = if (isMocha) 0.34f else 0.28f), Color.Transparent),
+                colors = listOf((if (isLight) palC else palA).copy(alpha = if (isLight) 0.34f else 0.28f), Color.Transparent),
                 center = Offset(size.width * 0.78f, size.height * 0.08f),
                 radius = size.width * 0.55f))
         }
@@ -578,7 +587,7 @@ fun App() {
         // Edge glow: strong on onboarding, subtle on home. Drawn over the
         // background, under content column below? No: luminous edge sits
         // above everything at the very perimeter, intercepts no touches.
-        EdgeGlow(primary = if (isMocha) palB else t.accent, secondary = palC, strength = if (!glowOn) 0f else if (!onboarded) 0.34f else if (status.endsWith("...")) 0.7f else 0.15f, reduced = reducedMotion)
+        EdgeGlow(primary = if (isLight) palB else t.accent, secondary = palC, strength = if (!glowOn) 0f else if (!onboarded) 0.34f else if (status.endsWith("...")) 0.7f else 0.15f, reduced = reducedMotion)
         Canvas(Modifier.fillMaxSize()) {
             val tile = 128.dp.toPx().toInt()
             var ty = 0
@@ -586,7 +595,7 @@ fun App() {
                 var tx = 0
                 while (tx < size.width) {
                     drawImage(grainTile, dstOffset = PxOffset(tx, ty),
-                        dstSize = PxSize(tile, tile), alpha = if (!grainOn) 0f else if (isMocha) 0.05f else 0.08f, blendMode = BlendMode.Overlay)
+                        dstSize = PxSize(tile, tile), alpha = if (!grainOn) 0f else if (isLight) 0.05f else 0.08f, blendMode = BlendMode.Overlay)
                     tx += tile
                 }
                 ty += tile
@@ -611,7 +620,7 @@ fun App() {
         Column(Modifier.fillMaxSize().statusBarsPadding().padding(horizontal = 16.dp)
             .graphicsLayer { translationY = (1f - screenEnter.value) * 28f }) {
             if (onboarded && screen != "home") return@Column
-            if (!onboarded && onboardStep == 2) {
+            if (!onboarded && onboardStep == 3) {
                 // Permissions step (Sir 04:43): every permission the app
                 // needs, asked once here, each wired to a real feature.
                 Spacer(Modifier.weight(0.6f))
@@ -673,14 +682,14 @@ fun App() {
                         if (!camGranted) want += Manifest.permission.CAMERA
                         if (!notifGranted && Build.VERSION.SDK_INT >= 33) want += Manifest.permission.POST_NOTIFICATIONS
                         if (want.isNotEmpty()) permLauncher.launch(want.toTypedArray())
-                    }, Modifier.fillMaxWidth().height(56.dp), shape = RoundedCornerShape(20.dp),
+                    }, Modifier.fillMaxWidth().height(56.dp), shape = RoundedCornerShape(999.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = t.accentFill, contentColor = t.onAccentFill)) {
                         Text("Allow all", fontSize = EditorTypography.bodyLarge, fontWeight = FontWeight.SemiBold)
                     }
                     Spacer(Modifier.height(8.dp))
                 }
                 Button(onClick = { finishOnboarding() },
-                    Modifier.fillMaxWidth().height(56.dp), shape = RoundedCornerShape(20.dp),
+                    Modifier.fillMaxWidth().height(56.dp), shape = RoundedCornerShape(999.dp),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = if (camGranted && notifGranted) t.accent else t.panel,
                         contentColor = if (camGranted && notifGranted) t.onAccent else t.ink)) {
@@ -693,212 +702,157 @@ fun App() {
                 return@Column
             }
             if (!onboarded) {
-                // Staged 3D onboarding (Sir 04:44): sequenced, never one-go.
-                // 1 edge glow ignites (EdgeGlow) 2 brackets draw corner by
-                // corner, document rises w/ perspective, scan line sweeps
-                // 3 heading letters cascade 4 subheading/chips after.
-                // Feature page: crop snap / filter wipe / export checkmark
-                // cards w/ parallax tilt. Progress dots stretch. Skip/Next
-                // never blocked. Reduced motion = static final state.
+                // Onboarding (Sir 30 Dec refs): 3 feature pages, large clean
+                // illustration upper ~55% in a cream rounded-28 card over a
+                // soft accent blob/ring, bold Oswald title left, 2-line grey
+                // subtitle, dots bottom-left, circular arrow bottom-right,
+                // Skip top-right, last page pill "Get started", then the
+                // permissions page (step 3, unchanged functionality).
+                // Walk labels kept exact: "Skip", "Next" (arrow a11y),
+                // "Get started", then "Allow all"/"Continue"/"Skip for now".
+                val pages = listOf(
+                    Triple(R.drawable.onboarding_scan, "Scan anything",
+                        "Point your phone at a page. The edges\nfind themselves, even in bad light."),
+                    Triple(R.drawable.onboarding_edit_sign, "Edit and sign",
+                        "Clean up shadows, add your signature,\nand mark it up before you send it."),
+                    Triple(R.drawable.onboarding_tools, "Every PDF tool",
+                        "Merge, split, pull out the text and\nshare it, all without leaving the app."))
+                val step = onboardStep.coerceIn(0, 2)
+                val haptic = hapticPerformer()
+                // Staged entrance per page, never one-go: card fades/slides,
+                // title then subtitle cascade, dots stretch. Reduced = final.
                 val stage = remember { Animatable(if (reducedMotion) 1f else 0f) }
-                LaunchedEffect(onboardStep) {
+                LaunchedEffect(step) {
                     if (!reducedMotion) {
                         stage.snapTo(0f)
-                        stage.animateTo(1f, tween(1900, easing = LinearEasing))
+                        stage.animateTo(1f, tween(800, easing = FastOutSlowInEasing))
                     } else stage.snapTo(1f)
                 }
                 fun seg(from: Float, to: Float): Float =
                     ((stage.value - from) / (to - from)).coerceIn(0f, 1f)
-                Spacer(Modifier.height(8.dp))
-                if (onboardStep == 0) {
-                    // --- Logo build: brackets + document + scan sweep ---
-                    Box(Modifier.fillMaxWidth().height(187.dp), Alignment.Center) {
-                        val docP = seg(0.18f, 0.45f)
-                        val scanP = seg(0.42f, 0.78f)
-                        Box(Modifier.size(194.dp)
-                            .graphicsLayer {
-                                rotationX = (1f - docP) * 38f
-                                rotationY = (1f - docP) * -22f
-                                cameraDistance = 14f * density
-                                translationY = (1f - docP) * 46f
-                                alpha = docP
-                                val sc = 0.82f + docP * 0.18f
-                                scaleX = sc; scaleY = sc
-                            }) {
-                            Canvas(Modifier.fillMaxSize()) {
-                                val w = size.width; val h = size.height
-                                // soft shadow under document
-                                drawRoundRect(t.stage.copy(alpha = 0.35f * docP),
-                                    topLeft = Offset(w * 0.30f, h * 0.86f),
-                                    size = Size(w * 0.42f, h * 0.05f),
-                                    cornerRadius = CornerRadius(20f, 20f))
-                                // document page
-                                val dx = w * 0.31f; val dy = h * 0.16f
-                                val dw = w * 0.38f; val dh = h * 0.68f
-                                drawRoundRect(t.page,
-                                    topLeft = Offset(dx, dy), size = Size(dw, dh),
-                                    cornerRadius = CornerRadius(10f, 10f))
-                                // page lines reveal under scan line
-                                for (i in 0 until 6) {
-                                    val ly = dy + dh * (0.16f + i * 0.13f)
-                                    val revealed = ((scanP * dh + dy) > ly)
-                                    if (revealed) drawRoundRect(
-                                        t.inkSoft.copy(alpha = 0.75f),
-                                        topLeft = Offset(dx + dw * 0.14f, ly),
-                                        size = Size(dw * (if (i % 2 == 0) 0.72f else 0.52f), 5f),
-                                        cornerRadius = CornerRadius(3f, 3f))
-                                }
-                                // scan line + glow trail
-                                val sy = dy + scanP * dh
-                                if (scanP in 0.01f..0.99f) {
-                                    drawRect(Brush.verticalGradient(
-                                        listOf(Color.Transparent, t.accent.copy(alpha = 0.35f)),
-                                        startY = sy - h * 0.16f, endY = sy),
-                                        topLeft = Offset(dx - w * 0.06f, sy - h * 0.16f),
-                                        size = Size(dw + w * 0.12f, h * 0.16f))
-                                    drawRoundRect(t.accent,
-                                        topLeft = Offset(dx - w * 0.06f, sy - 2f),
-                                        size = Size(dw + w * 0.12f, 4f),
-                                        cornerRadius = CornerRadius(2f, 2f))
-                                }
-                                // brackets draw corner by corner
-                                val arm = w * 0.17f; val inset = w * 0.10f
-                                val corners = listOf(
-                                    Offset(inset, inset) to (1f to 1f),
-                                    Offset(w - inset, inset) to (-1f to 1f),
-                                    Offset(w - inset, h - inset) to (-1f to -1f),
-                                    Offset(inset, h - inset) to (1f to -1f))
-                                corners.forEachIndexed { ci, (c, dir) ->
-                                    val cp = seg(0.05f + ci * 0.09f, 0.20f + ci * 0.09f)
-                                    if (cp > 0f) {
-                                        val strokeW = 9f
-                                        drawLine(t.accent, c,
-                                            Offset(c.x + dir.first * arm * cp, c.y),
-                                            strokeWidth = strokeW,
-                                            cap = androidx.compose.ui.graphics.StrokeCap.Round)
-                                        drawLine(t.accent, c,
-                                            Offset(c.x, c.y + dir.second * arm * cp),
-                                            strokeWidth = strokeW,
-                                            cap = androidx.compose.ui.graphics.StrokeCap.Round)
-                                    }
-                                }
-                            }
-                        }
-                    }
-                    Spacer(Modifier.weight(0.5f))
-                    // Heading letters cascade with 3D flip
-                    Row {
-                        "Scanner".forEachIndexed { i, ch ->
-                            val lp = seg(0.55f + i * 0.035f, 0.78f + i * 0.035f)
-                            Text(ch.toString(), color = t.ink, fontSize = EditorTypography.display,
-                                fontWeight = FontWeight.Bold, fontFamily = headlineFont,
-                                modifier = Modifier.graphicsLayer {
-                                    alpha = lp
-                                    translationY = (1f - lp) * 34f
-                                    rotationX = (1f - lp) * -70f
-                                    cameraDistance = 12f * density
-                                })
-                        }
-                    }
-                    Spacer(Modifier.height(8.dp))
-                    val subP = seg(0.80f, 0.97f)
-                    Text("Scan a page, tidy it up, save it as a PDF. It all stays on your phone. No account, nothing sent anywhere.",
-                        color = t.inkSoft, fontSize = EditorTypography.body,
-                        modifier = Modifier.graphicsLayer {
-                            alpha = subP; translationY = (1f - subP) * 18f })
-                    Spacer(Modifier.height(24.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        listOf(Icons.Outlined.DocumentScanner to "Scan", Icons.Outlined.Crop to "Crop", Icons.Outlined.PictureAsPdf to "PDF", Icons.Outlined.TextFields to "OCR").forEachIndexed { i, (chipIcon, chip) ->
-                            val cp = seg(0.84f + i * 0.04f, 1f)
-                            Box(Modifier.weight(1f).graphicsLayer {
-                                    alpha = cp
-                                    val sc = 0.7f + cp * 0.3f; scaleX = sc; scaleY = sc }
-                                .clip(RoundedCornerShape(999.dp)).background(t.chipFill)
-                                .border(1.dp, t.chipLine, RoundedCornerShape(999.dp))
-                                .height(40.dp).padding(horizontal = 8.dp), Alignment.Center) {
-                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    Icon(chipIcon, null, tint = t.accent, modifier = Modifier.size(16.dp))
-                                    Text(chip, color = t.ink, fontSize = EditorTypography.label, fontWeight = FontWeight.SemiBold)
-                                }
-                            }
-                        }
-                    }
-                    Spacer(Modifier.height(16.dp))
-                    listOf("Edges find the page for you", "Filters clean shadows and light", "Exports stay on this phone").forEach { line ->
-                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.height(34.dp)) {
-                            CheckmarkDraw(t.accent, "Included", 18.dp)
-                            Spacer(Modifier.width(10.dp))
-                            Text(line, color = t.inkSoft, fontSize = EditorTypography.labelLarge)
-                        }
-                    }
-                } else {
-                    // --- Feature page: 3 scanning-themed cards, parallax tilt ---
-                    Text("Made for paper", color = t.ink, fontSize = EditorTypography.display,
-                        fontWeight = FontWeight.Bold, fontFamily = headlineFont)
-                    Spacer(Modifier.height(8.dp))
-                    Text("Crop it clean, fix the light, send it anywhere.",
-                        color = t.inkSoft, fontSize = EditorTypography.body)
-                    Spacer(Modifier.weight(0.5f))
-                    val cards = listOf(
-                        Triple(Icons.Outlined.Crop, "Crop corners snap",
-                            "Edges find the page and settle into place."),
-                        Triple(Icons.Outlined.AutoFixHigh, "Filters wipe clean",
-                            "Magic, B/W and lighten in one tap."),
-                        Triple(Icons.Outlined.PictureAsPdf, "Export anywhere",
-                            "PDF, Excel, slides or a long image."))
-                    cards.forEachIndexed { i, (icon, title, sub) ->
-                        val cp = seg(0.08f + i * 0.16f, 0.42f + i * 0.16f)
-                        Row(Modifier.fillMaxWidth()
-                            .graphicsLayer {
-                                alpha = cp
-                                translationX = (1f - cp) * (if (i % 2 == 0) 60f else -60f)
-                                rotationY = (1f - cp) * (if (i % 2 == 0) 16f else -16f)
-                                cameraDistance = 14f * density
-                            }
-                            .clip(RoundedCornerShape(20.dp)).background(t.surface)
-                            .border(1.dp, t.hairline.copy(alpha = 0.6f), RoundedCornerShape(20.dp))
-                            .padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Box(Modifier.size(52.dp).clip(CircleShape).background(t.chipFill).border(1.dp, t.chipLine, CircleShape),
-                                Alignment.Center) {
-                                if (i == 2 && cp > 0.7f) CheckmarkDraw(t.accent, "Done", 26.dp)
-                                else Icon(icon, title, tint = t.accent, modifier = Modifier.size(26.dp))
-                            }
-                            Spacer(Modifier.width(12.dp))
-                            Column {
-                                Text(title, color = t.ink, fontSize = EditorTypography.body, fontWeight = FontWeight.SemiBold)
-                                Text(sub, color = t.inkSoft, fontSize = EditorTypography.labelLarge)
-                            }
-                        }
-                        Spacer(Modifier.height(12.dp))
-                    }
+                fun advance() {
+                    haptic(HapticKind.ToolTap)
+                    onboardStep = step + 1
                 }
-                Spacer(Modifier.weight(1f))
-                // Progress dots stretch
-                Row(Modifier.fillMaxWidth(), Arrangement.Center,
+                Row(Modifier.fillMaxWidth().height(48.dp),
                     verticalAlignment = Alignment.CenterVertically) {
-                    for (i in 0..2) {
-                        val wDot by animateFloatAsState(if (i == onboardStep) 32f else 10f,
-                            if (reducedMotion) tween(0) else spring(dampingRatio = 0.6f, stiffness = 500f),
-                            label = "dotStretch")
-                        Box(Modifier.width(wDot.dp).height(10.dp).clip(RoundedCornerShape(999.dp))
-                            .background(if (i == onboardStep) t.accentFill else t.inkSoft.copy(alpha = 0.65f)))
-                        if (i < 2) Spacer(Modifier.width(8.dp))
+                    if (step > 0) {
+                        Box(Modifier.size(40.dp).clip(CircleShape)
+                            .background(t.chipFill).border(1.dp, t.chipLine, CircleShape)
+                            .semantics { contentDescription = "Back" }
+                            .clickable { haptic(HapticKind.ToolTap); onboardStep = step - 1 },
+                            Alignment.Center) {
+                            Icon(Icons.Outlined.ArrowBack, "Back", tint = t.ink,
+                                modifier = Modifier.size(20.dp))
+                        }
+                    }
+                    Spacer(Modifier.weight(1f))
+                    TextButton(onClick = { finishOnboarding() }) {
+                        Text("Skip", color = t.inkSoft,
+                            fontSize = EditorTypography.labelLarge,
+                            fontWeight = FontWeight.SemiBold)
                     }
                 }
-                Spacer(Modifier.height(16.dp))
-                Box(Modifier.fillMaxWidth(), Alignment.Center) {
-                    val startInteraction = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
-                    Button(onClick = { onboardStep = if (onboardStep == 0) 1 else 2 },
-                        Modifier.fillMaxWidth().height(52.dp).pressScale(startInteraction),
-                        interactionSource = startInteraction,
-                        shape = RoundedCornerShape(20.dp), colors = ButtonDefaults.buttonColors(containerColor = t.accentFill, contentColor = t.onAccentFill)) {
-                        Text(if (onboardStep == 0) "Get started" else "Next",
-                            fontSize = EditorTypography.bodyLarge, fontWeight = FontWeight.SemiBold)
+                // Illustration card: cream in every theme so the artwork
+                // never sits as an ugly rectangle on the dark bases; soft
+                // accent blob + ring behind it, restrained edge glow is
+                // the existing background's job.
+                Box(Modifier.fillMaxWidth().weight(1f)) {
+                    Canvas(Modifier.fillMaxSize()) {
+                        val r = size.minDimension * 0.46f
+                        drawCircle(t.accentFill.copy(alpha = 0.12f), r,
+                            Offset(size.width * 0.62f, size.height * 0.42f))
+                        drawCircle(t.accent.copy(alpha = 0.30f), r * 1.04f,
+                            Offset(size.width * 0.62f, size.height * 0.42f),
+                            style = Stroke(width = 2f))
+                        drawCircle(t.accentFill.copy(alpha = 0.55f), 7f,
+                            Offset(size.width * 0.93f, size.height * 0.10f))
+                        drawCircle(t.inkSoft.copy(alpha = 0.35f), 5f,
+                            Offset(size.width * 0.05f, size.height * 0.88f))
+                    }
+                    var dragX by remember(step) { mutableFloatStateOf(0f) }
+                    val cardP = seg(0f, 0.45f)
+                    Box(Modifier.fillMaxSize().padding(horizontal = 4.dp, vertical = 8.dp)
+                        .graphicsLayer {
+                            alpha = cardP
+                            translationX = (1f - cardP) * 44f
+                            translationY = (1f - cardP) * 18f
+                            val sc = 0.97f + cardP * 0.03f; scaleX = sc; scaleY = sc
+                        }
+                        .clip(RoundedCornerShape(28.dp)).background(t.creamCard)
+                        .border(1.dp, t.accent.copy(alpha = 0.35f), RoundedCornerShape(28.dp))
+                        .pointerInput(step) {
+                            detectHorizontalDragGestures(
+                                onDragStart = { dragX = 0f },
+                                onDragEnd = {
+                                    if (dragX < -60f) advance()
+                                    else if (dragX > 60f && step > 0) onboardStep = step - 1
+                                },
+                                onHorizontalDrag = { _, amount -> dragX += amount })
+                        }) {
+                        Image(painterResource(pages[step].first), pages[step].second,
+                            Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
                     }
                 }
-                TextButton(onClick = { finishOnboarding() }, Modifier.fillMaxWidth()) {
-                    Text("Skip", color = t.inkSoft)
+                Spacer(Modifier.height(20.dp))
+                val titleP = seg(0.30f, 0.65f)
+                Text(pages[step].second, color = t.ink,
+                    fontSize = EditorTypography.headline, fontWeight = FontWeight.Bold,
+                    fontFamily = headlineFont, maxLines = 1,
+                    modifier = Modifier.graphicsLayer {
+                        alpha = titleP; translationY = (1f - titleP) * 22f })
+                Spacer(Modifier.height(8.dp))
+                val subP = seg(0.45f, 0.80f)
+                Text(pages[step].third, color = t.inkSoft,
+                    fontSize = EditorTypography.body, maxLines = 2,
+                    modifier = Modifier.graphicsLayer {
+                        alpha = subP; translationY = (1f - subP) * 18f })
+                Spacer(Modifier.height(24.dp))
+                Row(Modifier.fillMaxWidth().height(56.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    Row(verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        for (i in 0..2) {
+                            val wDot by animateFloatAsState(if (i == step) 24f else 8f,
+                                if (reducedMotion) tween(0)
+                                else spring(dampingRatio = 0.65f, stiffness = 500f),
+                                label = "onboardDot")
+                            Box(Modifier.width(wDot.dp).height(8.dp)
+                                .clip(RoundedCornerShape(999.dp))
+                                .background(if (i == step) t.accentFill
+                                    else t.inkSoft.copy(alpha = 0.40f)))
+                        }
+                    }
+                    Spacer(Modifier.weight(1f))
+                    val primaryInteraction = remember {
+                        androidx.compose.foundation.interaction.MutableInteractionSource() }
+                    if (step < 2) {
+                        Box(Modifier.size(56.dp).pressScale(primaryInteraction)
+                            .clip(CircleShape).background(t.accentFill)
+                            .semantics { contentDescription = "Next" }
+                            .clickable(interactionSource = primaryInteraction,
+                                indication = null) { advance() },
+                            Alignment.Center) {
+                            Icon(Icons.Outlined.ArrowForward, "Next",
+                                tint = t.onAccentFill, modifier = Modifier.size(26.dp))
+                        }
+                    } else {
+                        Button(onClick = { advance() },
+                            Modifier.height(56.dp).pressScale(primaryInteraction),
+                            interactionSource = primaryInteraction,
+                            shape = RoundedCornerShape(999.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = t.accentFill,
+                                contentColor = t.onAccentFill)) {
+                            Text("Get started", fontSize = EditorTypography.bodyLarge,
+                                fontWeight = FontWeight.SemiBold)
+                            Spacer(Modifier.width(8.dp))
+                            Icon(Icons.Outlined.ArrowForward, null,
+                                modifier = Modifier.size(20.dp))
+                        }
+                    }
                 }
+                Spacer(Modifier.height(12.dp))
                 Spacer(Modifier.navigationBarsPadding())
                 return@Column
             }
@@ -1146,7 +1100,7 @@ fun App() {
                     if (tab == "Home" || tab == "Tools") {
                     Spacer(Modifier.height(12.dp))
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Image(painterResource(when (themeId) { EditorThemeId.CARBON_LIME -> R.drawable.logo_aubergine; EditorThemeId.CHARCOAL_AMBER -> R.drawable.logo_mocha; EditorThemeId.CABERNET -> R.drawable.logo_charcoal }), "Scanner logo", modifier = Modifier.size(40.dp))
+                        Image(painterResource(when (themeId) { EditorThemeId.CARBON_LIME -> R.drawable.logo_aubergine; EditorThemeId.CHARCOAL_AMBER -> R.drawable.logo_mocha; EditorThemeId.CABERNET -> R.drawable.logo_charcoal; EditorThemeId.CREAM_AMBER -> R.drawable.logo_cream }), "Scanner logo", modifier = Modifier.size(40.dp))
                         Spacer(Modifier.width(10.dp))
                         Text("Scanner", color = t.ink, fontSize = EditorTypography.headline, fontWeight = FontWeight.Bold, fontFamily = headlineFont,
                             modifier = Modifier.weight(1f))
@@ -1454,7 +1408,7 @@ fun App() {
                                 val shown = names.filter { query.isBlank() || it.contains(query, true) }
                                 if (shown.isNotEmpty()) {
                                     Spacer(Modifier.height(8.dp))
-                                    Text(section, color = t.ink, fontSize = EditorTypography.subtitle, fontWeight = FontWeight.Bold, fontFamily = headlineFont)
+                                    Text(section.uppercase(), color = t.ink, fontSize = EditorTypography.subtitle, fontWeight = FontWeight.Bold, fontFamily = headlineFont)
                                     Spacer(Modifier.height(8.dp))
                                     val toolRows = (shown.size + 3) / 4
                                     val baseIndex = toolIndex; toolIndex += shown.size
@@ -1544,7 +1498,7 @@ fun App() {
                             }
                             Spacer(Modifier.height(16.dp))
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text("Settings", color = t.ink, fontSize = EditorTypography.headline, fontWeight = FontWeight.Bold, fontFamily = headlineFont,
+                                Text("SETTINGS", color = t.ink, fontSize = EditorTypography.headline, fontWeight = FontWeight.Bold, fontFamily = headlineFont,
                                     modifier = Modifier.weight(1f))
                                 AppearanceBox()
                             }
@@ -1591,7 +1545,7 @@ fun App() {
                                                 }
                                         }
                                         Spacer(Modifier.height(6.dp))
-                                        Text(when (id) { EditorThemeId.CARBON_LIME -> "Deep Aubergine"; EditorThemeId.CHARCOAL_AMBER -> "Mocha"; EditorThemeId.CABERNET -> "Charcoal" }, color = t.ink,
+                                        Text(when (id) { EditorThemeId.CARBON_LIME -> "Deep Aubergine"; EditorThemeId.CHARCOAL_AMBER -> "Mocha"; EditorThemeId.CABERNET -> "Charcoal"; EditorThemeId.CREAM_AMBER -> "Cream" }, color = t.ink,
                                             fontSize = EditorTypography.label, fontWeight = FontWeight.SemiBold, maxLines = 1)
                                     }
                                 }

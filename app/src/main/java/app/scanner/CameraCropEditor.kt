@@ -366,7 +366,7 @@ if (screen == "camera") {
                 Box(Modifier.align(Alignment.BottomEnd).padding(16.dp)
                     .clip(RoundedCornerShape(999.dp)).background(t.accentFill)
                     .padding(horizontal = 12.dp, vertical = 6.dp)) {
-                    Text("$batchCount pages", color = t.onAccent,
+                    Text("$batchCount pages", color = t.onAccentFill,
                         fontSize = EditorTypography.label, fontWeight = FontWeight.Bold)
                 }
             }

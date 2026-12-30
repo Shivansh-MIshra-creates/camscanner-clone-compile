@@ -347,7 +347,7 @@ fun OverlayLabel(text: String, modifier: Modifier = Modifier, numeric: Boolean =
     )
 }
 
-/** Panel title: Sora heading, same slot at the top of every window panel. */
+/** Panel title: Oswald heading, same slot at the top of every window panel. */
 @Composable
 fun PanelTitle(text: String) {
     val t = theme()
