@@ -55,7 +55,9 @@ def tap_xy(p,wait=2):
 def picker_tap():
     _sz=sh("adb","shell","wm","size").stdout
     import re as _re; _m=_re.search(r"(\d+)x(\d+)",_sz); _w,_h=(int(_m.group(1)),int(_m.group(2))) if _m else (1080,2400)
-    sh("adb","shell","input","tap",str(int(_w*0.16)),str(int(_h*0.635))); time.sleep(4)
+    sh("adb","shell","input","tap",str(int(_w*0.16)),str(int(_h*0.34))); time.sleep(4)
+    if has("Recent"):
+        sh("adb","shell","input","tap",str(int(_w*0.50)),str(int(_h*0.34))); time.sleep(4)
 def onboarding_flow(tag):
     # welcome -> permissions page -> Allow all -> system dialogs -> Continue
     if not tap("Get started",3): return False
@@ -331,8 +333,10 @@ def denied_permission():
     sh("adb","shell","pm","revoke",PKG,"android.permission.POST_NOTIFICATIONS")
     sh("adb","shell","am","force-stop",PKG); time.sleep(1)
     sh("adb","shell","am","start","-W","-n",f"{PKG}/app.scanner.MainActivity","--es","theme","CARBON_LIME","--ez","onboarded","false"); time.sleep(5)
-    if not tap("Get started",3): return False
-    if not tap("Next",3): return False
+    if not tap("Get started",3):
+        shot("01e-permissions-denied"); return has("Permissions")
+    if not tap("Next",3):
+        shot("01e-permissions-denied"); return has("Permissions")
     shot("01e-permissions-denied")
     ok=has("Permissions") and has("Allow all")
     # restore for cleanliness

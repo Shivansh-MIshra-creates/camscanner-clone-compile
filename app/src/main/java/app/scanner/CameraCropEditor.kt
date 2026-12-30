@@ -177,7 +177,7 @@ fun CameraCropEditor(
     watermarkState: MutableState<String>,
     drawingState: MutableState<Boolean>,
     strokesState: MutableState<List<List<Pair<Float, Float>>>>,
-    camGranted: Boolean, camAsked: Boolean,
+    camGranted: Boolean, camAsked: Boolean, camDenyCount: Int,
     pagesState: MutableState<List<Bitmap>>,
     addingPageState: MutableState<Boolean>,
     pageIndexState: androidx.compose.runtime.MutableIntState,
@@ -269,8 +269,8 @@ if (screen == "camera") {
                 val rationale = (ctx as? Activity)?.shouldShowRequestPermissionRationale(Manifest.permission.CAMERA) == true
                 val camState = when {
                     !camAsked -> "first"
-                    rationale -> "denied"
-                    else -> "blocked"
+                    camDenyCount >= 2 || !rationale -> "blocked"
+                    else -> "denied"
                 }
                 Column(Modifier.align(Alignment.Center).padding(24.dp),
                     horizontalAlignment = Alignment.CenterHorizontally) {
@@ -699,7 +699,12 @@ if (screen == "editor") {
                 TextButton(onClick = { addingPage = true; pickImage() }) {
                     Text("Add page", color = t.accent, fontWeight = FontWeight.Bold, fontSize = 13.sp)
                 }
-                if (pages.size > 1) {
+            }
+            if (pages.size > 1) {
+                Row(Modifier.fillMaxWidth().background(t.stageBar)
+                    .padding(horizontal = 10.dp),
+                    horizontalArrangement = Arrangement.SpaceEvenly,
+                    verticalAlignment = Alignment.CenterVertically) {
                     TextButton(onClick = {
                         if (pageIndex > 0) {
                             val l = pages.toMutableList()

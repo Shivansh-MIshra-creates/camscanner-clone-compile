@@ -374,6 +374,7 @@ fun App() {
     var camGranted by remember { mutableStateOf(
         ContextCompat.checkSelfPermission(ctx, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) }
     var camAsked by remember { mutableStateOf(prefs.getBoolean("camAsked", false)) }
+    var camDenyCount by remember { mutableIntStateOf(prefs.getInt("camDenyCount", 0)) }
     // Settings return refresh: re-read permission on every ON_RESUME.
     val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
     androidx.compose.runtime.DisposableEffect(lifecycleOwner) {
@@ -392,7 +393,8 @@ fun App() {
     val permLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()) { res ->
         res[Manifest.permission.CAMERA]?.let { camGranted = it; camAsked = true
-            prefs.edit().putBoolean("camAsked", true).apply() }
+            camDenyCount = if (it) 0 else camDenyCount + 1
+            prefs.edit().putBoolean("camAsked", true).putInt("camDenyCount", camDenyCount).apply() }
         res[Manifest.permission.POST_NOTIFICATIONS]?.let { notifGranted = it }
     }
     fun askPerms(vararg perms: String) { permLauncher.launch(arrayOf(*perms)) }
@@ -513,7 +515,7 @@ fun App() {
             CameraCropEditor(t, headlineFont, reducedMotion, ctx,
                 screenState, toolState, bmpState, statusState, ocrTextState, lastFileState, lastPdfState,
                 docsTickState, filterState, brightState, cropInsetState, watermarkState, drawingState,
-                strokesState, camGranted, camAsked, pagesState, addingPageState, pageIndexState, { askPerms(it) },
+                strokesState, camGranted, camAsked, camDenyCount, pagesState, addingPageState, pageIndexState, { askPerms(it) },
                 { pickImage.launch("image/*") }, { pickPdf.launch("application/pdf") },
                 { edited() })
         }
