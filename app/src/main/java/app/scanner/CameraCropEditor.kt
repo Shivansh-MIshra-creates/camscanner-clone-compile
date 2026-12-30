@@ -137,6 +137,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.key
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.unit.IntOffset
 import app.scanner.editor.v2.CheckmarkDraw
 import app.scanner.editor.v2.LocalReducedMotion
@@ -622,7 +623,7 @@ if (screen == "editor") {
                                 fontWeight = FontWeight.SemiBold),
                             cursorBrush = androidx.compose.ui.graphics.SolidColor(t.accent),
                             modifier = Modifier.weight(1f)
-                                .androidx.compose.ui.focus.focusRequester(titleFocus)
+                                .focusRequester(titleFocus)
                                 .semantics { contentDescription = "Document title" })
                         TextButton(onClick = {
                             titlePrefs.edit().putString("docTitle", docTitle).apply()
