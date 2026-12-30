@@ -197,6 +197,20 @@ def motion_onboarding():
     sh("adb","pull","/sdcard/onboarding.mp4",out)
     return os.path.exists(out) and os.path.getsize(out)>10000
 step("motion-onboarding-video",motion_onboarding)
+def denied_permission():
+    sh("adb","shell","pm","revoke",PKG,"android.permission.CAMERA")
+    sh("adb","shell","pm","revoke",PKG,"android.permission.POST_NOTIFICATIONS")
+    sh("adb","shell","am","force-stop",PKG); time.sleep(1)
+    sh("adb","shell","am","start","-W","-n",f"{PKG}/app.scanner.MainActivity","--es","theme","CARBON_LIME","--ez","onboarded","false"); time.sleep(5)
+    if not tap("Get started",3): return False
+    if not tap("Next",3): return False
+    shot("01e-permissions-denied")
+    ok=has("Permissions") and has("Allow all")
+    # restore for cleanliness
+    sh("adb","shell","pm","grant",PKG,"android.permission.CAMERA")
+    sh("adb","shell","pm","grant",PKG,"android.permission.POST_NOTIFICATIONS")
+    return ok
+step("permissions-denied-shot",denied_permission)
 step("process-alive",lambda: bool(sh("adb","shell","pidof",PKG).stdout.strip()))
 passed=sum(1 for _,o in results if o)
 open(f"{OUT}/index.txt","w").write("\n".join(f"{'PASS' if o else 'FAIL'} {n}" for n,o in results)+f"\nWALK {passed}/{len(results)}")

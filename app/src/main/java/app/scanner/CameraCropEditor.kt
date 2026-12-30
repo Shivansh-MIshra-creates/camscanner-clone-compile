@@ -203,6 +203,8 @@ if (screen == "camera") {
     var flashOn by remember { mutableStateOf(false) }
     var batchCount by remember { mutableIntStateOf(0) }
     var focusPt by remember { mutableStateOf<Offset?>(null) }
+    var cameraReady by remember { mutableStateOf(false) }
+    var cameraFailed by remember { mutableStateOf(false) }
     val imageCapture = remember { androidx.camera.core.ImageCapture.Builder().build() }
     Column(Modifier.fillMaxSize().background(Color.Black)) {
         Row(Modifier.fillMaxWidth().background(Color.Black).statusBarsPadding()
@@ -251,7 +253,8 @@ if (screen == "camera") {
                                     c as androidx.lifecycle.LifecycleOwner,
                                     androidx.camera.core.CameraSelector.DEFAULT_BACK_CAMERA,
                                     preview, imageCapture)
-                            }.onFailure { status = "Camera unavailable: ${it.message}" }
+                                cameraReady = true
+                            }.onFailure { cameraFailed = true }
                         }, ContextCompat.getMainExecutor(c))
                         pv
                     }, modifier = Modifier.fillMaxSize())
@@ -271,8 +274,31 @@ if (screen == "camera") {
                     }
                 }
             }
-            // Auto edge-detection overlay: accent corner brackets
+            if (camGranted && cameraFailed) {
+                Column(Modifier.align(Alignment.Center).padding(24.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally) {
+                    Icon(Icons.Outlined.PhotoCamera, null, tint = Color.White, modifier = Modifier.size(44.dp))
+                    Spacer(Modifier.height(12.dp))
+                    Text("No camera found on this device. Import a page instead.",
+                        color = Color.White, fontSize = 15.sp, textAlign = TextAlign.Center)
+                    Spacer(Modifier.height(16.dp))
+                    Button(onClick = { pickImage() }, Modifier.height(52.dp),
+                        shape = RoundedCornerShape(16.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = t.accent, contentColor = t.onAccent)) {
+                        Text("Import Images", fontWeight = FontWeight.SemiBold)
+                    }
+                }
+            }
+            if (camGranted && !cameraFailed) {
+                Box(Modifier.align(Alignment.TopCenter).padding(top = 14.dp)
+                    .clip(RoundedCornerShape(999.dp)).background(Color.Black.copy(alpha = 0.55f))
+                    .padding(horizontal = 14.dp, vertical = 7.dp)) {
+                    Text("Align document within frame", color = Color.White, fontSize = 13.sp)
+                }
+            }
+            // Auto edge-detection overlay: complete frame + accent corners
             Canvas(Modifier.fillMaxSize().padding(36.dp)) {
+                drawRect(Color.White.copy(alpha = 0.35f), style = Stroke(width = 1.5f))
                 val arm = 44.dp.toPx(); val sw = 3.dp.toPx()
                 val pts = listOf(
                     Offset(0f, 0f) to (1f to 1f), Offset(size.width, 0f) to (-1f to 1f),
@@ -301,8 +327,8 @@ if (screen == "camera") {
         // Mode strip
         Row(Modifier.fillMaxWidth().background(Color.Black)
             .horizontalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp, vertical = 10.dp),
-            horizontalArrangement = Arrangement.spacedBy(26.dp),
+            .padding(horizontal = 20.dp, vertical = 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(32.dp),
             verticalAlignment = Alignment.CenterVertically) {
             listOf("Extract Text", "To Word", "Sign", "Single", "Batch",
                 "Smart Erase", "ID Cards", "QR Code").forEach { mode ->
@@ -327,7 +353,7 @@ if (screen == "camera") {
                     modifier = Modifier.width(76.dp).clickable { act() }.padding(vertical = 6.dp)) {
                     Icon(icon, label, tint = Color.White, modifier = Modifier.size(26.dp))
                     Spacer(Modifier.height(4.dp))
-                    Text(label, color = Color.White, fontSize = 11.sp, textAlign = TextAlign.Center)
+                    Text(label, color = Color.White, fontSize = 12.sp, textAlign = TextAlign.Center)
                 }
             }
             CamSide(Icons.Outlined.Apps, "All Features") { screen = "home" }
@@ -351,7 +377,7 @@ if (screen == "camera") {
                                         val full = Core.scaleDown(raw, 3000)
                                         mainHandler.post {
                                             bmp = full
-                                            status = "Captured ${full.width}x${full.height}"
+                                            status = "Page captured"
                                             if (camMode == "Batch") batchCount++
                                             else screen = "crop"
                                         }
@@ -359,7 +385,7 @@ if (screen == "camera") {
                                     }) { status = it }
                                 }
                                 override fun onError(e: androidx.camera.core.ImageCaptureException) {
-                                    status = "Capture failed: ${e.message}"
+                                    status = "Capture did not work. Try again."
                                 }
                             })
                     }
@@ -406,7 +432,7 @@ if (screen == "crop") {
                             drawLine(t.accent,
                                 Offset(size.width * a.first, size.height * a.second),
                                 Offset(size.width * c.first, size.height * c.second),
-                                strokeWidth = 2.5f)
+                                strokeWidth = 3.5f)
                         }
                     }
                     @Composable fun Handle(fx: Float, fy: Float, pill: Boolean,
@@ -420,11 +446,11 @@ if (screen == "crop") {
                                          drag.y / (H.value * density))
                                 }
                             }, Alignment.Center) {
-                            if (pill) Box(Modifier.width(34.dp).height(14.dp)
+                            if (pill) Box(Modifier.width(28.dp).height(10.dp)
                                 .clip(RoundedCornerShape(999.dp)).background(t.accent)
-                                .border(2.dp, Color.White, RoundedCornerShape(999.dp)))
-                            else Box(Modifier.size(18.dp).clip(CircleShape).background(t.accent)
-                                .border(2.dp, Color.White, CircleShape))
+                                .border(1.5.dp, Color.White, RoundedCornerShape(999.dp)))
+                            else Box(Modifier.size(14.dp).clip(CircleShape).background(t.accent)
+                                .border(1.5.dp, Color.White, CircleShape))
                         }
                     }
                     pts.forEachIndexed { i, pt ->
@@ -461,11 +487,14 @@ if (screen == "crop") {
                     modifier = Modifier.width(72.dp).clickable { act() }.padding(vertical = 6.dp)) {
                     Icon(icon, label, tint = Color.White, modifier = Modifier.size(24.dp))
                     Spacer(Modifier.height(4.dp))
-                    Text(label, color = Color.White, fontSize = 12.sp)
+                    Text(label, color = Color.White, fontSize = 13.sp)
                 }
             }
             CropBtn(Icons.Outlined.RotateLeft, "Left") { bmp?.let { bmp = Core.rotate(it, -90f) } }
             CropBtn(Icons.Outlined.RotateRight, "Right") { bmp?.let { bmp = Core.rotate(it, 90f) } }
+            CropBtn(Icons.Outlined.RestartAlt, "Reset") {
+                pts = listOf(0.06f to 0.06f, 0.94f to 0.06f, 0.94f to 0.94f, 0.06f to 0.94f)
+            }
             CropBtn(Icons.Outlined.CropFree, "Auto Detect") {
                 pts = listOf(0.06f to 0.06f, 0.94f to 0.06f,
                     0.94f to 0.94f, 0.06f to 0.94f)
@@ -505,7 +534,7 @@ if (screen == "editor") {
                 Icon(Icons.Outlined.ArrowBack, "Back", tint = Color.White, modifier = Modifier.size(24.dp))
             }
             Column(Modifier.weight(1f)) {
-                Text(docTitle, color = Color.White, fontSize = 17.sp,
+                Text(docTitle, color = Color.White, fontSize = 16.sp,
                     fontWeight = FontWeight.SemiBold, maxLines = 1)
                 Canvas(Modifier.fillMaxWidth(0.92f).height(2.dp)) {
                     var x = 0f
@@ -515,6 +544,13 @@ if (screen == "editor") {
                         x += 18f
                     }
                 }
+            }
+            if (bmp != null) Box(Modifier.clip(RoundedCornerShape(999.dp))
+                .background(Color.White.copy(alpha = 0.14f))
+                .clickable { compare = !compare }
+                .padding(horizontal = 14.dp, vertical = 8.dp)) {
+                Text(if (compare) "Showing original" else "Compare",
+                    color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
             }
         }
         val b = bmp
@@ -554,14 +590,6 @@ if (screen == "editor") {
                     Image((if (compare) b else edited()!!).asImageBitmap(), null,
                         Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
                 }
-                Box(Modifier.align(Alignment.TopEnd).padding(12.dp)
-                    .clip(RoundedCornerShape(999.dp))
-                    .background(Color.Black.copy(alpha = 0.55f))
-                    .clickable { compare = !compare }
-                    .padding(horizontal = 14.dp, vertical = 8.dp)) {
-                    Text(if (compare) "Showing original" else "Compare",
-                        color = Color.White, fontSize = 13.sp)
-                }
                 if (drawing) {
                     Row(Modifier.align(Alignment.BottomCenter).padding(12.dp),
                         horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -579,7 +607,8 @@ if (screen == "editor") {
                         }
                     }
                 }
-                if (status.isNotBlank()) {
+                if (status.isNotBlank() && status != "Page ready" && status != "Page captured" &&
+                    status != "Edges detected") {
                     Text(status, color = Color.White.copy(alpha = 0.85f), fontSize = 12.sp,
                         modifier = Modifier.align(Alignment.BottomStart).padding(12.dp)
                             .clip(RoundedCornerShape(999.dp))
@@ -598,8 +627,8 @@ if (screen == "editor") {
                         Core.scaleDown(Core.filter(b, f, 0f, 0f), 240)
                     }
                     Column(horizontalAlignment = Alignment.CenterHorizontally,
-                        modifier = Modifier.width(84.dp).clickable { filter = f }) {
-                        Box(Modifier.fillMaxWidth().height(76.dp)
+                        modifier = Modifier.width(92.dp).clickable { filter = f }) {
+                        Box(Modifier.fillMaxWidth().height(88.dp)
                             .clip(RoundedCornerShape(6.dp))
                             .border(if (selected) 2.5.dp else 0.dp, t.accent,
                                 RoundedCornerShape(6.dp))) {
@@ -631,7 +660,7 @@ if (screen == "editor") {
                             .padding(vertical = 6.dp)) {
                         Icon(icon, label, tint = Color.White, modifier = Modifier.size(24.dp))
                         Spacer(Modifier.height(4.dp))
-                        Text(label, color = Color.White, fontSize = 12.sp)
+                        Text(label, color = Color.White, fontSize = 13.sp)
                     }
                 }
                 EdBtn(Icons.Outlined.RotateLeft, "Left") {
@@ -645,7 +674,7 @@ if (screen == "editor") {
                         .addOnSuccessListener { r -> ocrText = r.text
                             status = if (r.text.isBlank()) "No text found on this page."
                             else "Text extracted (${r.text.length} chars)"; sheet = "text" }
-                        .addOnFailureListener { e -> status = "OCR failed: ${e.message}" }
+                        .addOnFailureListener { e -> status = "Reading text did not work. Try again." }
                 }
                 EdBtn(Icons.Outlined.Gesture, "Sign") { drawing = true }
                 Box(Modifier.width(76.dp).height(52.dp)
@@ -659,7 +688,9 @@ if (screen == "editor") {
         }
     }
     // Sheets: adjust / export grouped / extracted text
-    if (sheet != "none") Box(Modifier.align(Alignment.BottomCenter)) {
+    AnimatedVisibility(sheet != "none", Modifier.align(Alignment.BottomCenter),
+        enter = if (reducedMotion) fadeIn(tween(0)) else slideInVertically(tween(260, easing = FastOutSlowInEasing)) { it } + fadeIn(tween(200)),
+        exit = if (reducedMotion) fadeOut(tween(0)) else slideOutVertically(tween(220, easing = FastOutSlowInEasing)) { it } + fadeOut(tween(160))) {
         val b2 = bmp
         Column(Modifier.fillMaxWidth()
             .clip(RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp))
@@ -716,13 +747,13 @@ if (screen == "editor") {
                         SheetRow(Icons.Outlined.PictureAsPdf, "Image to PDF") {
                             bg({ val f = Core.imagesToPdf(ctx, listOf(edited()!!))
                                 mainHandler.post { lastFile = f; lastPdf = f; docsTick++ }
-                                "PDF saved ${f.name} (${f.length()} bytes)" }) { status = it }
+                                "PDF saved" }) { status = it }
                             sheet = "none"
                         }
                         SheetRow(Icons.Outlined.Image, "Save JPG") {
                             bg({ val f = Core.saveJpg(ctx, edited()!!)
                                 mainHandler.post { lastFile = f; docsTick++ }
-                                "Saved ${f.name} (${f.length()} bytes)" }) { status = it }
+                                "Saved" }) { status = it }
                             sheet = "none"
                         }
                         SheetRow(Icons.Outlined.TableChart, "Excel") {
@@ -731,20 +762,20 @@ if (screen == "editor") {
                             if (rows.isEmpty()) status = "Extract Text first, then Excel."
                             else bg({ val f = Core.writeXlsx(ctx, rows)
                                 mainHandler.post { lastFile = f; docsTick++ }
-                                "Excel saved ${f.name}" }) { status = it }
+                                "Excel saved" }) { status = it }
                             sheet = "none"
                         }
                         SheetRow(Icons.Outlined.Slideshow, "PPT") {
                             bg({ val f = Core.writePptx(ctx, "Scan",
                                 ocrText.lines().filter { it.isNotBlank() }, edited())
                                 mainHandler.post { lastFile = f; docsTick++ }
-                                "Slides saved ${f.name}" }) { status = it }
+                                "Slides saved" }) { status = it }
                             sheet = "none"
                         }
                         SheetRow(Icons.Outlined.ViewDay, "Long Image") {
                             bg({ val f = Core.longImage(ctx, listOf(edited()!!))
                                 mainHandler.post { lastFile = f; docsTick++ }
-                                "Long image saved ${f.name}" }) { status = it }
+                                "Long image saved" }) { status = it }
                             sheet = "none"
                         }
                         Text("Tools", color = t.inkSoft, fontSize = 12.sp,
@@ -752,7 +783,7 @@ if (screen == "editor") {
                         SheetRow(Icons.Outlined.Portrait, "ID Photo") {
                             bg({ val f = Core.idPhoto(ctx, edited()!!, 35f, 45f)
                                 mainHandler.post { lastFile = f; docsTick++ }
-                                "ID photo + 4x6 sheet saved (${f.name})" }) { status = it }
+                                "ID photo saved" }) { status = it }
                             sheet = "none"
                         }
                         SheetRow(Icons.Outlined.QrCodeScanner, "QR / Barcode") {
@@ -761,7 +792,7 @@ if (screen == "editor") {
                                 .addOnSuccessListener { codes ->
                                     status = codes.firstOrNull()?.rawValue?.let { "Code: $it" }
                                         ?: "No QR/barcode found on this page." }
-                                .addOnFailureListener { e -> status = "Code scan failed: ${e.message}" }
+                                .addOnFailureListener { e -> status = "Code scan did not work. Try again." }
                             sheet = "none"
                         }
                         SheetRow(Icons.Outlined.PictureAsPdf, "PDF to Image") {
@@ -784,7 +815,7 @@ if (screen == "editor") {
                             val f = lastFile
                             if (f == null) status = "Save something first, then share."
                             else runCatching { shareFile(ctx, f) }
-                                .onFailure { status = "Share failed: ${it.message}" }
+                                .onFailure { status = "Sharing did not work. Try again." }
                             sheet = "none"
                         }
                     }
