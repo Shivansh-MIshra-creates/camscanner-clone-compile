@@ -53,6 +53,9 @@ def find_all(text):
 def tap_xy(p,wait=2):
     sh("adb","shell","input","tap",str(p[0]),str(p[1])); time.sleep(wait); return True
 def picker_tap():
+    for _ in range(10):
+        if has("Recent"): break
+        time.sleep(1)
     _sz=sh("adb","shell","wm","size").stdout
     import re as _re; _m=_re.search(r"(\d+)x(\d+)",_sz); _w,_h=(int(_m.group(1)),int(_m.group(2))) if _m else (1080,2400)
     sh("adb","shell","input","tap",str(int(_w*0.16)),str(int(_h*0.34))); time.sleep(4)
