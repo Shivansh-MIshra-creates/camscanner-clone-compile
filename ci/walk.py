@@ -64,9 +64,12 @@ def picker_tap():
         sh("adb","shell","input","tap",str(int(_w*0.16)),str(int(_h*0.34))); time.sleep(4)
 def onboarding_flow(tag):
     # welcome -> permissions page -> Allow all -> system dialogs -> Continue
-    if not tap("Get started",3): return False
     shot(f"01a-features-{tag}")
     if not tap("Next",3): return False
+    shot(f"01a2-onboarding-p2-{tag}")
+    if not tap("Next",3): return False
+    shot(f"01a3-onboarding-p3-{tag}")
+    if not tap("Get started",3): return False
     shot(f"01b-permissions-{tag}")
     ok = has("Camera") and has("Notifications") and (has("Allow all") or has("Continue"))
     if tap("Allow all",3):
@@ -124,14 +127,14 @@ step("install",lambda: "Success" in sh("adb","install","-r","app/build/outputs/a
 sh("adb","shell","pm","clear",PKG)
 def launch():
     sh("adb","shell","am","start","-W","-n",f"{PKG}/app.scanner.MainActivity"); time.sleep(6)
-    if find("Get started") is None and find("Scanner") is None:
+    if find("Scan anything") is None and find("Scanner") is None:
         sh("adb","shell","monkey","-p",PKG,"-c","android.intent.category.LAUNCHER","1"); time.sleep(6)
     open(f"{OUT}/logcat.txt","w").write(sh("adb","logcat","-d","-t","300").stdout[-20000:])
     return True
 step("launch",launch)
 shot("01-onboarding")
 open(f"{OUT}/logcat.txt","w").write(sh("adb","logcat","-d","-t","300").stdout)
-step("onboarding-visible",lambda: has("Get started"))
+step("onboarding-visible",lambda: has("Scan anything"))
 step("onboarding-permissions-flow",lambda: onboarding_flow("first"))
 shot("02-home")
 step("home-clean",lambda: has("Smart Scan") and has("Import Images") and has("Tools"))
@@ -145,7 +148,7 @@ def onboarding_theme(enum,name):
     sh("adb","shell","am","force-stop",PKG); time.sleep(1)
     sh("adb","shell","am","start","-W","-n",f"{PKG}/app.scanner.MainActivity","--es","theme",enum,"--ez","onboarded","false"); time.sleep(5)
     shot(f"01-onboarding-{name}")
-    ok=has("Get started")
+    ok=has("Scan anything")
     ok2=onboarding_flow(name); shot(f"02-home-{name}")
     return ok and ok2
 for enum,name in [("CARBON_LIME","aubergine"),("CHARCOAL_AMBER","mocha"),("CABERNET","charcoal")]:
@@ -307,8 +310,8 @@ def motion_onboarding():
     time.sleep(1)
     sh("adb","shell","am","start","-W","-n",f"{PKG}/app.scanner.MainActivity","--es","theme","CARBON_LIME","--ez","onboarded","false")
     time.sleep(5); shot("11-onboarding-anim")
-    tap("Get started",4); shot("11b-features-anim")
-    tap("Next",3)
+    tap("Next",4); shot("11b-features-anim")
+    tap("Next",3); tap("Get started",3)
     return has("Permissions") or has("Allow all")
 step("motion-onboarding-video",motion_onboarding)
 def denied_permission():
@@ -316,11 +319,10 @@ def denied_permission():
     sh("adb","shell","pm","revoke",PKG,"android.permission.POST_NOTIFICATIONS")
     sh("adb","shell","am","force-stop",PKG); time.sleep(1)
     sh("adb","shell","am","start","-W","-n",f"{PKG}/app.scanner.MainActivity","--es","theme","CARBON_LIME","--ez","onboarded","false"); time.sleep(5)
-    if not has("Get started") and not has("Scanner"):
+    if not has("Scan anything") and not has("Scanner"):
         sh("adb","shell","am","start","-W","-n",f"{PKG}/app.scanner.MainActivity","--es","theme","CARBON_LIME","--ez","onboarded","false"); time.sleep(5)
+    tap("Next",3); tap("Next",3)
     if not tap("Get started",3):
-        shot("01e-permissions-denied"); return has("Permissions")
-    if not tap("Next",3):
         shot("01e-permissions-denied"); return has("Permissions")
     shot("01e-permissions-denied")
     ok=has("Permissions") and has("Allow all")
