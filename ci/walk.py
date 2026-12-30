@@ -466,7 +466,7 @@ def stubs_flow():
     shot("20d-formula")
     tap("Back",2)
     # Erase (bmp from earlier import) then Restore
-    ok=tap("Tools",2) and tap("Erase",3) and ok
+    ok=tap("Tools",2) and ok; swipe_up(); swipe_up(); ok=tap("Erase",3) and ok
     if has("Import page"):
         tap("Import page",3); time.sleep(2); picker_tap(); tap("Next",3); tap("Back",3)
         tap("Tools",2); tap("Erase",3)
@@ -474,12 +474,12 @@ def stubs_flow():
     shot("20e-smart-erase")
     ok=tap("Apply erased page",2) and ok
     tap("Back",2)
-    ok=tap("Tools",2) and tap("Restore",3) and ok
+    ok=tap("Tools",2) and ok; swipe_up(); swipe_up(); ok=tap("Restore",3) and ok
     ok=tap("Restore original",3) and ok and has("Original restored")
     shot("20f-restore")
     tap("Back",2)
     # Widgets
-    ok=tap("Tools",2) and tap("Widgets",3) and ok and has("2x2 widget preview")
+    ok=tap("Tools",2) and ok; swipe_up(); swipe_up(); ok=tap("Widgets",3) and ok and has("2x2 widget preview")
     shot("20g-widgets")
     ok=tap("Add widget",3) and ok
     shot("20h-widget-add")
@@ -499,7 +499,8 @@ def bulk_execution():
         shot("21b-bulk-share-chooser")
         sh("adb","shell","input","keyevent","BACK"); time.sleep(2)
     else: ok=False
-    ok=tap_last("Delete",2) and ok
+    dels=find_all("Delete")
+    ok=(tap_xy(dels[0],2) if dels else False) and ok
     shot("21c-bulk-delete-confirm")
     ok=ok and has("Delete 2 documents?")
     ok=tap_last("Delete",3) and ok and has("Deleted 2 document")
