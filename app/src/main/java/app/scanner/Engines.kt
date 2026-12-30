@@ -267,14 +267,14 @@ object Engines {
         // streak into the erased band.
         fun medRow(y: Int, x: Int): Int {
             val rs = ArrayList<Int>(); val gs = ArrayList<Int>(); val bs = ArrayList<Int>()
-            for (xx in max(0, x - 15)..min(w - 1, x + 15)) {
+            for (xx in max(0, x - 30)..min(w - 1, x + 30)) {
                 val c = px[y * w + xx]; rs.add(Color.red(c)); gs.add(Color.green(c)); bs.add(Color.blue(c))
             }
             rs.sort(); gs.sort(); bs.sort(); val m = rs.size / 2
             return Color.rgb(rs[m], gs[m], bs[m])
         }
-        val top = IntArray(w) { medRow(y0 - 1, it) }
-        val bot = IntArray(w) { medRow(y1, it) }
+        val top = IntArray(w) { medRow(max(0, y0 - 6), it) }
+        val bot = IntArray(w) { medRow(min(h - 1, y1 + 5), it) }
         for (y in y0 until y1) {
             val f = (y - y0 + 1).toFloat() / (y1 - y0 + 1)
             for (x in x0 until x1) {

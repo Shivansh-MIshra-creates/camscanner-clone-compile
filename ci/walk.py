@@ -479,7 +479,7 @@ def stubs_flow():
     shot("20f-restore")
     tap("Back",2)
     # Widgets
-    ok=tap("Tools",2) and ok; swipe_up(); swipe_up(); ok=tap("Widgets",3) and ok and has("2x2 widget preview")
+    ok=tap("Tools",2) and ok; swipe_up(); swipe_up(); swipe_up(); ok=tap("Widgets",3) and ok and has("2x2 widget preview")
     shot("20g-widgets")
     ok=tap("Add widget",3) and ok
     shot("20h-widget-add")
