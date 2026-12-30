@@ -287,18 +287,60 @@ object Engines {
             f(focalY) - (f(focalY) - f(offsetY)) * ratio + f(panY))
     }
 
-    /** Display-only duplicate titles: same stem (any extension, any case)
-     *  after the first gets " (2)", " (3)"... before its extension.
+    /** Proper plural copy (F-04): plural(1, "page") = "1 page",
+     *  plural(4, "page") = "4 pages". Irregular plural via [many]. */
+    fun plural(count: Int, one: String, many: String = one + "s"): String =
+        "$count " + if (count == 1) one else many
+
+    /** Human display title (F-04): extension hidden, machine stamps
+     *  prettified. "Slides-20261230-110803.pptx" -> "Slides \u00b7 30 Dec 11:08",
+     *  "Scanner_20261230_110803-p1.jpg" / "Scan-20261230-110803-p1.jpg" ->
+     *  "Scanner page 1" / "Scan page 1", "seed-01.png" -> "Seed 01",
+     *  "My Report.pdf" -> "My Report". Display only; disk names unchanged. */
+    fun displayTitle(name: String): String {
+        val dot = name.lastIndexOf('.')
+        var stem = if (dot > 0) name.substring(0, dot) else name
+        val locked = stem.endsWith("-locked", true)
+        if (locked) stem = stem.dropLast("-locked".length)
+        // Trailing page suffix from PDF-to-image exports: -p1 / _p1.
+        var page: String? = null
+        Regex("""[-_]p(\d+)$""").find(stem)?.let {
+            page = it.groupValues[1]; stem = stem.substring(0, it.range.first)
+        }
+        // Machine stamp yyyyMMdd[-_]HHmmss -> "30 Dec 11:08".
+        var when_: String? = null
+        Regex("""[-_](\d{4})(\d{2})(\d{2})[-_](\d{2})(\d{2})\d{2}$""").find(stem)?.let {
+            val months = listOf("Jan", "Feb", "Mar", "Apr", "May", "Jun",
+                "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
+            val mo = it.groupValues[2].toIntOrNull() ?: 0
+            if (mo in 1..12) {
+                when_ = "${it.groupValues[3].toInt()} ${months[mo - 1]} " +
+                    "${it.groupValues[4]}:${it.groupValues[5]}"
+                stem = stem.substring(0, it.range.first)
+            }
+        }
+        // "Scanner 30-12-2026 11.08" style editor titles stay readable:
+        // separators to spaces, camelCase split, collapse whitespace.
+        var base = stem.replace('_', ' ').replace('-', ' ')
+            .replace(Regex("(?<=[a-z])(?=[A-Z])"), " ")
+            .replace(Regex("\\s+"), " ").trim()
+        if (base.isEmpty()) base = "Document"
+        base = base.replaceFirstChar { it.uppercase() }
+        val titled = if (page != null) "$base page $page" else base
+        val dated = if (when_ != null) "$titled \u00b7 $when_" else titled
+        return if (locked) "$dated (locked)" else dated
+    }
+
+    /** Display-only titles: human title per name; duplicates (same human
+     *  title, any extension/case) after the first get " (2)", " (3)"...
      *  File names on disk are never changed. */
     fun displayTitles(names: List<String>): List<String> {
         val seen = HashMap<String, Int>()
         return names.map { name ->
-            val dot = name.lastIndexOf('.')
-            val stem = if (dot > 0) name.substring(0, dot) else name
-            val ext = if (dot > 0) name.substring(dot) else ""
-            val n = (seen[stem.lowercase()] ?: 0) + 1
-            seen[stem.lowercase()] = n
-            if (n == 1) name else "$stem ($n)$ext"
+            val title = displayTitle(name)
+            val n = (seen[title.lowercase()] ?: 0) + 1
+            seen[title.lowercase()] = n
+            if (n == 1) title else "$title ($n)"
         }
     }
 

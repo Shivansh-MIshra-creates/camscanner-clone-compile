@@ -59,6 +59,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed as lazyItemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -150,9 +152,13 @@ import kotlin.math.cos
 import kotlin.math.roundToInt
 import kotlin.math.sin
 import app.scanner.editor.v2.EditorTheme
+import app.scanner.editor.v2.EditorTypography
 import app.scanner.editor.v2.EditorThemeId
 import app.scanner.editor.v2.theme
 import app.scanner.editor.v2.tokensFor
+import app.scanner.editor.v2.HapticKind
+import app.scanner.editor.v2.SkeletonRows
+import app.scanner.editor.v2.hapticPerformer
 import com.google.mlkit.vision.barcode.BarcodeScanning
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.TextRecognition
@@ -212,7 +218,7 @@ fun shareFile(ctx: Context, f: File) {
         this.type = type; putExtra(Intent.EXTRA_STREAM, uri)
         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     }
-    ctx.startActivity(Intent.createChooser(intent, "Share ${f.name}"))
+    ctx.startActivity(Intent.createChooser(intent, "Share " + Engines.displayTitle(f.name)))
 }
 
 
@@ -373,7 +379,7 @@ fun App() {
                 if (batchPages.isEmpty() && loaded.isNotEmpty()) {
                     batchSkipPersist = true // already on disk; no re-encode
                     batchPages = loaded; batchSel = 0
-                    status = "Batch recovered: ${loaded.size} page(s)"
+                    status = "Batch recovered: " + Engines.plural(loaded.size, "page")
                 }
                 batchLoaded = true
             }
@@ -429,7 +435,7 @@ fun App() {
                     status = "Page ${batchSel + 1} retaken"
                 } else {
                     batchPages = batchPages + b; batchSel = batchPages.lastIndex
-                    status = "Batch: ${batchPages.size} page(s)"
+                    status = "Batch: " + Engines.plural(batchPages.size, "page")
                 }
                 batchReplace = false
             }; "Batch page added" }) { status = it }
@@ -608,12 +614,12 @@ fun App() {
             if (!onboarded && onboardStep == 2) {
                 // Permissions step (Sir 04:43): every permission the app
                 // needs, asked once here, each wired to a real feature.
-                Spacer(Modifier.height(48.dp))
-                Text("Permissions", color = t.ink, fontSize = 42.sp, fontWeight = FontWeight.Bold, fontFamily = headlineFont)
+                Spacer(Modifier.weight(0.6f))
+                Text("Permissions", color = t.ink, fontSize = EditorTypography.display, fontWeight = FontWeight.Bold, fontFamily = headlineFont)
                 Spacer(Modifier.height(8.dp))
                 Text("Two permissions, asked once. Nothing else, and your files still stay on this phone.",
-                    color = t.inkSoft, fontSize = 16.sp)
-                Spacer(Modifier.height(24.dp))
+                    color = t.inkSoft, fontSize = EditorTypography.body)
+                Spacer(Modifier.weight(0.4f))
                 @Composable fun PermRow(index: Int, icon: ImageVector, title: String, reason: String,
                                          granted: Boolean, onAllow: (() -> Unit)?) {
                     val enter = remember(title) { Animatable(if (reducedMotion) 1f else 0f) }
@@ -628,14 +634,14 @@ fun App() {
                         .clip(RoundedCornerShape(20.dp)).background(t.surface)
                         .border(1.dp, t.hairline.copy(alpha = 0.6f), RoundedCornerShape(20.dp))
                         .padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.size(48.dp).clip(CircleShape).background(t.panel), Alignment.Center) {
+                        Box(Modifier.size(48.dp).clip(CircleShape).background(t.chipFill).border(1.dp, t.chipLine, CircleShape), Alignment.Center) {
                             Icon(icon, title, tint = t.accent, modifier = Modifier.size(24.dp))
                         }
                         Spacer(Modifier.width(12.dp))
                         Column(Modifier.weight(1f)) {
-                            Text(title, color = t.ink, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                            Text(title, color = t.ink, fontSize = EditorTypography.body, fontWeight = FontWeight.SemiBold)
                             Text(if (granted) "Allowed. You can change this anytime in Settings."
-                                 else reason, color = t.inkSoft, fontSize = 14.sp)
+                                 else reason, color = t.inkSoft, fontSize = EditorTypography.labelLarge)
                         }
                         if (granted) CheckmarkDraw(t.accent, "Allowed", 22.dp)
                         else if (onAllow != null) {
@@ -669,7 +675,7 @@ fun App() {
                         if (want.isNotEmpty()) permLauncher.launch(want.toTypedArray())
                     }, Modifier.fillMaxWidth().height(56.dp), shape = RoundedCornerShape(20.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = t.accentFill, contentColor = t.onAccentFill)) {
-                        Text("Allow all", fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                        Text("Allow all", fontSize = EditorTypography.bodyLarge, fontWeight = FontWeight.SemiBold)
                     }
                     Spacer(Modifier.height(8.dp))
                 }
@@ -678,11 +684,11 @@ fun App() {
                     colors = ButtonDefaults.buttonColors(
                         containerColor = if (camGranted && notifGranted) t.accent else t.panel,
                         contentColor = if (camGranted && notifGranted) t.onAccent else t.ink)) {
-                    Text("Continue", fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                    Text("Continue", fontSize = EditorTypography.bodyLarge, fontWeight = FontWeight.SemiBold)
                 }
                 TextButton(onClick = { finishOnboarding() }, Modifier.fillMaxWidth()) {
-                    Text("Skip for now — change later in Settings > Apps > Scanner > Permissions",
-                        color = t.inkSoft, fontSize = 12.sp, textAlign = TextAlign.Center)
+                    Text("Skip for now, change later in Settings > Apps > Scanner > Permissions",
+                        color = t.inkSoft, fontSize = EditorTypography.label, textAlign = TextAlign.Center)
                 }
                 return@Column
             }
@@ -779,12 +785,12 @@ fun App() {
                             }
                         }
                     }
-                    Spacer(Modifier.height(8.dp))
+                    Spacer(Modifier.weight(0.5f))
                     // Heading letters cascade with 3D flip
                     Row {
                         "Scanner".forEachIndexed { i, ch ->
                             val lp = seg(0.55f + i * 0.035f, 0.78f + i * 0.035f)
-                            Text(ch.toString(), color = t.ink, fontSize = 42.sp,
+                            Text(ch.toString(), color = t.ink, fontSize = EditorTypography.display,
                                 fontWeight = FontWeight.Bold, fontFamily = headlineFont,
                                 modifier = Modifier.graphicsLayer {
                                     alpha = lp
@@ -797,7 +803,7 @@ fun App() {
                     Spacer(Modifier.height(8.dp))
                     val subP = seg(0.80f, 0.97f)
                     Text("Scan a page, tidy it up, save it as a PDF. It all stays on your phone. No account, nothing sent anywhere.",
-                        color = t.inkSoft, fontSize = 16.sp,
+                        color = t.inkSoft, fontSize = EditorTypography.body,
                         modifier = Modifier.graphicsLayer {
                             alpha = subP; translationY = (1f - subP) * 18f })
                     Spacer(Modifier.height(24.dp))
@@ -807,32 +813,32 @@ fun App() {
                             Box(Modifier.weight(1f).graphicsLayer {
                                     alpha = cp
                                     val sc = 0.7f + cp * 0.3f; scaleX = sc; scaleY = sc }
-                                .clip(RoundedCornerShape(999.dp)).background(t.panel)
-                                .border(1.dp, t.hairline.copy(alpha = 0.6f), RoundedCornerShape(999.dp))
+                                .clip(RoundedCornerShape(999.dp)).background(t.chipFill)
+                                .border(1.dp, t.chipLine, RoundedCornerShape(999.dp))
                                 .height(40.dp).padding(horizontal = 8.dp), Alignment.Center) {
                                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                     Icon(chipIcon, null, tint = t.accent, modifier = Modifier.size(16.dp))
-                                    Text(chip, color = t.ink, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                                    Text(chip, color = t.ink, fontSize = EditorTypography.label, fontWeight = FontWeight.SemiBold)
                                 }
                             }
                         }
                     }
-                    Spacer(Modifier.height(20.dp))
+                    Spacer(Modifier.height(16.dp))
                     listOf("Edges find the page for you", "Filters clean shadows and light", "Exports stay on this phone").forEach { line ->
                         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.height(34.dp)) {
                             CheckmarkDraw(t.accent, "Included", 18.dp)
                             Spacer(Modifier.width(10.dp))
-                            Text(line, color = t.inkSoft, fontSize = 14.sp)
+                            Text(line, color = t.inkSoft, fontSize = EditorTypography.labelLarge)
                         }
                     }
                 } else {
                     // --- Feature page: 3 scanning-themed cards, parallax tilt ---
-                    Text("Made for paper", color = t.ink, fontSize = 42.sp,
+                    Text("Made for paper", color = t.ink, fontSize = EditorTypography.display,
                         fontWeight = FontWeight.Bold, fontFamily = headlineFont)
                     Spacer(Modifier.height(8.dp))
                     Text("Crop it clean, fix the light, send it anywhere.",
-                        color = t.inkSoft, fontSize = 16.sp)
-                    Spacer(Modifier.height(24.dp))
+                        color = t.inkSoft, fontSize = EditorTypography.body)
+                    Spacer(Modifier.weight(0.5f))
                     val cards = listOf(
                         Triple(Icons.Outlined.Crop, "Crop corners snap",
                             "Edges find the page and settle into place."),
@@ -852,15 +858,15 @@ fun App() {
                             .clip(RoundedCornerShape(20.dp)).background(t.surface)
                             .border(1.dp, t.hairline.copy(alpha = 0.6f), RoundedCornerShape(20.dp))
                             .padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Box(Modifier.size(52.dp).clip(CircleShape).background(t.panel),
+                            Box(Modifier.size(52.dp).clip(CircleShape).background(t.chipFill).border(1.dp, t.chipLine, CircleShape),
                                 Alignment.Center) {
                                 if (i == 2 && cp > 0.7f) CheckmarkDraw(t.accent, "Done", 26.dp)
                                 else Icon(icon, title, tint = t.accent, modifier = Modifier.size(26.dp))
                             }
                             Spacer(Modifier.width(12.dp))
                             Column {
-                                Text(title, color = t.ink, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
-                                Text(sub, color = t.inkSoft, fontSize = 14.sp)
+                                Text(title, color = t.ink, fontSize = EditorTypography.body, fontWeight = FontWeight.SemiBold)
+                                Text(sub, color = t.inkSoft, fontSize = EditorTypography.labelLarge)
                             }
                         }
                         Spacer(Modifier.height(12.dp))
@@ -887,7 +893,7 @@ fun App() {
                         interactionSource = startInteraction,
                         shape = RoundedCornerShape(20.dp), colors = ButtonDefaults.buttonColors(containerColor = t.accentFill, contentColor = t.onAccentFill)) {
                         Text(if (onboardStep == 0) "Get started" else "Next",
-                            fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                            fontSize = EditorTypography.bodyLarge, fontWeight = FontWeight.SemiBold)
                     }
                 }
                 TextButton(onClick = { finishOnboarding() }, Modifier.fillMaxWidth()) {
@@ -938,8 +944,8 @@ fun App() {
             @Composable fun AppearanceBox() {
                 // One small appearance button; tap opens the small theme box.
                 Box {
-                    Box(Modifier.size(32.dp).clip(CircleShape).background(t.panel)
-                        .border(1.dp, t.hairline, CircleShape)
+                    Box(Modifier.size(32.dp).clip(CircleShape).background(t.chipFill)
+                        .border(1.dp, t.chipLine, CircleShape)
                         .semantics { contentDescription = "Appearance" }
                         .clickable { showAppearance = !showAppearance }, Alignment.Center) {
                         Icon(Icons.Outlined.Palette, "Appearance", tint = t.accent, modifier = Modifier.size(20.dp))
@@ -1005,16 +1011,10 @@ fun App() {
                 "Widgets" -> Icons.Outlined.Widgets
                 else -> Icons.Outlined.Description
             }
-            // Theme-only icon tints: 3 pastel families derived from THIS
-            // theme's palette. No rainbow, no random hues (Sir 04:35).
-            fun toolTint(name: String): Pair<Color, Color> {
-                val group = when (name) {
-                    "Smart Scan", "Scan", "Extract Text", "QR Code", "ID Cards", "Sign", "Stamp" -> 0
-                    "PDF Tools", "Merge PDF", "Split PDF", "Import PDF", "Lock PDF", "Excel", "PPT", "Slides", "Book" -> 1
-                    else -> 2
-                }
-                return listOf(t.panel to t.accent, t.surface to t.ink, t.panel to t.inkSoft)[group]
-            }
+            // F-02/F-03: ONE chip token + ONE accent for every tool icon.
+            // No per-tool red/gray families; accent only, chip always same.
+            fun toolTint(name: String): Pair<Color, Color> = t.chipFill to t.accent
+            val haptic = hapticPerformer()
             @Composable fun Quick(label: String, index: Int = 0, onClick: () -> Unit) {
                 val interaction = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
                 val pressed by interaction.collectIsPressedAsState()
@@ -1034,24 +1034,24 @@ fun App() {
                 Column(horizontalAlignment = Alignment.CenterHorizontally,
                     modifier = Modifier.width(84.dp).clip(RoundedCornerShape(20.dp))
                         .graphicsLayer { alpha = enter.value; translationY = (1f - enter.value) * 18f }
-                        .clickable(interactionSource = interaction, indication = null) { onClick() }
+                        .clickable(interactionSource = interaction, indication = null) { haptic(HapticKind.ToolTap); onClick() }
                         .padding(vertical = 4.dp)) {
                     Box(Modifier.size(52.dp), Alignment.Center) {
                         val (tintBg, tintFg) = toolTint(label)
                         Box(Modifier.size(52.dp).graphicsLayer { scaleX = 2f - squash; scaleY = squash }.clip(CircleShape)
                             .background(tintBg)
-                            .border(1.dp, t.hairline.copy(alpha = 0.55f), CircleShape), Alignment.Center) {
+                            .border(1.dp, t.chipLine, CircleShape), Alignment.Center) {
                             Icon(toolIcon(label), label, tint = tintFg, modifier = Modifier.size(24.dp))
                         }
                     }
                     Spacer(Modifier.height(6.dp))
-                    Text(label, color = t.ink, fontSize = 12.sp, textAlign = TextAlign.Center, maxLines = 2, lineHeight = 14.sp, modifier = Modifier.heightIn(min = 38.dp))
+                    Text(label, color = t.ink, fontSize = EditorTypography.label, textAlign = TextAlign.Center, maxLines = 2, lineHeight = 16.sp, modifier = Modifier.heightIn(min = 38.dp))
                 }
             }
 
             // Doc row: stagger enter + swipe-actions stretch + drag lift +
             // delete collapse (similar types, scored >=27; reduced = instant).
-            @Composable fun DocRow(f: File, index: Int, displayName: String = f.name) {
+            @Composable fun DocRow(f: File, index: Int, displayName: String = Engines.displayTitle(f.name)) {
                 var deleting by remember(f.absolutePath) { mutableStateOf(false) }
                 var dragging by remember(f.absolutePath) { mutableStateOf(false) }
                 val collapse = remember(f.absolutePath) { Animatable(1f) }
@@ -1066,6 +1066,7 @@ fun App() {
                 }
                 LaunchedEffect(deleting) {
                     if (deleting) {
+                        haptic(HapticKind.DeleteConfirm)
                         if (!reducedMotion) collapse.animateTo(0f, tween(220, easing = FastOutSlowInEasing))
                         f.delete(); docsTick++; status = "Deleted"
                     }
@@ -1074,7 +1075,7 @@ fun App() {
                     .graphicsLayer { alpha = enter.value * collapse.value; translationY = (1f - enter.value) * 16f }
                     .clip(RoundedCornerShape(16.dp))
                     .background(t.danger.copy(alpha = (-offsetX.value / 180f).coerceIn(0f, 0.85f)))) {
-                    Text("Delete", color = t.page, fontSize = 13.sp, fontWeight = FontWeight.Bold,
+                    Text("Delete", color = t.page, fontSize = EditorTypography.label, fontWeight = FontWeight.Bold,
                         modifier = Modifier.align(Alignment.CenterEnd).padding(end = 16.dp))
                     Row(Modifier.fillMaxWidth().height(60.dp)
                         .offset { IntOffset(offsetX.value.roundToInt(), 0) }
@@ -1114,12 +1115,13 @@ fun App() {
                             null, tint = t.accent, modifier = Modifier.size(26.dp))
                         Spacer(Modifier.width(10.dp))
                         Column(Modifier.weight(1f).clickable { selectedDoc = f }) {
-                            Text(displayName, color = t.ink, fontSize = 14.sp, maxLines = 1)
+                            Text(displayName, color = t.ink, fontSize = EditorTypography.labelLarge, maxLines = 1,
+                                modifier = Modifier.semantics { contentDescription = f.name })
                             Text("${f.length() / 1024} KB · " + java.text.SimpleDateFormat("dd MMM", java.util.Locale.US).format(java.util.Date(f.lastModified())),
-                                color = t.inkSoft, fontSize = 12.sp)
+                                color = t.inkSoft, fontSize = EditorTypography.label)
                         }
                         TextButton(onClick = { deleting = true }) {
-                            Text("Delete", color = t.danger, fontSize = 12.sp)
+                            Text("Delete", color = t.inkSoft, fontSize = EditorTypography.label)
                         }
                     }
                 }
@@ -1139,11 +1141,14 @@ fun App() {
             Box(Modifier.weight(1f).fillMaxWidth()
                 .graphicsLayer { translationX = (1f - tabEnter.value) * 36f }) {
                 Column(Modifier.fillMaxSize().verticalScroll(contentScroll)) {
+                    // F-07: brand + Search tools only where scope is tools
+                    // (Home/Tools). Files/Settings carry own title only.
+                    if (tab == "Home" || tab == "Tools") {
                     Spacer(Modifier.height(12.dp))
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Image(painterResource(when (themeId) { EditorThemeId.CARBON_LIME -> R.drawable.logo_aubergine; EditorThemeId.CHARCOAL_AMBER -> R.drawable.logo_mocha; EditorThemeId.CABERNET -> R.drawable.logo_charcoal }), "Scanner logo", modifier = Modifier.size(40.dp))
                         Spacer(Modifier.width(10.dp))
-                        Text("Scanner", color = t.ink, fontSize = 26.sp, fontWeight = FontWeight.Bold, fontFamily = headlineFont,
+                        Text("Scanner", color = t.ink, fontSize = EditorTypography.headline, fontWeight = FontWeight.Bold, fontFamily = headlineFont,
                             modifier = Modifier.weight(1f))
                         AppearanceBox()
                     }
@@ -1163,10 +1168,10 @@ fun App() {
                         Icon(Icons.Outlined.Search, "Search", tint = if (searchFocused) t.accent else t.inkSoft, modifier = Modifier.size(22.dp))
                         Spacer(Modifier.width(10.dp))
                         Box(Modifier.weight(1f)) {
-                            if (query.isEmpty()) Text("Search tools", color = t.inkSoft, fontSize = 16.sp)
+                            if (query.isEmpty()) Text("Search tools", color = t.inkSoft, fontSize = EditorTypography.body)
                             androidx.compose.foundation.text.BasicTextField(query, { query = it },
                                 singleLine = true,
-                                textStyle = TextStyle(color = t.ink, fontSize = 16.sp),
+                                textStyle = TextStyle(color = t.ink, fontSize = EditorTypography.body),
                                 cursorBrush = androidx.compose.ui.graphics.SolidColor(t.accent),
                                 modifier = Modifier.fillMaxWidth()
                                     .onFocusChanged { searchFocused = it.isFocused }
@@ -1177,6 +1182,7 @@ fun App() {
                             .clickable { query = "" }, Alignment.Center) {
                             Icon(Icons.Outlined.Close, "Clear search", tint = t.inkSoft, modifier = Modifier.size(20.dp))
                         }
+                    }
                     }
                     if (status.isNotBlank() && status != "Scan a page, or bring one in from your files.") {
                         Spacer(Modifier.height(8.dp))
@@ -1204,7 +1210,7 @@ fun App() {
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                                 if (success) CheckmarkDraw(t.accent, "Done", 16.dp)
-                                Text(msg, color = t.inkSoft, fontSize = 12.sp)
+                                Text(msg, color = t.inkSoft, fontSize = EditorTypography.label)
                             }
                         }
                     }
@@ -1217,6 +1223,10 @@ fun App() {
                                 "Name" -> list.sortedBy { it.name.lowercase() }
                                 "Size" -> list.sortedByDescending { it.length() }
                                 else -> list.sortedByDescending { it.lastModified() } } }
+                        var docsLoading by remember(docsTick) { mutableStateOf(true) }
+                        LaunchedEffect(docsTick) {
+                            kotlinx.coroutines.delay(350); docsLoading = false
+                        }
                         Spacer(Modifier.height(12.dp))
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             listOf("All documents" to all.size,
@@ -1229,25 +1239,30 @@ fun App() {
                                         .padding(10.dp)) {
                                         Icon(Icons.Outlined.Folder, label, tint = t.accent, modifier = Modifier.size(20.dp))
                                         Spacer(Modifier.height(6.dp))
-                                        Text(label, color = t.ink, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
-                                        Text("$count file(s)", color = t.inkSoft, fontSize = 12.sp)
+                                        Text(label, color = t.ink, fontSize = EditorTypography.label, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                                        Text(Engines.plural(count, "file"), color = t.inkSoft, fontSize = EditorTypography.label)
                                     }
                                 }
                         }
                         Spacer(Modifier.height(16.dp))
-                        if (docs.isEmpty()) {
+                        if (docsLoading) {
+                            SkeletonRows(rows = 4, label = "Loading documents")
+                            Spacer(Modifier.height(8.dp))
+                            Text("Loading documents", color = t.inkSoft,
+                                fontSize = EditorTypography.labelLarge)
+                        } else if (docs.isEmpty()) {
                             Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp))
                                 .background(t.surface)
                                 .border(1.dp, t.hairline.copy(alpha = 0.6f), RoundedCornerShape(20.dp))
                                 .padding(14.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                                Box(Modifier.size(44.dp).clip(CircleShape).background(t.panel), Alignment.Center) {
+                                Box(Modifier.size(44.dp).clip(CircleShape).background(t.chipFill).border(1.dp, t.chipLine, CircleShape), Alignment.Center) {
                                     Icon(Icons.Outlined.Description, null, tint = t.accent, modifier = Modifier.size(26.dp))
                                 }
                                 Spacer(Modifier.height(8.dp))
-                                Text("Your documents will appear here", color = t.ink, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                                Text("Your documents will appear here", color = t.ink, fontSize = EditorTypography.body, fontWeight = FontWeight.SemiBold)
                                 Spacer(Modifier.height(4.dp))
                                 Text("Scan a new document or import an existing file to get started.",
-                                    color = t.inkSoft, fontSize = 14.sp, textAlign = TextAlign.Center)
+                                    color = t.inkSoft, fontSize = EditorTypography.labelLarge, textAlign = TextAlign.Center)
                                 Spacer(Modifier.height(12.dp))
                                 Button(onClick = { tool = "Scan"; screen = "camera" },
                                     Modifier.height(48.dp), shape = RoundedCornerShape(16.dp),
@@ -1264,7 +1279,7 @@ fun App() {
                                 .border(1.dp, t.hairline, RoundedCornerShape(14.dp))
                                 .padding(horizontal = 14.dp, vertical = 6.dp),
                                 verticalAlignment = Alignment.CenterVertically) {
-                                Text("${selectedDocs.size} selected", color = t.ink, fontSize = 14.sp, maxLines = 1, softWrap = false,
+                                Text("${selectedDocs.size} selected", color = t.ink, fontSize = EditorTypography.labelLarge, maxLines = 1, softWrap = false,
                                     fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
                                 TextButton(onClick = {
                                     val files = selectedDocs.map { File(it) }.filter { it.exists() }
@@ -1276,16 +1291,16 @@ fun App() {
                                         }
                                         ctx.startActivity(Intent.createChooser(i, "Share documents"))
                                     }.onFailure { status = "Sharing did not work. Try again." }
-                                }) { Text("Share", color = t.accent, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, maxLines = 1, softWrap = false) }
+                                }) { Text("Share", color = t.accent, fontWeight = FontWeight.SemiBold, fontSize = EditorTypography.label, maxLines = 1, softWrap = false) }
                                 var confirmBulkDelete by remember { mutableStateOf(false) }
                                 TextButton(onClick = { confirmBulkDelete = true }) {
-                                    Text("Delete", color = t.danger, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, maxLines = 1, softWrap = false) }
+                                    Text("Delete", color = t.danger, fontWeight = FontWeight.SemiBold, fontSize = EditorTypography.label, maxLines = 1, softWrap = false) }
                                 if (confirmBulkDelete) {
                                     androidx.compose.material3.AlertDialog(
                                         onDismissRequest = { confirmBulkDelete = false },
                                         containerColor = t.surface,
                                         titleContentColor = t.ink, textContentColor = t.inkSoft,
-                                        title = { Text("Delete ${selectedDocs.size} documents?") },
+                                        title = { Text("Delete " + Engines.plural(selectedDocs.size, "document") + "?") },
                                         text = { Text("Only the selected documents are deleted. This cannot be undone.") },
                                         confirmButton = {
                                             TextButton(onClick = {
@@ -1293,7 +1308,8 @@ fun App() {
                                                 selectedDocs.forEach { File(it).delete() }
                                                 selectedDocs = emptySet(); docsTick++
                                                 confirmBulkDelete = false
-                                                status = "Deleted $n document(s)"
+                                                haptic(HapticKind.DeleteConfirm)
+                                                status = "Deleted " + Engines.plural(n, "document")
                                             }) { Text("Delete", color = t.danger, fontWeight = FontWeight.Bold) }
                                         },
                                         dismissButton = {
@@ -1310,25 +1326,29 @@ fun App() {
                           // Duplicate titles get a (2) suffix, display only.
                           val docTitles = Engines.displayTitles(docs.map { it.name })
                           if (gridMode) {
-                            docs.indices.chunked(2).forEach { row ->
-                                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                    row.forEach { di -> val f = docs[di]
-                                        Column(Modifier.weight(1f).clip(RoundedCornerShape(16.dp))
+                            LazyVerticalGrid(columns = GridCells.Fixed(2),
+                                modifier = Modifier.fillMaxWidth().heightIn(max = 560.dp),
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                items(docs.size, key = { docs[it].absolutePath }) { di ->
+                                    val f = docs[di]
+                                        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
                                             .background(t.surface)
                                             .border(1.dp, t.hairline.copy(alpha = 0.6f), RoundedCornerShape(16.dp))
                                             .clickable { selectedDoc = f }.padding(14.dp)) {
                                             Icon(if (f.extension.equals("pdf", true)) Icons.Outlined.PictureAsPdf else Icons.Outlined.Image,
                                                 f.name, tint = t.accent, modifier = Modifier.size(30.dp))
                                             Spacer(Modifier.height(8.dp))
-                                            Text(docTitles[di], color = t.ink, fontSize = 13.sp, maxLines = 2)
-                                            Text("${f.length() / 1024} KB", color = t.inkSoft, fontSize = 12.sp)
+                                            Text(docTitles[di], color = t.ink, fontSize = EditorTypography.label, maxLines = 2)
+                                            Text("${f.length() / 1024} KB", color = t.inkSoft, fontSize = EditorTypography.label)
                                         }
-                                    }
-                                    if (row.size == 1) Spacer(Modifier.weight(1f))
                                 }
-                                Spacer(Modifier.height(10.dp))
                             }
-                          } else docs.forEachIndexed { i, f -> DocRow(f, i, docTitles[i]) }
+                          } else LazyColumn(Modifier.fillMaxWidth().heightIn(max = 528.dp)) {
+                            lazyItemsIndexed(docs, key = { _, f -> f.absolutePath }) { i, f ->
+                                DocRow(f, i, docTitles[i])
+                            }
+                          }
                         }
                     }
                     when (tab) {
@@ -1347,30 +1367,40 @@ fun App() {
                                 Quick("ID Photo", 6) { openTool("ID Photo") }
                                 Quick("All Tools", 7) { tab = "Tools" }
                             }
-                            Spacer(Modifier.height(24.dp))
+                            Spacer(Modifier.height(16.dp))
                             Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp))
                                 .background(t.surface).border(1.dp, t.hairline.copy(alpha = 0.6f), RoundedCornerShape(20.dp))
                                 .padding(10.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text("Recents", color = t.ink, fontSize = 20.sp, fontWeight = FontWeight.Bold, fontFamily = headlineFont,
+                                Text("Recents", color = t.ink, fontSize = EditorTypography.title, fontWeight = FontWeight.Bold, fontFamily = headlineFont,
                                     modifier = Modifier.weight(1f))
-                                TextButton(onClick = { tab = "Files" }) { Text("View All >", color = t.inkSoft, fontSize = 14.sp) }
+                                TextButton(onClick = { tab = "Files" }) { Text("View All >", color = t.inkSoft, fontSize = EditorTypography.labelLarge) }
                             }
                             val docs = remember(docsTick) {
                                 Core.dir(ctx).listFiles()?.sortedByDescending { it.lastModified() }?.take(5) ?: emptyList()
                             }
-                            if (docs.isEmpty()) {
+                            var recentsLoading by remember(docsTick) { mutableStateOf(true) }
+                            LaunchedEffect(docsTick) {
+                                kotlinx.coroutines.delay(350); recentsLoading = false
+                            }
+                            if (recentsLoading) {
+                                Spacer(Modifier.height(4.dp))
+                                SkeletonRows(rows = 3, label = "Loading documents")
                                 Spacer(Modifier.height(8.dp))
+                                Text("Loading documents", color = t.inkSoft,
+                                    fontSize = EditorTypography.labelLarge)
+                            } else if (docs.isEmpty()) {
+                                Spacer(Modifier.height(4.dp))
                                 Box(Modifier.fillMaxWidth(), Alignment.Center) {
-                                    Box(Modifier.size(40.dp).clip(CircleShape).background(t.panel)
-                                        .border(1.dp, t.hairline, CircleShape), Alignment.Center) {
+                                    Box(Modifier.size(32.dp).clip(CircleShape).background(t.chipFill)
+                                        .border(1.dp, t.chipLine, CircleShape), Alignment.Center) {
                                         Icon(Icons.Outlined.Description, null, tint = t.inkSoft, modifier = Modifier.size(20.dp))
                                     }
                                 }
-                                Spacer(Modifier.height(8.dp))
-                                Text("Nothing scanned yet. Your first scan will live here.", color = t.inkSoft, fontSize = 15.sp,
+                                Spacer(Modifier.height(4.dp))
+                                Text("Nothing scanned yet. Your first scan will live here.", color = t.inkSoft, fontSize = EditorTypography.bodySmall,
                                     modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
-                                Spacer(Modifier.height(12.dp))
+                                Spacer(Modifier.height(8.dp))
                                 Row(Modifier.fillMaxWidth(), Arrangement.Center) {
                                     Box(contentAlignment = Alignment.Center) {
                                     val scanDocInteraction = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
@@ -1388,12 +1418,17 @@ fun App() {
                                     }
                                 }
                             } else { val recentTitles = Engines.displayTitles(docs.map { it.name })
-                                docs.forEachIndexed { i, f -> DocRow(f, i, recentTitles[i]) } }
+                                LazyColumn(Modifier.fillMaxWidth().heightIn(max = 330.dp),
+                                    userScrollEnabled = false) {
+                                    lazyItemsIndexed(docs, key = { _, f -> f.absolutePath }) { i, f ->
+                                        DocRow(f, i, recentTitles[i])
+                                    }
+                                } }
                             }
                         }
                         "Tools" -> {
-                            Spacer(Modifier.height(16.dp))
-                            Text("Tools", color = t.ink, fontSize = 26.sp, fontWeight = FontWeight.Bold, fontFamily = headlineFont)
+                            Spacer(Modifier.height(8.dp))
+                            Text("Tools", color = t.ink, fontSize = EditorTypography.headline, fontWeight = FontWeight.Bold, fontFamily = headlineFont)
                             Spacer(Modifier.height(8.dp))
                             val sections = listOf(
                                 "Scan" to listOf("Scan", "Batch Scan", "ID Cards", "ID Photo", "QR Code"),
@@ -1408,9 +1443,9 @@ fun App() {
                                 Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
                                     Icon(Icons.Outlined.SearchOff, null, tint = t.inkSoft, modifier = Modifier.size(36.dp))
                                     Spacer(Modifier.height(10.dp))
-                                    Text("No tools match \"$query\"", color = t.ink, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                                    Text("No tools match \"$query\"", color = t.ink, fontSize = EditorTypography.body, fontWeight = FontWeight.SemiBold)
                                     Spacer(Modifier.height(4.dp))
-                                    Text("Try Scan, PDF or Excel.", color = t.inkSoft, fontSize = 14.sp)
+                                    Text("Try Scan, PDF or Excel.", color = t.inkSoft, fontSize = EditorTypography.labelLarge)
                                     Spacer(Modifier.height(10.dp))
                                     TextButton(onClick = { query = "" }) { Text("Clear search", color = t.accent, fontWeight = FontWeight.SemiBold) }
                                 }
@@ -1418,21 +1453,27 @@ fun App() {
                             sections.forEach { (section, names) ->
                                 val shown = names.filter { query.isBlank() || it.contains(query, true) }
                                 if (shown.isNotEmpty()) {
-                                    Spacer(Modifier.height(12.dp))
-                                    Text(section, color = t.ink, fontSize = 18.sp, fontWeight = FontWeight.Bold, fontFamily = headlineFont)
                                     Spacer(Modifier.height(8.dp))
-                                    shown.chunked(4).forEach { row ->
-                                        Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
-                                            row.forEach { name -> Quick(name, toolIndex++) { openTool(name) } }
-                                            repeat(4 - row.size) { Spacer(Modifier.width(84.dp)) }
+                                    Text(section, color = t.ink, fontSize = EditorTypography.subtitle, fontWeight = FontWeight.Bold, fontFamily = headlineFont)
+                                    Spacer(Modifier.height(8.dp))
+                                    val toolRows = (shown.size + 3) / 4
+                                    val baseIndex = toolIndex; toolIndex += shown.size
+                                    LazyVerticalGrid(columns = GridCells.Fixed(4),
+                                        modifier = Modifier.fillMaxWidth()
+                                            .height((toolRows * 104 + (toolRows - 1) * 8).dp),
+                                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                                        userScrollEnabled = false) {
+                                        items(shown, key = { it }) { name ->
+                                            Box(Modifier.fillMaxWidth(), Alignment.Center) {
+                                                Quick(name, baseIndex + shown.indexOf(name)) { openTool(name) }
+                                            }
                                         }
-                                        Spacer(Modifier.height(8.dp))
                                     }
+                                    Spacer(Modifier.height(8.dp))
                                 }
                             }
-                            Spacer(Modifier.height(16.dp))
-                            // Keep primary actions reachable for walk + users.
                             Spacer(Modifier.height(8.dp))
+                            // Keep primary actions reachable for walk + users.
                             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                 val camInteraction = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
                                 Button(onClick = { tool = "Scan"; screen = "camera" },
@@ -1455,15 +1496,40 @@ fun App() {
                             var sortMode by remember { mutableStateOf("Date") }
                             var gridMode by remember { mutableStateOf(false) }
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text("Files", color = t.ink, fontSize = 26.sp, fontWeight = FontWeight.Bold, fontFamily = headlineFont,
+                                Text("Files", color = t.ink, fontSize = EditorTypography.headline, fontWeight = FontWeight.Bold, fontFamily = headlineFont,
                                     modifier = Modifier.weight(1f))
                                 TextButton(onClick = { sortMode = when (sortMode) { "Date" -> "Name"; "Name" -> "Size"; else -> "Date" } }) {
-                                    Text("Sort: $sortMode ↓", color = t.accent, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.clip(RoundedCornerShape(999.dp)).background(t.panel).border(1.dp, t.hairline, RoundedCornerShape(999.dp)).padding(horizontal = 10.dp, vertical = 6.dp))
+                                    Text("Sort: $sortMode ↓", color = t.accent, fontSize = EditorTypography.label, fontWeight = FontWeight.SemiBold, modifier = Modifier.clip(RoundedCornerShape(999.dp)).background(t.panel).border(1.dp, t.hairline, RoundedCornerShape(999.dp)).padding(horizontal = 10.dp, vertical = 6.dp))
                                 }
                                 Box(Modifier.size(48.dp).semantics { contentDescription = if (gridMode) "List view" else "Grid view" }
                                     .clickable { gridMode = !gridMode }, Alignment.Center) {
                                     Icon(if (gridMode) Icons.Outlined.ViewList else Icons.Outlined.GridView,
                                         if (gridMode) "List view" else "Grid view", tint = if (gridMode) t.accent else t.inkSoft, modifier = Modifier.size(24.dp))
+                                }
+                                AppearanceBox()
+                            }
+                            Spacer(Modifier.height(8.dp))
+                            // F-07: Files searches files, labelled as such.
+                            Row(Modifier.fillMaxWidth().height(48.dp)
+                                .clip(RoundedCornerShape(14.dp)).background(t.panel)
+                                .border(1.dp, t.hairline, RoundedCornerShape(14.dp))
+                                .padding(horizontal = 14.dp),
+                                verticalAlignment = Alignment.CenterVertically) {
+                                Icon(Icons.Outlined.Search, "Search", tint = t.inkSoft, modifier = Modifier.size(22.dp))
+                                Spacer(Modifier.width(10.dp))
+                                Box(Modifier.weight(1f)) {
+                                    if (query.isEmpty()) Text("Search files", color = t.inkSoft, fontSize = EditorTypography.body)
+                                    androidx.compose.foundation.text.BasicTextField(query, { query = it },
+                                        singleLine = true,
+                                        textStyle = TextStyle(color = t.ink, fontSize = EditorTypography.body),
+                                        cursorBrush = androidx.compose.ui.graphics.SolidColor(t.accent),
+                                        modifier = Modifier.fillMaxWidth()
+                                            .semantics { contentDescription = "Search files" })
+                                }
+                                if (query.isNotEmpty()) Box(Modifier.size(48.dp)
+                                    .semantics { contentDescription = "Clear search" }
+                                    .clickable { query = "" }, Alignment.Center) {
+                                    Icon(Icons.Outlined.Close, "Clear search", tint = t.inkSoft, modifier = Modifier.size(20.dp))
                                 }
                             }
                             FilesBody(sortMode, gridMode)
@@ -1477,10 +1543,14 @@ fun App() {
                                     ContextCompat.checkSelfPermission(ctx, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
                             }
                             Spacer(Modifier.height(16.dp))
-                            Text("Settings", color = t.ink, fontSize = 26.sp, fontWeight = FontWeight.Bold, fontFamily = headlineFont)
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text("Settings", color = t.ink, fontSize = EditorTypography.headline, fontWeight = FontWeight.Bold, fontFamily = headlineFont,
+                                    modifier = Modifier.weight(1f))
+                                AppearanceBox()
+                            }
                             Spacer(Modifier.height(8.dp))
-                            Text("Appearance", color = t.ink, fontSize = 18.sp, fontWeight = FontWeight.Bold, fontFamily = headlineFont)
-                            Text("Pick a palette. The whole app changes right away.", color = t.inkSoft, fontSize = 14.sp)
+                            Text("Appearance", color = t.ink, fontSize = EditorTypography.subtitle, fontWeight = FontWeight.Bold, fontFamily = headlineFont)
+                            Text("Pick a palette. The whole app changes right away.", color = t.inkSoft, fontSize = EditorTypography.labelLarge)
                             Spacer(Modifier.height(12.dp))
                             Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp)) {
                                 val cards = EditorThemeId.values().map { Triple(it, tokensFor(it).baseTop, tokensFor(it).accentFill) }
@@ -1522,7 +1592,7 @@ fun App() {
                                         }
                                         Spacer(Modifier.height(6.dp))
                                         Text(when (id) { EditorThemeId.CARBON_LIME -> "Deep Aubergine"; EditorThemeId.CHARCOAL_AMBER -> "Mocha"; EditorThemeId.CABERNET -> "Charcoal" }, color = t.ink,
-                                            fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                                            fontSize = EditorTypography.label, fontWeight = FontWeight.SemiBold, maxLines = 1)
                                     }
                                 }
                             }
@@ -1530,8 +1600,8 @@ fun App() {
                                 Row(Modifier.fillMaxWidth().padding(vertical = 8.dp),
                                     verticalAlignment = Alignment.CenterVertically) {
                                     Column(Modifier.weight(1f)) {
-                                        Text(title, color = t.ink, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
-                                        Text(sub, color = t.inkSoft, fontSize = 14.sp)
+                                        Text(title, color = t.ink, fontSize = EditorTypography.body, fontWeight = FontWeight.SemiBold)
+                                        Text(sub, color = t.inkSoft, fontSize = EditorTypography.labelLarge)
                                     }
                                     val interaction = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
                                     val pressed by interaction.collectIsPressedAsState()
@@ -1555,21 +1625,21 @@ fun App() {
                                 }
                             }
                             Spacer(Modifier.height(20.dp))
-                            Text("Motion", color = t.ink, fontSize = 18.sp, fontWeight = FontWeight.Bold, fontFamily = headlineFont)
+                            Text("Motion", color = t.ink, fontSize = EditorTypography.subtitle, fontWeight = FontWeight.Bold, fontFamily = headlineFont)
                             SettingToggle("Animations", "Micro-animations and transitions.", animOn) {
                                 animOn = it; prefs.edit().putBoolean("animOn", it).apply() }
-                            Text("Effects", color = t.ink, fontSize = 18.sp, fontWeight = FontWeight.Bold, fontFamily = headlineFont)
+                            Text("Effects", color = t.ink, fontSize = EditorTypography.subtitle, fontWeight = FontWeight.Bold, fontFamily = headlineFont)
                             SettingToggle("Edge glow", "The soft light around the screen edge.", glowOn) {
                                 glowOn = it; prefs.edit().putBoolean("glowOn", it).apply() }
                             SettingToggle("Film grain", "Crunchy texture over the background.", grainOn) {
                                 grainOn = it; prefs.edit().putBoolean("grainOn", it).apply() }
-                            Text("Export", color = t.ink, fontSize = 18.sp, fontWeight = FontWeight.Bold, fontFamily = headlineFont)
+                            Text("Export", color = t.ink, fontSize = EditorTypography.subtitle, fontWeight = FontWeight.Bold, fontFamily = headlineFont)
                             SettingToggle("Export alerts", "Notify when an export finishes.", notifOn) {
                                 notifOn = it; prefs.edit().putBoolean("notifOn", it).apply() }
                             Spacer(Modifier.height(16.dp))
-                            Text("Permissions", color = t.ink, fontSize = 18.sp, fontWeight = FontWeight.Bold, fontFamily = headlineFont)
-                            Text("Turning one off opens Android system settings — apps can't switch their own permissions off.",
-                                color = t.inkSoft, fontSize = 14.sp)
+                            Text("Permissions", color = t.ink, fontSize = EditorTypography.subtitle, fontWeight = FontWeight.Bold, fontFamily = headlineFont)
+                            Text("Turning one off opens Android system settings: apps can't switch their own permissions off.",
+                                color = t.inkSoft, fontSize = EditorTypography.labelLarge)
                             Spacer(Modifier.height(12.dp))
                             @Composable fun PermSetting(icon: ImageVector, title: String, reason: String,
                                                         granted: Boolean, onAllow: () -> Unit) {
@@ -1577,14 +1647,14 @@ fun App() {
                                     .background(t.surface)
                                     .border(1.dp, t.hairline.copy(alpha = 0.6f), RoundedCornerShape(20.dp))
                                     .padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                                    Box(Modifier.size(48.dp).clip(CircleShape).background(t.panel), Alignment.Center) {
+                                    Box(Modifier.size(48.dp).clip(CircleShape).background(t.chipFill).border(1.dp, t.chipLine, CircleShape), Alignment.Center) {
                                         Icon(icon, title, tint = t.accent, modifier = Modifier.size(24.dp))
                                     }
                                     Spacer(Modifier.width(12.dp))
                                     Column(Modifier.weight(1f)) {
-                                        Text(title, color = t.ink, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                                        Text(title, color = t.ink, fontSize = EditorTypography.body, fontWeight = FontWeight.SemiBold)
                                         Text(if (granted) "Allowed. $reason" else "Not allowed. $reason",
-                                            color = t.inkSoft, fontSize = 14.sp)
+                                            color = t.inkSoft, fontSize = EditorTypography.labelLarge)
                                     }
                                     if (granted) {
                                         OutlinedButton(onClick = {
@@ -1593,7 +1663,7 @@ fun App() {
                                             runCatching { ctx.startActivity(i) }
                                         }, Modifier.height(48.dp), shape = RoundedCornerShape(16.dp),
                                             colors = ButtonDefaults.outlinedButtonColors(contentColor = t.accent)) {
-                                            Text("Turn off", fontSize = 13.sp)
+                                            Text("Turn off", fontSize = EditorTypography.label)
                                         }
                                     } else {
                                         Button(onClick = onAllow, Modifier.height(48.dp),
@@ -1612,7 +1682,7 @@ fun App() {
                                 if (Build.VERSION.SDK_INT >= 33) askPerms(Manifest.permission.POST_NOTIFICATIONS)
                             }
                             Spacer(Modifier.height(8.dp))
-                            Text("No account needed. Your files stay on this phone.", color = t.inkSoft, fontSize = 14.sp)
+                            Text("No account needed. Your files stay on this phone.", color = t.inkSoft, fontSize = EditorTypography.labelLarge)
                         }
                     }
                     Spacer(Modifier.height(120.dp))
@@ -1648,8 +1718,8 @@ fun App() {
                     .border(1.dp, t.hairline.copy(alpha = 0.6f), RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp))
                     .padding(20.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(f.name, color = t.ink, fontSize = 16.sp, fontWeight = FontWeight.SemiBold,
-                            maxLines = 1, modifier = Modifier.weight(1f))
+                        Text(Engines.displayTitle(f.name), color = t.ink, fontSize = EditorTypography.body, fontWeight = FontWeight.SemiBold,
+                            maxLines = 1, modifier = Modifier.weight(1f).semantics { contentDescription = f.name })
                         Box(Modifier.size(48.dp).clickable { selectedDoc = null }, Alignment.Center) {
                             Icon(Icons.Outlined.Close, "Close", tint = t.inkSoft, modifier = Modifier.size(22.dp))
                         }
@@ -1662,10 +1732,10 @@ fun App() {
                             Arrangement.SpaceBetween, Alignment.CenterVertically) {
                             TextButton(onClick = { pdfPage = (pdfPage - 1).coerceAtLeast(0) },
                                 enabled = pdfPage > 0) { Text("Previous page", color = t.accent) }
-                            Text("Page ${pdfPage + 1} of $pageCount", color = t.inkSoft, fontSize = 13.sp)
+                            Text("Page ${pdfPage + 1} of $pageCount", color = t.inkSoft, fontSize = EditorTypography.label)
                             TextButton(onClick = { pdfPage = (pdfPage + 1).coerceAtMost((pageCount ?: 1) - 1) },
                                 enabled = pdfPage < (pageCount ?: 1) - 1) { Text("Next page", color = t.accent) }
-                        } else Text("Page 1 of 1", color = t.inkSoft, fontSize = 13.sp)
+                        } else Text("Page 1 of 1", color = t.inkSoft, fontSize = EditorTypography.label)
                     }
                     else if (preview != null) Image(preview.asImageBitmap(), f.name,
                         Modifier.fillMaxWidth().height(220.dp).clip(RoundedCornerShape(12.dp)),
@@ -1675,10 +1745,10 @@ fun App() {
                     }
                     Spacer(Modifier.height(10.dp))
                     Text(listOfNotNull("${f.length() / 1024} KB",
-                        pageCount?.let { "$it page(s)" },
+                        pageCount?.let { Engines.plural(it, "page") },
                         java.text.SimpleDateFormat("dd MMM yyyy HH:mm", java.util.Locale.US)
                             .format(java.util.Date(f.lastModified()))).joinToString("  ·  "),
-                        color = t.inkSoft, fontSize = 13.sp)
+                        color = t.inkSoft, fontSize = EditorTypography.label)
                     Spacer(Modifier.height(14.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         if (preview != null) Button(onClick = {
@@ -1695,7 +1765,7 @@ fun App() {
                         }
                         OutlinedButton(onClick = { f.delete(); docsTick++; selectedDoc = null; status = "Deleted" },
                             Modifier.height(52.dp), shape = RoundedCornerShape(16.dp),
-                            colors = ButtonDefaults.outlinedButtonColors(contentColor = t.danger)) {
+                            colors = ButtonDefaults.outlinedButtonColors(contentColor = t.inkSoft)) {
                             Text("Delete")
                         }
                     }
@@ -1721,7 +1791,7 @@ fun App() {
                         horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Icon(Icons.Outlined.PhotoCamera, "Camera Scan", tint = t.onAccentFill,
                             modifier = Modifier.size(26.dp))
-                        Text("Scan", color = t.onAccentFill, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                        Text("Scan", color = t.onAccentFill, fontSize = EditorTypography.body, fontWeight = FontWeight.Bold)
                     }
                 }
             }
@@ -1762,7 +1832,7 @@ fun App() {
                             "Tools" -> Icons.Outlined.Apps; else -> Icons.Outlined.Person }, name,
                             tint = navColor,
                             modifier = Modifier.size(24.dp).graphicsLayer { scaleX = navScale; scaleY = navScale })
-                        Text(name, color = navColor, fontSize = 12.sp,
+                        Text(name, color = navColor, fontSize = EditorTypography.label,
                             fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal)
                         AnimatedVisibility(selected,
                             enter = if (reducedMotion) fadeIn(tween(0)) else fadeIn(tween(180)) + scaleIn(tween(220), initialScale = 0.4f),

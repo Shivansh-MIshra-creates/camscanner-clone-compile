@@ -15,6 +15,14 @@ enum class EditorThemeId(val label:String){ CARBON_LIME("Aubergine + Marigold"),
 data class EditorTokens(val id:EditorThemeId,val desk:Color,val surface:Color,val panel:Color,val ink:Color,val inkSoft:Color,val hairline:Color,val accent:Color,val onAccent:Color,val danger:Color,val page:Color,
  val accentFillO:Color?=null,val onAccentFillO:Color?=null,val palAO:Color?=null,val palCO:Color?=null,val baseTopO:Color?=null,val baseBottomO:Color?=null){
  val highlightFill get()=accent.copy(alpha=0.14f)
+ // F-02 uniform icon chip: ONE chip token everywhere (home/tools/
+ // onboarding/settings). Accent fill only for selected/primary.
+ val surfaceRaised get()=panel; val line get()=hairline
+ val chipFill get()=surfaceRaised; val chipLine get()=line
+ // F-03 accent lock: tool/home/onboarding icons are accent on chipFill,
+ // never per-tool red/gray families. ink/inkSoft = secondary text and
+ // unselected nav only. danger = destructive CONFIRM or selection bar
+ // only, never a resting row action (Files row Delete is inkSoft).
  // Exact Sir palette accent for fills (crimson A31C1B etc.); accent above
  // is the readable text/icon tint derived from it. White on crimson 7.67:1.
  val accentFill get()=accentFillO?:when(id){EditorThemeId.CARBON_LIME->Color(0xFFEAAA00);EditorThemeId.CHARCOAL_AMBER->Color(0xFFC8792C);EditorThemeId.CABERNET->Color(0xFFA31C1B)}
@@ -83,3 +91,12 @@ fun lerpTokens(a:EditorTokens,b:EditorTokens,f:Float):EditorTokens{
  CompositionLocalProvider(LocalEditorTokens provides animated,LocalReducedMotion provides reduced){content()}
 }
 @Composable fun theme():EditorTokens=LocalEditorTokens.current
+
+/** F-01 type tokens: ALL text routes through these sizes. Min label
+ *  13sp; badge (page-number pill only) 12sp. No hardcoded fontSize
+ *  literals outside this object. */
+object EditorTypography{
+ val display=42.sp; val headline=26.sp; val title=20.sp; val subtitle=18.sp
+ val bodyLarge=17.sp; val body=16.sp; val bodySmall=15.sp
+ val labelLarge=14.sp; val label=13.sp; val caption=13.sp; val badge=12.sp
+}

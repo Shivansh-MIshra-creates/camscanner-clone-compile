@@ -149,6 +149,7 @@ import kotlin.math.cos
 import kotlin.math.roundToInt
 import kotlin.math.sin
 import app.scanner.editor.v2.EditorTheme
+import app.scanner.editor.v2.EditorTypography
 import app.scanner.editor.v2.EditorThemeId
 import app.scanner.editor.v2.theme
 import com.google.mlkit.vision.barcode.BarcodeScanning
@@ -157,6 +158,9 @@ import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 import java.io.File
 import app.scanner.editor.v2.EditorTokens
+import app.scanner.editor.v2.HapticKind
+import app.scanner.editor.v2.SkeletonRows
+import app.scanner.editor.v2.hapticPerformer
 import androidx.compose.runtime.MutableState
 
 // Camera / Crop / Editor screens extracted from App (method-size limit).
@@ -204,6 +208,7 @@ fun CameraCropEditor(
     var pages by pagesState
     var addingPage by addingPageState
     var pageIndex by pageIndexState
+    val haptic = hapticPerformer()
 if (screen == "camera") {
     // In-app CameraX camera, CamScanner layout 1:1 (Sir 04:45):
     // X/flash/HD/overflow, full preview, mode strip, All Features
@@ -235,7 +240,7 @@ if (screen == "camera") {
                     modifier = Modifier.size(24.dp))
             }
             Box(Modifier.height(48.dp).padding(horizontal = 8.dp), Alignment.Center) {
-                Text("HD", color = t.onStage, fontSize = 13.sp, fontWeight = FontWeight.Bold,
+                Text("HD", color = t.onStage, fontSize = EditorTypography.label, fontWeight = FontWeight.Bold,
                     modifier = Modifier.border(1.5.dp, t.onStage, RoundedCornerShape(4.dp))
                         .padding(horizontal = 5.dp, vertical = 1.dp))
             }
@@ -283,13 +288,13 @@ if (screen == "camera") {
                             "first" -> "Camera access"
                             "denied" -> "Camera permission is off"
                             else -> "Camera is blocked" },
-                        color = t.onStage, fontSize = 17.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+                        color = t.onStage, fontSize = EditorTypography.bodyLarge, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
                     Spacer(Modifier.height(6.dp))
                     Text(when (camState) {
                             "first" -> "Scanner uses the camera only to scan pages. Photos stay on this phone."
                             "denied" -> "Allow it to scan in the app, or import a page instead."
-                            else -> "Android will not ask again. Turn Camera on in app settings, then come back — this screen updates by itself." },
-                        color = t.onStage, fontSize = 15.sp, textAlign = TextAlign.Center)
+                            else -> "Android will not ask again. Turn Camera on in app settings, then come back: this screen updates by itself." },
+                        color = t.onStage, fontSize = EditorTypography.bodySmall, textAlign = TextAlign.Center)
                     Spacer(Modifier.height(16.dp))
                     if (camState != "blocked") {
                         Button(onClick = { askPerms(Manifest.permission.CAMERA) },
@@ -319,10 +324,10 @@ if (screen == "camera") {
                     horizontalAlignment = Alignment.CenterHorizontally) {
                     Icon(Icons.Outlined.PhotoCamera, null, tint = t.onStage, modifier = Modifier.size(44.dp))
                     Spacer(Modifier.height(12.dp))
-                    Text("No camera on this device", color = t.onStage, fontSize = 17.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+                    Text("No camera on this device", color = t.onStage, fontSize = EditorTypography.bodyLarge, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
                     Spacer(Modifier.height(6.dp))
-                    Text("Import a page instead — everything else works the same.",
-                        color = t.onStage, fontSize = 15.sp, textAlign = TextAlign.Center)
+                    Text("Import a page instead: everything else works the same.",
+                        color = t.onStage, fontSize = EditorTypography.bodySmall, textAlign = TextAlign.Center)
                     Spacer(Modifier.height(16.dp))
                     Button(onClick = { pickImage() }, Modifier.height(52.dp),
                         shape = RoundedCornerShape(16.dp),
@@ -335,7 +340,7 @@ if (screen == "camera") {
                 Box(Modifier.align(Alignment.TopCenter).padding(top = 14.dp)
                     .clip(RoundedCornerShape(999.dp)).background(t.stage.copy(alpha = 0.55f))
                     .padding(horizontal = 14.dp, vertical = 7.dp)) {
-                    Text("Align document within frame", color = t.onStage, fontSize = 13.sp)
+                    Text("Align document within frame", color = t.onStage, fontSize = EditorTypography.label)
                 }
             }
             // Auto edge-detection overlay: complete frame + accent corners
@@ -362,7 +367,7 @@ if (screen == "camera") {
                     .clip(RoundedCornerShape(999.dp)).background(t.accentFill)
                     .padding(horizontal = 12.dp, vertical = 6.dp)) {
                     Text("$batchCount pages", color = t.onAccent,
-                        fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                        fontSize = EditorTypography.label, fontWeight = FontWeight.Bold)
                 }
             }
         }
@@ -376,7 +381,7 @@ if (screen == "camera") {
                 "Smart Erase", "ID Cards", "QR Code").forEach { mode ->
                 Column(horizontalAlignment = Alignment.CenterHorizontally,
                     modifier = Modifier.clickable { camMode = mode; tool = mode }) {
-                    Text(mode, fontSize = 15.sp,
+                    Text(mode, fontSize = EditorTypography.bodySmall,
                         color = if (mode == camMode) t.accent else t.onStage,
                         fontWeight = if (mode == camMode) FontWeight.Bold else FontWeight.Normal)
                     if (mode == camMode) Box(Modifier.padding(top = 4.dp)
@@ -395,7 +400,7 @@ if (screen == "camera") {
                     modifier = Modifier.width(76.dp).clickable { act() }.padding(vertical = 6.dp)) {
                     Icon(icon, label, tint = t.onStage, modifier = Modifier.size(26.dp))
                     Spacer(Modifier.height(4.dp))
-                    Text(label, color = t.onStage, fontSize = 12.sp, textAlign = TextAlign.Center)
+                    Text(label, color = t.onStage, fontSize = EditorTypography.label, textAlign = TextAlign.Center)
                 }
             }
             CamSide(Icons.Outlined.Apps, "All Features") { screen = "home" }
@@ -418,6 +423,7 @@ if (screen == "camera") {
                                             ?: throw IllegalStateException("Capture unreadable")
                                         val full = Core.scaleDown(raw, 3000)
                                         mainHandler.post {
+                                            haptic(HapticKind.Shutter)
                                             bmp = full
                                             status = "Page captured"
                                             if (camMode == "Batch") {
@@ -441,7 +447,7 @@ if (screen == "camera") {
         if (batchCount > 0) {
             TextButton(onClick = { screen = "editor" },
                 Modifier.fillMaxWidth().background(t.stage)) {
-                Text("Done — $batchCount page(s) to editor", color = t.accent,
+                Text("Done: " + Engines.plural(batchCount, "page") + " to editor", color = t.accent,
                     fontWeight = FontWeight.Bold)
             }
         }
@@ -463,7 +469,7 @@ if (screen == "crop") {
             Box(Modifier.size(48.dp).clickable { screen = "home" }, Alignment.Center) {
                 Icon(Icons.Outlined.ArrowBack, "Back", tint = t.onStage, modifier = Modifier.size(24.dp))
             }
-            Text("Crop", color = t.onStage, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
+            Text("Crop", color = t.onStage, fontSize = EditorTypography.title, fontWeight = FontWeight.SemiBold)
         }
         Box(Modifier.weight(1f).fillMaxWidth().background(t.stage)) {
             val b = bmp
@@ -488,7 +494,7 @@ if (screen == "crop") {
                     if (detectMsg.isNotBlank()) Box(Modifier.align(Alignment.TopCenter).padding(top = 14.dp)
                         .clip(RoundedCornerShape(999.dp)).background(t.stage.copy(alpha = 0.65f))
                         .padding(horizontal = 14.dp, vertical = 7.dp)) {
-                        Text(detectMsg, color = t.onStage, fontSize = 13.sp)
+                        Text(detectMsg, color = t.onStage, fontSize = EditorTypography.label)
                     }
                     @Composable fun Handle(fx: Float, fy: Float, pill: Boolean,
                                           move: (Float, Float) -> Unit) {
@@ -542,7 +548,7 @@ if (screen == "crop") {
                     modifier = Modifier.width(72.dp).clickable { act() }.padding(vertical = 6.dp)) {
                     Icon(icon, label, tint = t.onStage, modifier = Modifier.size(24.dp))
                     Spacer(Modifier.height(4.dp))
-                    Text(label, color = t.onStage, fontSize = 12.sp, maxLines = 1)
+                    Text(label, color = t.onStage, fontSize = EditorTypography.label, maxLines = 1)
                 }
             }
             CropBtn(Icons.Outlined.RotateLeft, "Left") { bmp?.let { bmp = Core.rotate(it, -90f) } }
@@ -558,10 +564,10 @@ if (screen == "crop") {
                     mainHandler.post {
                         if (q != null) {
                             pts = q.pts
-                            detectMsg = "Edges detected (${(q.confidence * 100).toInt()}%) — drag corners to adjust"
+                            detectMsg = "Edges detected (${(q.confidence * 100).toInt()}%): drag corners to adjust"
                             status = "Edges detected"
                         } else {
-                            detectMsg = "No clear page edge — drag corners manually"
+                            detectMsg = "No clear page edge: drag corners manually"
                             status = "No clear page edge"
                         }
                     }
@@ -571,6 +577,7 @@ if (screen == "crop") {
             Box(Modifier.size(56.dp).clip(CircleShape).background(t.accentFill)
                 .semantics { contentDescription = "Next" }
                 .clickable {
+                    haptic(HapticKind.CropSnap)
                     bmp?.let {
                         val warped = Core.warpQuad(it, pts)
                         bmp = warped
@@ -604,6 +611,7 @@ if (screen == "editor") {
     var editingTitle by remember { mutableStateOf(false) }
     var zoomScale by remember { mutableFloatStateOf(1f) }
     var zoomOffset by remember { mutableStateOf(Offset.Zero) }
+    var pagesOpen by remember { mutableStateOf(true) }
     Box(Modifier.fillMaxSize()) {
     Column(Modifier.fillMaxSize().background(t.stage)) {
         Row(Modifier.fillMaxWidth().background(t.stageBar).statusBarsPadding()
@@ -619,7 +627,7 @@ if (screen == "editor") {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         androidx.compose.foundation.text.BasicTextField(docTitle,
                             { docTitle = it }, singleLine = true,
-                            textStyle = TextStyle(color = t.onStage, fontSize = 16.sp,
+                            textStyle = TextStyle(color = t.onStage, fontSize = EditorTypography.body,
                                 fontWeight = FontWeight.SemiBold),
                             cursorBrush = androidx.compose.ui.graphics.SolidColor(t.accent),
                             modifier = Modifier.weight(1f)
@@ -628,9 +636,9 @@ if (screen == "editor") {
                         TextButton(onClick = {
                             titlePrefs.edit().putString("docTitle", docTitle).apply()
                             editingTitle = false; status = "Title saved"
-                        }) { Text("Save title", color = t.accent, fontWeight = FontWeight.Bold, fontSize = 13.sp) }
+                        }) { Text("Save title", color = t.accent, fontWeight = FontWeight.Bold, fontSize = EditorTypography.label) }
                     }
-                } else Text(docTitle, color = t.onStage, fontSize = 16.sp,
+                } else Text(docTitle, color = t.onStage, fontSize = EditorTypography.body,
                     fontWeight = FontWeight.SemiBold, maxLines = 1,
                     modifier = Modifier.clickable { editingTitle = true }
                         .semantics { contentDescription = "Edit title" })
@@ -647,8 +655,8 @@ if (screen == "editor") {
                 .background(t.onStage.copy(alpha = 0.14f))
                 .clickable { compare = !compare }
                 .padding(horizontal = 14.dp, vertical = 8.dp)) {
-                Text(if (compare) "Showing original — tap to return" else "Compare original",
-                    color = t.onStage, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                Text(if (compare) "Showing original: tap to return" else "Compare original",
+                    color = t.onStage, fontSize = EditorTypography.label, fontWeight = FontWeight.SemiBold)
             }
         }
         val b = bmp
@@ -657,7 +665,7 @@ if (screen == "editor") {
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center) {
                 Text("Add a page first, with the camera or from your files. It stays on your phone.",
-                    color = t.onStage, fontSize = 15.sp, textAlign = TextAlign.Center)
+                    color = t.onStage, fontSize = EditorTypography.bodySmall, textAlign = TextAlign.Center)
                 Spacer(Modifier.height(16.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Button(onClick = { screen = "camera" }, Modifier.height(52.dp),
@@ -680,6 +688,13 @@ if (screen == "editor") {
                             zoomOffset.x, zoomOffset.y, centroid.x, centroid.y)
                         zoomScale = z.scale; zoomOffset = Offset(z.offsetX, z.offsetY)
                     }
+                }
+                .pointerInput(drawing) {
+                    // F-10: double-tap toggles zoom; pinch stays primary.
+                    if (!drawing) detectTapGestures(onDoubleTap = {
+                        if (zoomScale > 1f) { zoomScale = 1f; zoomOffset = Offset.Zero }
+                        else zoomScale = 2f
+                    })
                 }
                 .pointerInput(drawing) {
                     if (drawing) detectDragGestures(
@@ -715,31 +730,53 @@ if (screen == "editor") {
                         }
                     }
                 }
+                // F-10: zoom lives in a small overlay badge, no text band.
+                // Labels kept verbatim for walk: Zoom N% / Zoom in / Reset zoom.
+                Row(Modifier.align(Alignment.TopEnd).padding(10.dp)
+                    .clip(RoundedCornerShape(999.dp))
+                    .background(t.stage.copy(alpha = 0.62f))
+                    .border(1.dp, t.onStage.copy(alpha = 0.25f), RoundedCornerShape(999.dp))
+                    .padding(horizontal = 10.dp, vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("Zoom ${(zoomScale * 100).toInt()}%", color = t.onStage, fontSize = EditorTypography.badge)
+                    Text("Zoom in", color = t.accent, fontSize = EditorTypography.label, fontWeight = FontWeight.Bold,
+                        modifier = Modifier.clickable { zoomScale = (zoomScale * 1.5f).coerceAtMost(5f) }
+                            .padding(vertical = 6.dp))
+                    Text("Reset zoom", color = t.accent, fontSize = EditorTypography.label, fontWeight = FontWeight.Bold,
+                        modifier = Modifier.clickable { zoomScale = 1f; zoomOffset = Offset.Zero }
+                            .padding(vertical = 6.dp))
+                }
                 if (status.isNotBlank() && status != "Page ready" && status != "Page captured" &&
                     status != "Edges detected") {
-                    Text(status, color = t.onStage.copy(alpha = 0.85f), fontSize = 12.sp,
+                    Text(status, color = t.onStage.copy(alpha = 0.85f), fontSize = EditorTypography.label,
                         modifier = Modifier.align(Alignment.BottomStart).padding(12.dp)
                             .clip(RoundedCornerShape(999.dp))
                             .background(t.stage.copy(alpha = 0.55f))
                             .padding(horizontal = 12.dp, vertical = 6.dp))
                 }
             }
+            // F-10: pages strip collapsible; header (Pages:/Add page)
+            // always reachable, thumbnails toggle away. Default open.
             Row(Modifier.fillMaxWidth().background(t.stageBar)
-                .padding(horizontal = 10.dp), Arrangement.End, Alignment.CenterVertically) {
-                Text("Zoom ${(zoomScale * 100).toInt()}%", color = t.onStage, fontSize = 12.sp)
-                TextButton(onClick = { zoomScale = (zoomScale * 1.5f).coerceAtMost(5f) }) {
-                    Text("Zoom in", color = t.accent, fontSize = 13.sp, fontWeight = FontWeight.Bold) }
-                TextButton(onClick = { zoomScale = 1f; zoomOffset = Offset.Zero }) {
-                    Text("Reset zoom", color = t.accent, fontSize = 13.sp, fontWeight = FontWeight.Bold) }
+                .padding(horizontal = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Pages: ${maxOf(pages.size, 1)}", color = t.onStage,
+                    fontSize = EditorTypography.label, fontWeight = FontWeight.Bold,
+                    modifier = Modifier.weight(1f))
+                TextButton(onClick = { addingPage = true; pickImage() }) {
+                    Text("Add page", color = t.accent, fontWeight = FontWeight.Bold, fontSize = EditorTypography.label)
+                }
+                TextButton(onClick = { pagesOpen = !pagesOpen }) {
+                    Text(if (pagesOpen) "Hide pages" else "Show pages", color = t.onStage, fontSize = EditorTypography.label)
+                }
             }
-            // Multi-page strip: add / reorder / remove before export
-            Row(Modifier.fillMaxWidth().background(t.stageBar)
+            if (pagesOpen) Row(Modifier.fillMaxWidth().background(t.stageBar)
                 .horizontalScroll(rememberScrollState())
                 .padding(horizontal = 10.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Pages: ${maxOf(pages.size, 1)}", color = t.onStage,
-                    fontSize = 13.sp, fontWeight = FontWeight.Bold)
                 pages.forEachIndexed { i, pg ->
                     val sel = i == pageIndex
                     Column(horizontalAlignment = Alignment.CenterHorizontally,
@@ -751,15 +788,12 @@ if (screen == "editor") {
                                 .border(if (sel) 2.5.dp else 1.dp,
                                     if (sel) t.accent else t.onStage.copy(alpha = 0.35f),
                                     RoundedCornerShape(6.dp)), contentScale = ContentScale.Crop)
-                        Text("${i + 1}", color = if (sel) t.accent else t.onStage, fontSize = 11.sp,
+                        Text("${i + 1}", color = if (sel) t.accent else t.onStage, fontSize = EditorTypography.badge,
                             fontWeight = if (sel) FontWeight.Bold else FontWeight.Normal)
                     }
                 }
-                TextButton(onClick = { addingPage = true; pickImage() }) {
-                    Text("Add page", color = t.accent, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                }
             }
-            if (pages.size > 1) {
+            if (pagesOpen && pages.size > 1) {
                 Row(Modifier.fillMaxWidth().background(t.stageBar)
                     .padding(horizontal = 10.dp),
                     horizontalArrangement = Arrangement.SpaceEvenly,
@@ -770,25 +804,25 @@ if (screen == "editor") {
                             val tmp = l[pageIndex - 1]; l[pageIndex - 1] = l[pageIndex]; l[pageIndex] = tmp
                             pages = l; pageIndex -= 1; status = "Page moved"
                         }
-                    }) { Text("Move left", color = t.onStage, fontSize = 13.sp) }
+                    }) { Text("Move left", color = t.onStage, fontSize = EditorTypography.label) }
                     TextButton(onClick = {
                         if (pageIndex < pages.lastIndex) {
                             val l = pages.toMutableList()
                             val tmp = l[pageIndex + 1]; l[pageIndex + 1] = l[pageIndex]; l[pageIndex] = tmp
                             pages = l; pageIndex += 1; status = "Page moved"
                         }
-                    }) { Text("Move right", color = t.onStage, fontSize = 13.sp) }
+                    }) { Text("Move right", color = t.onStage, fontSize = EditorTypography.label) }
                     TextButton(onClick = {
                         pages = pages.filterIndexed { i, _ -> i != pageIndex }
                         pageIndex = pageIndex.coerceAtMost(pages.lastIndex)
                         bmp = pages.getOrNull(pageIndex); status = "Page removed"
-                    }) { Text("Remove page", color = t.danger, fontSize = 13.sp) }
+                    }) { Text("Remove page", color = t.danger, fontSize = EditorTypography.label) }
                 }
             }
             // Filter thumbnail strip: actual document thumbnails
             Row(Modifier.fillMaxWidth().background(t.stage)
                 .horizontalScroll(rememberScrollState())
-                .padding(horizontal = 8.dp, vertical = 8.dp),
+                .padding(horizontal = 8.dp, vertical = 6.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf("Original", "Lighten", "Magic", "B/W", "Grayscale").forEach { f ->
                     val selected = f == filter
@@ -796,8 +830,8 @@ if (screen == "editor") {
                         Core.scaleDown(Core.filter(b, f, 0f, 0f), 240)
                     }
                     Column(horizontalAlignment = Alignment.CenterHorizontally,
-                        modifier = Modifier.width(84.dp).clickable { filter = f }) {
-                        Box(Modifier.fillMaxWidth().height(76.dp)
+                        modifier = Modifier.width(76.dp).clickable { filter = f }) {
+                        Box(Modifier.fillMaxWidth().height(64.dp)
                             .clip(RoundedCornerShape(6.dp))
                             .border(if (selected) 2.5.dp else 0.dp, t.accent,
                                 RoundedCornerShape(6.dp))) {
@@ -808,12 +842,12 @@ if (screen == "editor") {
                                 .background(t.stage.copy(alpha = 0.45f))
                                 .clickable { sheet = "adjust" }
                                 .padding(horizontal = 10.dp, vertical = 4.dp)) {
-                                Text("Adjust", color = t.onStage, fontSize = 11.sp)
+                                Text("Adjust", color = t.onStage, fontSize = EditorTypography.label)
                             }
                         }
                         Spacer(Modifier.height(4.dp))
                         Text(f, color = if (selected) t.accent else t.onStage,
-                            fontSize = 12.sp,
+                            fontSize = EditorTypography.label,
                             fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal)
                     }
                 }
@@ -829,7 +863,7 @@ if (screen == "editor") {
                             .padding(vertical = 6.dp)) {
                         Icon(icon, label, tint = t.onStage, modifier = Modifier.size(24.dp))
                         Spacer(Modifier.height(4.dp))
-                        Text(label, color = t.onStage, fontSize = 13.sp)
+                        Text(label, color = t.onStage, fontSize = EditorTypography.label)
                     }
                 }
                 EdBtn(Icons.Outlined.RotateLeft, "Left") {
@@ -837,12 +871,12 @@ if (screen == "editor") {
                 }
                 EdBtn(Icons.Outlined.Draw, "Markup") { drawing = true }
                 EdBtn(Icons.Outlined.TextFields, "Extract Text") {
-                    status = "Reading text..."
+                    status = "Reading text..."; sheet = "text"
                     TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
                         .process(InputImage.fromBitmap(edited()!!, 0))
                         .addOnSuccessListener { r -> ocrText = r.text
                             status = if (r.text.isBlank()) "No text found on this page."
-                            else "Text extracted (${r.text.length} chars)"; sheet = "text" }
+                            else "Text extracted (" + Engines.plural(r.text.length, "character") + ")"; sheet = "text" }
                         .addOnFailureListener { e -> status = "Reading text did not work. Try again." }
                 }
                 EdBtn(Icons.Outlined.Gesture, "Sign") { drawing = true }
@@ -870,7 +904,7 @@ if (screen == "editor") {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(when (sheet) { "adjust" -> "Adjust"; "text" -> "Extracted text"
                     else -> "Export" },
-                    color = t.ink, fontSize = 20.sp, fontWeight = FontWeight.Bold,
+                    color = t.ink, fontSize = EditorTypography.title, fontWeight = FontWeight.Bold,
                     fontFamily = headlineFont, modifier = Modifier.weight(1f))
                 Box(Modifier.size(48.dp).clickable { sheet = "none" }, Alignment.Center) {
                     Icon(Icons.Outlined.Close, "Close", tint = t.inkSoft,
@@ -884,15 +918,15 @@ if (screen == "editor") {
                         verticalAlignment = Alignment.CenterVertically) {
                         Icon(icon, label, tint = t.accent, modifier = Modifier.size(24.dp))
                         Spacer(Modifier.width(14.dp))
-                        Text(label, color = t.ink, fontSize = 16.sp)
+                        Text(label, color = t.ink, fontSize = EditorTypography.body)
                     }
                 }
                 when (sheet) {
                     "adjust" -> {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text("Brightness ", color = t.inkSoft, fontSize = 13.sp)
+                            Text("Brightness ", color = t.inkSoft, fontSize = EditorTypography.label)
                             OdometerNumber((bright * 100).toInt(), "") { v ->
-                                Text(v, color = t.ink, fontSize = 13.sp, fontWeight = FontWeight.Bold) }
+                                Text(v, color = t.ink, fontSize = EditorTypography.label, fontWeight = FontWeight.Bold) }
                         }
                         Slider(bright, { bright = it }, valueRange = -0.5f..0.5f,
                             colors = androidx.compose.material3.SliderDefaults.colors(
@@ -911,13 +945,18 @@ if (screen == "editor") {
                         }
                     }
                     "text" -> {
-                        Text(ocrText.ifBlank { "No text found on this page." },
-                            color = t.inkSoft, fontSize = 14.sp,
+                        if (status == "Reading text...") {
+                            SkeletonRows(rows = 4, label = "Reading text")
+                            Spacer(Modifier.height(10.dp))
+                            Text("Reading text...", color = t.inkSoft,
+                                fontSize = EditorTypography.labelLarge)
+                        } else Text(ocrText.ifBlank { "No text found on this page." },
+                            color = t.inkSoft, fontSize = EditorTypography.labelLarge,
                             modifier = Modifier.fillMaxWidth().heightIn(max = 260.dp)
                                 .verticalScroll(rememberScrollState()))
                     }
                     else -> {
-                        Text("Export", color = t.inkSoft, fontSize = 12.sp,
+                        Text("Export", color = t.inkSoft, fontSize = EditorTypography.label,
                             fontWeight = FontWeight.Bold)
                         SheetRow(Icons.Outlined.PictureAsPdf, "Image to PDF") {
                             val allPages = if (pages.size > 1)
@@ -926,7 +965,7 @@ if (screen == "editor") {
                             else listOf(edited()!!)
                             bg({ val f = Core.imagesToPdf(ctx, allPages, Core.safeName(docTitle) + ".pdf")
                                 mainHandler.post { lastFile = f; lastPdf = f; docsTick++ }
-                                "PDF saved (${allPages.size} page(s), ${f.length() / 1024} KB)" }) { status = it }
+                                "PDF saved (" + Engines.plural(allPages.size, "page") + ", ${f.length() / 1024} KB)" }) { haptic(HapticKind.ExportSuccess); status = it }
                             sheet = "none"
                         }
                         SheetRow(Icons.Outlined.Image, "Save JPG") {
@@ -957,7 +996,7 @@ if (screen == "editor") {
                                 "Long image saved (${f.length() / 1024} KB)" }) { status = it }
                             sheet = "none"
                         }
-                        Text("Tools", color = t.inkSoft, fontSize = 12.sp,
+                        Text("Tools", color = t.inkSoft, fontSize = EditorTypography.label,
                             fontWeight = FontWeight.Bold)
                         SheetRow(Icons.Outlined.Portrait, "ID Photo") {
                             bg({ val f = Core.idPhoto(ctx, edited()!!, 35f, 45f)
@@ -979,7 +1018,7 @@ if (screen == "editor") {
                             if (pdf == null) status = "Import a PDF or make one first."
                             else bg({ val fs = Core.pdfToImages(ctx, pdf)
                                 mainHandler.post { lastFile = fs.firstOrNull(); docsTick++ }
-                                "PDF to image: ${fs.size} page(s) saved" }) { status = it }
+                                "PDF to image: " + Engines.plural(fs.size, "page") + " saved" }) { status = it }
                             sheet = "none"
                         }
                         SheetRow(Icons.Outlined.CallSplit, "Split PDF") {
@@ -987,7 +1026,7 @@ if (screen == "editor") {
                             if (pdf == null) status = "Import a PDF first."
                             else bg({ val fs = Core.splitPdf(ctx, pdf)
                                 mainHandler.post { docsTick++ }
-                                "Split into ${fs.size} PDF(s)" }) { status = it }
+                                "Split into " + Engines.plural(fs.size, "PDF") }) { status = it }
                             sheet = "none"
                         }
                         SheetRow(Icons.Outlined.Share, "Share last file") {

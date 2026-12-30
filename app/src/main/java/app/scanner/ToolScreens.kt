@@ -27,6 +27,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ArrowBack
+import androidx.compose.material.icons.outlined.Folder
+import androidx.compose.material.icons.outlined.Handyman
+import androidx.compose.material.icons.outlined.Layers
+import androidx.compose.material.icons.outlined.PhotoCamera
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -59,6 +63,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.scanner.editor.v2.EditorTokens
+import app.scanner.editor.v2.EditorTypography
+import app.scanner.editor.v2.HapticKind
+import app.scanner.editor.v2.hapticPerformer
 import java.io.File
 
 // Tool + Batch screens extracted from App (Kotlin MethodTooLarge,
@@ -98,6 +105,7 @@ fun ToolBatchScreens(
     var lastFile by lastFileState
     var lastPdf by lastPdfState
     var docsTick by docsTickState
+    val haptic = hapticPerformer()
     Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()
         .verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
         Spacer(Modifier.height(8.dp))
@@ -107,7 +115,7 @@ fun ToolBatchScreens(
                 Icon(Icons.Outlined.ArrowBack, "Back", tint = t.ink, modifier = Modifier.size(24.dp))
             }
             Text(if (screen == "batch") "Batch Scan" else tool, color = t.ink,
-                fontSize = 26.sp, fontWeight = FontWeight.Bold, fontFamily = headlineFont)
+                fontSize = EditorTypography.headline, fontWeight = FontWeight.Bold, fontFamily = headlineFont)
         }
         Spacer(Modifier.height(12.dp))
         @Composable fun ToolField(label: String, value: String, set: (String) -> Unit) {
@@ -123,11 +131,11 @@ fun ToolBatchScreens(
             Spacer(Modifier.height(12.dp))
         }
         @Composable fun ToolBtn(label: String, primary: Boolean = true, act: () -> Unit) {
-            if (primary) Button(onClick = act, Modifier.fillMaxWidth().height(52.dp),
+            if (primary) Button(onClick = { haptic(HapticKind.ToolTap); act() }, Modifier.fillMaxWidth().height(52.dp),
                 shape = RoundedCornerShape(16.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = t.accentFill, contentColor = t.onAccentFill)) {
                 Text(label, fontWeight = FontWeight.SemiBold)
-            } else OutlinedButton(onClick = act, Modifier.fillMaxWidth().height(52.dp),
+            } else OutlinedButton(onClick = { haptic(HapticKind.ToolTap); act() }, Modifier.fillMaxWidth().height(52.dp),
                 shape = RoundedCornerShape(16.dp),
                 colors = ButtonDefaults.outlinedButtonColors(contentColor = t.accent)) {
                 Text(label, fontWeight = FontWeight.SemiBold)
@@ -139,7 +147,7 @@ fun ToolBatchScreens(
                 Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
                     .background(t.surface).border(1.dp, t.hairline, RoundedCornerShape(16.dp))
                     .padding(14.dp)) {
-                    Text(text, color = t.ink, fontSize = 16.sp)
+                    Text(text, color = t.ink, fontSize = EditorTypography.body)
                 }
                 Spacer(Modifier.height(10.dp))
             }
@@ -148,10 +156,10 @@ fun ToolBatchScreens(
             Text("Add pages in order, retake or remove any page, then export one PDF. " +
                 "Pages are saved on this device as you go and recovered after a restart; " +
                 "export order follows the page order below. Originals are retained.",
-                color = t.inkSoft, fontSize = 15.sp)
+                color = t.inkSoft, fontSize = EditorTypography.bodySmall)
             Spacer(Modifier.height(12.dp))
-            Text("Batch: ${batchPages.size} page(s)", color = t.ink,
-                fontSize = 17.sp, fontWeight = FontWeight.Bold)
+            Text("Batch: " + Engines.plural(batchPages.size, "page"), color = t.ink,
+                fontSize = EditorTypography.bodyLarge, fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(10.dp))
             if (batchPages.isNotEmpty()) {
                 Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
@@ -169,7 +177,7 @@ fun ToolBatchScreens(
                                         RoundedCornerShape(8.dp)),
                                 contentScale = ContentScale.Crop)
                             Text("Page ${i + 1}", color = if (i == batchSel) t.accent else t.inkSoft,
-                                fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                fontSize = EditorTypography.label, fontWeight = FontWeight.Bold)
                         }
                     }
                 }
@@ -193,7 +201,7 @@ fun ToolBatchScreens(
                     TextButton(onClick = {
                         batchPages = batchPages.filterIndexed { i, _ -> i != batchSel }
                         batchSel = batchSel.coerceAtMost(maxOf(0, batchPages.lastIndex))
-                        status = "Page removed. Batch: ${batchPages.size} page(s)"
+                        status = "Page removed. Batch: " + Engines.plural(batchPages.size, "page")
                     }) { Text("Remove page", color = t.danger, fontWeight = FontWeight.Bold) }
                 }
                 Spacer(Modifier.height(6.dp))
@@ -207,16 +215,17 @@ fun ToolBatchScreens(
                     val pagesCopy = batchPages
                     bg({ val f = Core.imagesToPdf(ctx, pagesCopy, "Batch-${Core.stamp()}.pdf")
                         mainHandler.post { lastFile = f; lastPdf = f; docsTick++ }
-                        "Batch PDF saved (${pagesCopy.size} page(s))" }) { status = it }
+                        "Batch PDF saved (" + Engines.plural(pagesCopy.size, "page") + ")" }) { haptic(HapticKind.ExportSuccess); status = it }
                 }
                 if (!batchConfirmCancel) {
                     ToolBtn("Cancel batch", false) { batchConfirmCancel = true }
                 } else {
-                    Text("Cancel this batch? ${batchPages.size} saved page(s) will be " +
+                    Text("Cancel this batch? " + Engines.plural(batchPages.size, "saved page") + " will be " +
                         "removed from this device. Originals you imported from are retained.",
-                        color = t.inkSoft, fontSize = 15.sp)
+                        color = t.inkSoft, fontSize = EditorTypography.bodySmall)
                     Spacer(Modifier.height(10.dp))
                     ToolBtn("Confirm cancel batch") {
+                        haptic(HapticKind.DeleteConfirm)
                         batchPages = emptyList(); batchSel = 0
                         batchConfirmCancel = false
                         status = "Batch cancelled. Originals retained."
@@ -233,8 +242,8 @@ fun ToolBatchScreens(
                     ?.filter { it.extension.equals("pdf", true) && !it.name.contains("-locked") }
                     ?.maxByOrNull { it.lastModified() }
                 Text(if (src == null) "Save or import a PDF first, then lock it here."
-                    else "Lock ${src.name} with a password. Reopening asks for it.",
-                    color = t.inkSoft, fontSize = 15.sp)
+                    else "Lock " + Engines.displayTitle(src.name) + " with a password. Reopening asks for it.",
+                    color = t.inkSoft, fontSize = EditorTypography.bodySmall)
                 Spacer(Modifier.height(12.dp))
                 ToolField("PDF password", password) { password = it }
                 ToolBtn("Lock this PDF") {
@@ -242,7 +251,7 @@ fun ToolBatchScreens(
                     else bg({ val f = Engines.lockPdf(ctx, src, password)
                         val enc = Engines.pdfIsEncrypted(ctx, f)
                         mainHandler.post { lastFile = f; docsTick++ }
-                        "Locked PDF saved: ${f.name} (encrypted=$enc)" }) { out = it; status = it }
+                        "Locked PDF saved: " + Engines.displayTitle(f.name) + " (encrypted=$enc)" }) { out = it; status = it }
                 }
                 ToolBtn("Verify unlock") {
                     val locked = Core.dir(ctx).listFiles()
@@ -250,7 +259,7 @@ fun ToolBatchScreens(
                         ?.maxByOrNull { it.lastModified() }
                     if (locked == null) out = "Lock a PDF first."
                     else bg({ val n = Engines.verifyLockedPdf(ctx, locked, password)
-                        "Unlock verified: ${locked.name} opens with password ($n page(s))" }) {
+                        "Unlock verified: " + Engines.displayTitle(locked.name) + " opens with password (" + Engines.plural(n, "page") + ")" }) {
                         out = if (it.startsWith("Unlock")) it
                             else "Unlock failed: wrong password."; status = out }
                 }
@@ -262,7 +271,7 @@ fun ToolBatchScreens(
                 var out by remember { mutableStateOf("") }
                 Text("English to Hindi, offline dictionary on this phone. " +
                     "Extract Text first to translate a scanned page.",
-                    color = t.inkSoft, fontSize = 15.sp)
+                    color = t.inkSoft, fontSize = EditorTypography.bodySmall)
                 Spacer(Modifier.height(12.dp))
                 ToolField("Text to translate", input) { input = it }
                 ToolBtn("Translate now") {
@@ -278,7 +287,7 @@ fun ToolBatchScreens(
                 var out by remember { mutableStateOf("") }
                 Text("Type a formula, or Extract Text on a formula page first. " +
                     "Supports + - * / ^ % ( ) sqrt pi.",
-                    color = t.inkSoft, fontSize = 15.sp)
+                    color = t.inkSoft, fontSize = EditorTypography.bodySmall)
                 Spacer(Modifier.height(12.dp))
                 ToolField("Formula", input) { input = it }
                 ToolBtn("Calculate") {
@@ -301,7 +310,7 @@ fun ToolBatchScreens(
                 val cur = bmp
                 if (cur == null) {
                     Text("Import a page first, then erase marks from it.",
-                        color = t.inkSoft, fontSize = 15.sp)
+                        color = t.inkSoft, fontSize = EditorTypography.bodySmall)
                     Spacer(Modifier.height(12.dp))
                     ToolBtn("Import page") { pickImage() }
                 } else {
@@ -310,7 +319,7 @@ fun ToolBatchScreens(
                         "size, then erase. No selection erases the centre band. " +
                         "Text outside the region is kept."
                         else "Restore brings back the original page before edits.",
-                        color = t.inkSoft, fontSize = 15.sp)
+                        color = t.inkSoft, fontSize = EditorTypography.bodySmall)
                     Spacer(Modifier.height(12.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         Column(Modifier.weight(1f)) {
@@ -372,7 +381,7 @@ fun ToolBatchScreens(
                     Spacer(Modifier.height(12.dp))
                     if (tool == "Erase") {
                         Text("Region size padding: ${(brush * 100).toInt()}%",
-                            color = t.inkSoft, fontSize = 14.sp)
+                            color = t.inkSoft, fontSize = EditorTypography.labelLarge)
                         Slider(value = brush, onValueChange = { brush = it },
                             valueRange = 0f..0.06f,
                             modifier = Modifier.fillMaxWidth()
@@ -419,29 +428,33 @@ fun ToolBatchScreens(
                 var out by remember { mutableStateOf("") }
                 Text("Home-screen widgets: 2x1 one-tap Scan, 2x2 Scan / Files / Tools / Batch. " +
                     "Long-press your home screen, tap Widgets, choose Scanner.",
-                    color = t.inkSoft, fontSize = 15.sp)
+                    color = t.inkSoft, fontSize = EditorTypography.bodySmall)
                 Spacer(Modifier.height(14.dp))
                 Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp))
                     .background(t.panel).border(2.dp, t.accent, RoundedCornerShape(20.dp))
                     .padding(16.dp)) {
-                    Text("📷  Scan document", color = t.ink, fontSize = 17.sp,
-                        fontWeight = FontWeight.Bold)
-                    Text("2x1 widget preview", color = t.inkSoft, fontSize = 12.sp)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Outlined.PhotoCamera, "Scan document", tint = t.accent, modifier = Modifier.size(24.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text("Scan document", color = t.ink, fontSize = EditorTypography.bodyLarge,
+                            fontWeight = FontWeight.Bold)
+                    }
+                    Text("2x1 widget preview", color = t.inkSoft, fontSize = EditorTypography.label)
                 }
                 Spacer(Modifier.height(12.dp))
                 Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp))
                     .background(t.panel).border(2.dp, t.accent, RoundedCornerShape(20.dp))
                     .padding(16.dp)) {
-                    Text("Scanner", color = t.ink, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                    Text("Scanner", color = t.ink, fontSize = EditorTypography.bodyLarge, fontWeight = FontWeight.Bold)
                     Spacer(Modifier.height(8.dp))
                     Row(Modifier.fillMaxWidth(), Arrangement.SpaceAround) {
-                        Text("📷 Scan", color = t.ink); Text("📁 Files", color = t.ink)
+                        Row(verticalAlignment = Alignment.CenterVertically) { Icon(Icons.Outlined.PhotoCamera, "Scan", tint = t.accent, modifier = Modifier.size(22.dp)); Spacer(Modifier.width(6.dp)); Text("Scan", color = t.ink) }; Row(verticalAlignment = Alignment.CenterVertically) { Icon(Icons.Outlined.Folder, "Files", tint = t.accent, modifier = Modifier.size(22.dp)); Spacer(Modifier.width(6.dp)); Text("Files", color = t.ink) }
                     }
                     Spacer(Modifier.height(8.dp))
                     Row(Modifier.fillMaxWidth(), Arrangement.SpaceAround) {
-                        Text("🧰 Tools", color = t.ink); Text("📚 Batch", color = t.ink)
+                        Row(verticalAlignment = Alignment.CenterVertically) { Icon(Icons.Outlined.Handyman, "Tools", tint = t.accent, modifier = Modifier.size(22.dp)); Spacer(Modifier.width(6.dp)); Text("Tools", color = t.ink) }; Row(verticalAlignment = Alignment.CenterVertically) { Icon(Icons.Outlined.Layers, "Batch", tint = t.accent, modifier = Modifier.size(22.dp)); Spacer(Modifier.width(6.dp)); Text("Batch", color = t.ink) }
                     }
-                    Text("2x2 widget preview", color = t.inkSoft, fontSize = 12.sp)
+                    Text("2x2 widget preview", color = t.inkSoft, fontSize = EditorTypography.label)
                 }
                 Spacer(Modifier.height(14.dp))
                 ToolBtn("Add widget") {
@@ -451,7 +464,7 @@ fun ToolBatchScreens(
                             android.content.ComponentName(ctx, ScannerWidget2x2::class.java),
                             null, null)
                     } else false
-                    out = if (ok) "Widget pin requested — confirm on your home screen."
+                    out = if (ok) "Widget pin requested: confirm on your home screen."
                         else "Long-press home screen > Widgets > Scanner to add it."
                     status = out
                 }

@@ -591,7 +591,7 @@ def external_export_validation():
     if r6_home() and tap("Import Images",3):
         picker_tap()
         if tap("Next",3):
-            tap("Export",2); tap("Excel",6)
+            tap("Export",2); tap("Excel",14)
             tap("Export",2); tap("PPT",6)
     if r6_home() and tap("Tools",2) and tap("Batch Scan",3):
         if has("Export batch PDF"): tap("Export batch PDF",6)

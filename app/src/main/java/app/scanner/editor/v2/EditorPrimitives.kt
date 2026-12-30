@@ -22,6 +22,15 @@ import androidx.compose.ui.*
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 
@@ -142,7 +151,7 @@ fun StatePanel(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(t.panelGap),
             ) {
-                CircularProgressIndicator(color = t.accent)
+                SkeletonRows(rows = 3, label = "Preparing page")
                 Text("Preparing page", style = bodyStyle(), color = t.inkSoft)
             }
             EditorUiState.Empty -> Column(
@@ -163,6 +172,63 @@ fun StatePanel(
                 if (s.retryable) TextButton(onClick = onRetry) { Text("Try again", color = t.accent) }
             }
             EditorUiState.Ready -> Box(Modifier.size(0.dp))
+        }
+    }
+}
+
+/** Haptic vocabulary (F-08): one named feel per action, never ad-hoc.
+ *  Shutter/CropSnap/ExportSuccess/DeleteConfirm are firm (LongPress);
+ *  ToolTap is the light tick (TextHandleMove). Compose 1.7 exposes only
+ *  those two types, so the vocabulary is semantic, mapped here once. */
+enum class HapticKind { Shutter, CropSnap, ExportSuccess, DeleteConfirm, ToolTap }
+
+@Composable
+fun hapticPerformer(): (HapticKind) -> Unit {
+    val haptic = LocalHapticFeedback.current
+    return remember(haptic) {
+        { kind: HapticKind ->
+            haptic.performHapticFeedback(
+                if (kind == HapticKind.ToolTap) HapticFeedbackType.TextHandleMove
+                else HapticFeedbackType.LongPress)
+        }
+    }
+}
+
+/** Skeleton rows (F-11): document-row shaped placeholders with a soft
+ *  pulse (static under reduced motion), shown instead of spinner-only
+ *  while documents load or OCR runs. [label] is the a11y/visible name. */
+@Composable
+fun SkeletonRows(rows: Int = 4, label: String = "Loading") {
+    val t = theme()
+    val reduced = LocalReducedMotion.current
+    val pulse = if (reduced) 0.55f else {
+        val tr = rememberInfiniteTransition(label = "skeletonPulse")
+        val v by tr.animateFloat(0.35f, 0.75f,
+            infiniteRepeatable(tween(700), RepeatMode.Reverse),
+            label = "skeletonAlpha")
+        v
+    }
+    Column(Modifier.fillMaxWidth()
+        .semantics { contentDescription = label },
+        verticalArrangement = Arrangement.spacedBy(t.space2)) {
+        repeat(rows) { i ->
+            Row(Modifier.fillMaxWidth().height(60.dp)
+                .clip(RoundedCornerShape(16.dp)).background(t.panel)
+                .padding(horizontal = 12.dp),
+                verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(26.dp).clip(CircleShape)
+                    .background(t.hairline.copy(alpha = pulse)))
+                Spacer(Modifier.width(10.dp))
+                Column(Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Box(Modifier.fillMaxWidth(listOf(0.72f, 0.55f, 0.64f, 0.48f)[i % 4])
+                        .height(12.dp).clip(RoundedCornerShape(6.dp))
+                        .background(t.hairline.copy(alpha = pulse)))
+                    Box(Modifier.fillMaxWidth(0.34f).height(10.dp)
+                        .clip(RoundedCornerShape(5.dp))
+                        .background(t.hairline.copy(alpha = pulse * 0.7f)))
+                }
+            }
         }
     }
 }
