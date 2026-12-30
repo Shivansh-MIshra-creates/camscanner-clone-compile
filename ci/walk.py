@@ -245,7 +245,7 @@ def workflow_video():
     _sz=sh("adb","shell","wm","size").stdout
     import re as _re; _m=_re.search(r"(\d+)x(\d+)",_sz); _w,_h=(int(_m.group(1)),int(_m.group(2))) if _m else (1080,2400)
     # drag a crop corner handle inward (real outline drag)
-    sh("adb","shell","input","swipe",str(int(_w*0.20)),str(int(_h*0.30)),str(int(_w*0.28)),str(int(_h*0.36)),"600"); time.sleep(2)
+    sh("adb","shell","input","swipe",str(int(_w*0.06)),str(int(_h*0.21)),str(int(_w*0.16)),str(int(_h*0.27)),"600"); time.sleep(2)
     shot("12-workflow-crop")
     ok = tap("Next",3) and ok
     tap("Lighten",2); tap("Magic",2); shot("12b-workflow-filter")
